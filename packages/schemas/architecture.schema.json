@@ -1,0 +1,50 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ArchitectureOutput",
+  "type": "object",
+  "required": [
+    "services",
+    "datastores",
+    "apis",
+    "deployment_model",
+    "scaling_strategy"
+  ],
+  "properties": {
+    "services": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "name",
+          "responsibility"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "responsibility": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "datastores": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "apis": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "deployment_model": {
+      "type": "string"
+    },
+    "scaling_strategy": {
+      "type": "string"
+    }
+  }
+}

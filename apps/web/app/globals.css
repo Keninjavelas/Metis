@@ -1,0 +1,31 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  color-scheme: light;
+}
+
+body {
+  @apply min-h-screen bg-sand text-ink font-body;
+  background-image:
+    radial-gradient(circle at top left, rgba(198, 93, 58, 0.22), transparent 28%),
+    radial-gradient(circle at bottom right, rgba(110, 123, 74, 0.18), transparent 22%),
+    linear-gradient(180deg, #f7f2ea 0%, #efe7da 100%);
+}
+
+a {
+  @apply text-inherit no-underline;
+}
+
+.panel {
+  @apply rounded-[28px] border border-white/60 bg-white/80 shadow-glow backdrop-blur;
+}
+
+.eyebrow {
+  @apply text-xs uppercase tracking-[0.28em] text-olive;
+}
+
+.section-title {
+  @apply font-display text-3xl leading-tight;
+}

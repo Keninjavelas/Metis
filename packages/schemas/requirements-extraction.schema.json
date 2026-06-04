@@ -1,0 +1,44 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "RequirementsExtraction",
+  "type": "object",
+  "required": [
+    "functional_requirements",
+    "non_functional_requirements",
+    "constraints",
+    "assumptions",
+    "stakeholders"
+  ],
+  "properties": {
+    "functional_requirements": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "non_functional_requirements": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "constraints": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "assumptions": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "stakeholders": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  }
+}

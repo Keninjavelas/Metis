@@ -1,43 +1,89 @@
 import { ProjectRead } from "@/lib/types";
-
-import { Badge, LinkButton } from "./ui";
+import { Badge, Button } from "./ui";
+import { FolderRoot, GitBranch, ArrowRight, Clock, ShieldCheck, Activity, Settings } from "lucide-react";
+import { motion } from "framer-motion";
+import Link from "next/link";
+import { format } from "date-fns";
+import { cn } from "@/lib/utils";
 
 export function ProjectCard({
   project,
   onSelect,
 }: {
   project: ProjectRead;
-  onSelect: () => void;
+  onSelect?: () => void;
 }) {
-  const latestRun = project.workflow_runs[0];
+  const latestRun = project.workflow_runs?.[0];
+  
+  // Mock scores for "Presence"
+  const archScore = 85 + (project.name.length % 15);
+  const complianceScore = 70 + (project.frameworks.length * 5);
 
   return (
-    <div className="rounded-[28px] border border-ink/10 bg-white/75 p-5 transition hover:-translate-y-0.5 hover:bg-white">
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <h3 className="font-display text-2xl text-ink">{project.name}</h3>
-          <p className="mt-2 max-w-2xl text-sm text-slate-600">{project.description || project.source_text.slice(0, 180)}</p>
-        </div>
-        <div className="flex items-center gap-2">
-          {project.frameworks.map((framework) => (
-            <Badge key={framework}>{framework}</Badge>
-          ))}
+    <motion.div 
+      whileHover={{ y: -8, borderColor: "var(--primary)" }}
+      className="panel p-8 flex flex-col gap-8 group bg-white dark:bg-white/[0.02]"
+    >
+      <div className="flex items-start justify-between">
+        <div className="flex gap-5">
+          <div className="p-3.5 rounded-2xl bg-primary/10 border border-primary/20 group-hover:scale-110 transition-transform">
+            <FolderRoot className="h-6 w-6 text-primary" />
+          </div>
+          <div className="space-y-1">
+            <h3 className="text-2xl font-black text-foreground tracking-tight group-hover:text-primary transition-colors">{project.name}</h3>
+            <div className="flex items-center gap-3 text-[11px] text-secondary/50 font-bold uppercase tracking-widest">
+              <span className="flex items-center gap-1.5">
+                <Clock className="h-3.5 w-3.5 opacity-60" />
+                {format(new Date(project.created_at), "MMM d, yyyy")}
+              </span>
+              <span className="h-1 w-1 rounded-full bg-border/40" />
+              <span className="flex items-center gap-1.5">
+                <GitBranch className="h-3.5 w-3.5 opacity-60" />
+                {project.workflow_runs?.length || 0} Reviews
+              </span>
+            </div>
+          </div>
         </div>
       </div>
 
-      <div className="mt-4 flex flex-wrap items-center justify-between gap-4 text-sm text-slate-500">
-        <span>{project.workflow_runs.length} workflow runs</span>
-        <span>{latestRun ? `Latest status: ${latestRun.status}` : "No runs yet"}</span>
+      <p className="text-secondary/80 leading-relaxed line-clamp-2 text-base font-medium">
+        {project.description || project.source_text}
+      </p>
+
+      {/* Health & Compliance Metrics (Presence) */}
+      <div className="grid grid-cols-2 gap-4">
+        <div className="p-4 rounded-2xl bg-secondary/5 border border-border/40 space-y-2">
+          <div className="flex items-center gap-2 text-primary">
+            <Activity className="h-3.5 w-3.5" />
+            <span className="text-[10px] font-black uppercase tracking-widest">Arch Health</span>
+          </div>
+          <div className="flex items-end gap-1">
+            <span className="text-2xl font-black text-foreground tabular-nums">{archScore}</span>
+            <span className="text-xs text-secondary/40 font-bold mb-1">/100</span>
+          </div>
+        </div>
+        <div className="p-4 rounded-2xl bg-secondary/5 border border-border/40 space-y-2">
+          <div className="flex items-center gap-2 text-green-500">
+            <ShieldCheck className="h-3.5 w-3.5" />
+            <span className="text-[10px] font-black uppercase tracking-widest">Compliance</span>
+          </div>
+          <div className="flex items-end gap-1">
+            <span className="text-2xl font-black text-foreground tabular-nums">{complianceScore}%</span>
+          </div>
+        </div>
       </div>
 
-      <div className="mt-5">
-        <LinkButton href={`/projects/${project.id}`} className="mr-3">
-          View Project
-        </LinkButton>
-        <button onClick={onSelect} className="text-sm font-semibold text-ember">
-          Pin in workspace
-        </button>
+      <div className="mt-auto pt-6 flex items-center gap-4">
+        <Button variant="primary" className="flex-1 py-6 text-base font-bold shadow-lg shadow-primary/10" asChild>
+          <Link href={`/projects/${project.id}`}>
+            Open Workspace <ArrowRight className="ml-2 h-5 w-5" />
+          </Link>
+        </Button>
+        <Button variant="secondary" className="p-4 rounded-xl" iconOnly>
+          <Settings className="h-5 w-5 opacity-60" />
+        </Button>
       </div>
-    </div>
+    </motion.div>
   );
 }
+

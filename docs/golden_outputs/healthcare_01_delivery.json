@@ -1,0 +1,10 @@
+{
+  "epics": [
+    "E1: Secure Patient Identity",
+    "E2: EHR Integration"
+  ],
+  "tasks": [
+    "Setup field-level encryption [Trace: RSK-1]",
+    "Implement audit logging [Trace: CTL-2]"
+  ]
+}

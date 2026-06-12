@@ -1,0 +1,11 @@
+{
+  "epics": [
+    "E1: Core Infrastructure & PCI Foundation [Trace: REQ-2]",
+    "E2: Payment & Ledger Services [Trace: REQ-1]"
+  ],
+  "tasks": [
+    "Deploy Multi-AZ EKS cluster [Trace: NFR-1, E1]",
+    "Implement Tokenization logic in Gateway [Trace: RSK-2, E2]",
+    "Configure AWS WAF [Trace: CTL-1, E1]"
+  ]
+}

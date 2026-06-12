@@ -4,12 +4,14 @@ dist/
 coverage/
 
 .venv/
+venv/
 __pycache__/
 .pytest_cache/
 .mypy_cache/
 .ruff_cache/
 
 apps/api/data/
+data/
 apps/api/.env
 apps/web/.env.local
 
@@ -19,5 +21,18 @@ apps/web/.env.local
 *.sqlite3
 *.db
 
+# IDE / editor
+.idea/
+.vscode/
+*.swp
+
+# OS
 .DS_Store
 Thumbs.db
+
+# Local scratch / debug scripts
+scratch_*.py
+apps/api/scratch_*.py
+
+# Generated demo validation artifacts (deterministic output JSONs)
+apps/api/data/demo_validation/

@@ -1,0 +1,10 @@
+{
+  "risks": [
+    {
+      "id": "RSK-1",
+      "title": "Kafka Partition Hotspots",
+      "severity": "Medium",
+      "mitigation": "Use composite partitioning keys to evenly distribute the 10M events. [Trace: REQ-1]"
+    }
+  ]
+}

@@ -26,9 +26,12 @@ services:
       ARTIFACT_STORAGE_MODE: minio
       LLM_PROVIDER: deterministic
     depends_on:
-      - postgres
-      - redis
-      - minio
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_started
+      minio:
+        condition: service_started
     ports:
       - "8000:8000"
     volumes:
@@ -51,15 +54,22 @@ services:
       ARTIFACT_STORAGE_MODE: minio
       LLM_PROVIDER: deterministic
     depends_on:
-      - backend
-      - redis
+      backend:
+        condition: service_started
+      redis:
+        condition: service_started
 
   postgres:
-    image: postgres:16
+    image: postgres:16-alpine
     environment:
       POSTGRES_DB: metis
       POSTGRES_USER: metis
       POSTGRES_PASSWORD: metis
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U metis -d metis"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
     ports:
       - "5432:5432"
     volumes:

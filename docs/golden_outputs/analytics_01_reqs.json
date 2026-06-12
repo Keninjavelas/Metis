@@ -1,0 +1,13 @@
+{
+  "functional_requirements": [
+    "[REQ-1] Process 10 million events per minute.",
+    "[REQ-2] Provide real-time dashboards."
+  ],
+  "non_functional_requirements": [
+    "[NFR-1] Sub-second query latency.",
+    "[NFR-2] At-least-once processing guarantee."
+  ],
+  "constraints": [
+    "High write throughput"
+  ]
+}

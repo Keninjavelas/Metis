@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import math
+import zipfile
 from pathlib import Path
 from textwrap import wrap
 from typing import Any
@@ -41,11 +42,29 @@ class ArtifactService:
         artifacts.append(self._write_pptx(run_dir, workflow_run, project_name, payload))
         artifacts.append(self._write_pdf(run_dir, workflow_run, project_name, payload))
         artifacts.extend(self._write_diagrams(run_dir, workflow_run, payload))
+        
+        # Save artifacts to DB so we can reference them in the bundle
         self.db.add_all(artifacts)
         self.db.commit()
         for artifact in artifacts:
             self.db.refresh(artifact)
+            
+        # Create the zip bundle
+        bundle = self._create_bundle(run_dir, workflow_run, artifacts)
+        self.db.add(bundle)
+        self.db.commit()
+        self.db.refresh(bundle)
+        
+        artifacts.append(bundle)
         return artifacts
+
+    def _create_bundle(self, run_dir: Path, workflow_run: WorkflowRun, artifacts: list[Artifact]) -> Artifact:
+        bundle_path = run_dir / "project-bundle.zip"
+        with zipfile.ZipFile(bundle_path, "w", zipfile.ZIP_DEFLATED) as zipf:
+            for artifact in artifacts:
+                zipf.write(artifact.file_path, arcname=artifact.file_name)
+        
+        return self._register(workflow_run, "bundle", bundle_path, "application/zip")
 
     def _register(self, workflow_run: WorkflowRun, artifact_type: str, path: Path, content_type: str) -> Artifact:
         storage_key = f"{workflow_run.id}/{path.name}"

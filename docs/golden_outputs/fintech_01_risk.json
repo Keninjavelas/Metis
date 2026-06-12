@@ -1,0 +1,16 @@
+{
+  "risks": [
+    {
+      "id": "RSK-1",
+      "title": "Regional AWS Outage",
+      "severity": "High",
+      "mitigation": "Implement Multi-Region active-passive failover for the Payment Gateway. [Trace: NFR-1, SVC-1]"
+    },
+    {
+      "id": "RSK-2",
+      "title": "PCI Scope Creep",
+      "severity": "High",
+      "mitigation": "Implement tokenization in the Gateway so the Ledger never sees PAN data. [Trace: REQ-2, SVC-2]"
+    }
+  ]
+}

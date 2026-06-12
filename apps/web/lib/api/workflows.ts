@@ -1,0 +1,80 @@
+import { fetchClient } from "./client";
+
+export interface AgentOutput {
+  id: string;
+  agent_name: string;
+  json_output: any;
+  execution_time_ms?: {
+    total: number;
+    [key: string]: number;
+  };
+  token_count?: {
+    input: number;
+    output: number;
+  };
+  created_at: string;
+}
+
+export interface Artifact {
+  id: string;
+  artifact_type: string;
+  file_name: string;
+  file_path: string;
+  content_type: string;
+  storage_url?: string;
+  created_at: string;
+}
+
+export interface WorkflowRun {
+  id: string;
+  project_id: string;
+  status: "queued" | "running" | "completed" | "failed";
+  
+  // Advanced Assessment Scores
+  health_score?: number;
+  security_score?: number;
+  scalability_score?: number;
+  reliability_score?: number;
+  cost_efficiency_score?: number;
+  maintainability_score?: number;
+  
+  // Cost Estimation
+  estimated_monthly_cost?: number;
+  estimated_annual_cost?: number;
+  cost_breakdown?: Record<string, any>;
+  
+  // Advanced Data
+  threat_model?: Record<string, any>;
+  adrs?: any[];
+  alternatives?: any[];
+
+  provider_used?: string;
+  execution_time_ms?: {
+    total: number;
+  };
+  total_tokens?: {
+    input: number;
+    output: number;
+  };
+  estimated_cost_usd?: {
+    total: number;
+  };
+  started_at: string;
+  completed_at?: string;
+  agent_outputs: AgentOutput[];
+  artifacts: Artifact[];
+}
+
+export async function startWorkflow(projectId: string): Promise<WorkflowRun> {
+  return fetchClient("/workflow-runs", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ project_id: projectId }),
+  });
+}
+
+export async function getWorkflowRun(runId: string): Promise<WorkflowRun> {
+  return fetchClient(`/workflow-runs/${runId}`);
+}

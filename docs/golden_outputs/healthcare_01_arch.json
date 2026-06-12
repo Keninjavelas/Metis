@@ -1,0 +1,16 @@
+{
+  "deployment_model": "Modular Monolith",
+  "services": [
+    {
+      "id": "SVC-1",
+      "name": "Portal Web App",
+      "responsibility": "Serves patient UI and handles auth. [Trace: REQ-1]"
+    },
+    {
+      "id": "SVC-2",
+      "name": "EHR Sync Worker",
+      "responsibility": "Syncs lab results from legacy systems. [Trace: REQ-2]"
+    }
+  ],
+  "scaling_strategy": "Auto-scaling ECS instances behind an ALB. [Trace: NFR-2]"
+}

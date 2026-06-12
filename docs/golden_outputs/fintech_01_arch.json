@@ -1,0 +1,16 @@
+{
+  "deployment_model": "Event-Driven Microservices",
+  "services": [
+    {
+      "id": "SVC-1",
+      "name": "Payment Gateway",
+      "responsibility": "Terminates TLS and captures PCI data. [Trace: REQ-1, REQ-2]"
+    },
+    {
+      "id": "SVC-2",
+      "name": "Ledger Service",
+      "responsibility": "Maintains immutable transaction history. [Trace: REQ-1]"
+    }
+  ],
+  "scaling_strategy": "Multi-AZ active-active deployment to hit 99.95% uptime. [Trace: NFR-1]"
+}

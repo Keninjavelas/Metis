@@ -1,0 +1,17 @@
+{
+  "frameworks": [
+    {
+      "name": "PCI DSS",
+      "controls": [
+        "[CTL-1] Network Segmentation around SVC-1.",
+        "[CTL-2] Tokenization for SVC-2."
+      ],
+      "gaps": [
+        "No WAF specified for SVC-1 yet."
+      ],
+      "recommendations": [
+        "Deploy AWS WAF with PCI ruleset in front of Payment Gateway. [Trace: REQ-2, RSK-2]"
+      ]
+    }
+  ]
+}

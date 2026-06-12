@@ -1,0 +1,13 @@
+{
+  "functional_requirements": [
+    "[REQ-1] Provide patient portal for 500 hospitals.",
+    "[REQ-2] Allow secure viewing of lab results."
+  ],
+  "non_functional_requirements": [
+    "[NFR-1] HIPAA compliance required.",
+    "[NFR-2] End-to-end encryption."
+  ],
+  "constraints": [
+    "Legacy EHR integrations required"
+  ]
+}

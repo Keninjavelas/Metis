@@ -1,0 +1,10 @@
+{
+  "risks": [
+    {
+      "id": "RSK-1",
+      "title": "PHI Data Breach",
+      "severity": "Critical",
+      "mitigation": "Implement strict RBAC and field-level encryption for lab results. [Trace: NFR-1]"
+    }
+  ]
+}

@@ -1,0 +1,17 @@
+{
+  "frameworks": [
+    {
+      "name": "HIPAA",
+      "controls": [
+        "[CTL-1] Access Control (164.312(a)(1))",
+        "[CTL-2] Audit Controls (164.312(b))"
+      ],
+      "gaps": [
+        "Audit logging for EHR Sync Worker not defined."
+      ],
+      "recommendations": [
+        "Implement centralized audit logging for all PHI access. [Trace: RSK-1]"
+      ]
+    }
+  ]
+}

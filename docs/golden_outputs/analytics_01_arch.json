@@ -1,0 +1,16 @@
+{
+  "deployment_model": "Data Lakehouse & Streaming Analytics",
+  "services": [
+    {
+      "id": "SVC-1",
+      "name": "Ingestion Fleet",
+      "responsibility": "Receives events and pushes to Kafka. [Trace: REQ-1]"
+    },
+    {
+      "id": "SVC-2",
+      "name": "Stream Processor",
+      "responsibility": "Aggregates metrics for real-time dashboards. [Trace: REQ-2]"
+    }
+  ],
+  "scaling_strategy": "Kafka partitioning across 50 brokers. [Trace: NFR-1]"
+}

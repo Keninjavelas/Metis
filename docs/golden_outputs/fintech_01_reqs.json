@@ -1,0 +1,14 @@
+{
+  "functional_requirements": [
+    "[REQ-1] Process digital payments for 5 million users.",
+    "[REQ-2] Adhere to PCI DSS compliance for all cardholder data."
+  ],
+  "non_functional_requirements": [
+    "[NFR-1] Must achieve 99.95% uptime.",
+    "[NFR-2] Deploy infrastructure entirely on AWS."
+  ],
+  "constraints": [
+    "Must use AWS",
+    "PCI Level 1 required"
+  ]
+}

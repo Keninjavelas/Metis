@@ -5,10 +5,11 @@ from sqlalchemy.orm import selectinload
 
 from app.core.config import settings
 from app.db.session import get_db
-from app.models.entities import Project, WorkflowRun
+from app.models.entities import Project, WorkflowRun, UserRole
 from app.schemas.api import WorkflowRunRead
 from app.workflows.orchestrator import execute_workflow
 from app.worker import run_workflow_task
+from app.api.routes.organizations import require_role
 
 router = APIRouter(prefix="/workflow-runs", tags=["workflow-runs"])
 
@@ -41,7 +42,11 @@ def get_workflow_run(run_id: str, db=Depends(get_db)) -> WorkflowRunRead:
 
 
 @router.post("", response_model=WorkflowRunRead, status_code=status.HTTP_201_CREATED)
-async def create_workflow_run(payload: WorkflowRunRequest, db=Depends(get_db)) -> WorkflowRunRead:
+async def create_workflow_run(
+    payload: WorkflowRunRequest, 
+    db=Depends(get_db),
+    current_user=Depends(require_role([UserRole.ADMIN, UserRole.ARCHITECT]))
+) -> WorkflowRunRead:
     project = db.scalar(select(Project).where(Project.id == payload.project_id))
     if not project:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Project not found.")

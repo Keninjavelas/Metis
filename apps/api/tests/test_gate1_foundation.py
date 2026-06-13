@@ -1,13 +1,14 @@
 import pytest
 from app.models.entities import Project, WorkflowRun, AgentOutput, Artifact
 
-def test_1_1_create_project(db):
+def test_1_1_create_project(db, org):
     """Test 1.1: Project row created, ID assigned, Timestamp assigned"""
     project = Project(
         name="Test Project",
         description="Test Description",
         source_text="Test Requirements",
-        frameworks=["PCI DSS"]
+        frameworks=["PCI DSS"],
+        organization_id=org.id,
     )
     db.add(project)
     db.commit()
@@ -21,9 +22,9 @@ def test_1_1_create_project(db):
     queried = db.query(Project).filter(Project.id == project.id).first()
     assert queried is not None
 
-def test_1_2_create_workflow_run(db):
+def test_1_2_create_workflow_run(db, org):
     """Test 1.2: WorkflowRun linked to Project, Status = running (pending)"""
-    project = Project(name="P1", source_text="T1")
+    project = Project(name="P1", source_text="T1", organization_id=org.id)
     db.add(project)
     db.commit()
     
@@ -36,9 +37,9 @@ def test_1_2_create_workflow_run(db):
     assert run.status == "running"
     assert run.id is not None
 
-def test_1_3_store_agent_output(db):
+def test_1_3_store_agent_output(db, org):
     """Test 1.3: Requirements JSON stored"""
-    project = Project(name="P2", source_text="T2")
+    project = Project(name="P2", source_text="T2", organization_id=org.id)
     db.add(project)
     db.commit()
     
@@ -61,9 +62,9 @@ def test_1_3_store_agent_output(db):
     queried = db.query(AgentOutput).filter(AgentOutput.id == output.id).first()
     assert queried.json_output["functional"][0] == "Req 1"
 
-def test_1_4_store_artifacts(db):
+def test_1_4_store_artifacts(db, org):
     """Test 1.4: Artifact metadata row created"""
-    project = Project(name="P3", source_text="T3")
+    project = Project(name="P3", source_text="T3", organization_id=org.id)
     db.add(project)
     db.commit()
     

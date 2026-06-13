@@ -3,6 +3,8 @@
 import { Providers } from "@/components/providers";
 import { Sidebar } from "@/components/sidebar";
 import { SystemTelemetry } from "@/components/system-telemetry";
+import { GuidedTour } from "@/components/guided-tour";
+import { FeedbackModal } from "@/components/feedback-modal";
 import { useTheme } from "@/lib/theme-context";
 import { usePathname } from "next/navigation";
 import { 
@@ -117,6 +119,8 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
       <body className="bg-background text-foreground antialiased selection:bg-primary/30">
         <Providers>
           <AppLayout>{children}</AppLayout>
+          <GuidedTour />
+          <FeedbackModal />
         </Providers>
       </body>
     </html>

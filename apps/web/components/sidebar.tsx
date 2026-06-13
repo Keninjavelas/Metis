@@ -20,27 +20,57 @@ import {
   ChevronRight,
   Clock,
   ClipboardCheck,
-  TrendingUp
+  TrendingUp,
+  LogOut
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { fetchProjects } from "@/lib/api";
+import { useTheme } from "@/lib/theme-context";
 import { useState } from "react";
 
 const NAV_ITEMS = [
   { label: "Executive Home", icon: LayoutTemplate, href: "/" },
   { label: "Architecture Portfolio", icon: FolderRoot, href: "/projects" },
   { label: "Architecture Reviews", icon: ClipboardCheck, href: "/reviews" },
+  { label: "Metis Guide", icon: BookOpen, href: "/docs" },
+];
+
+const ADVANCED_ITEMS = [
   { label: "Decision Records (ADR)", icon: Boxes, href: "/decisions" },
   { label: "Threat Modeling", icon: ShieldCheck, href: "/threat-models" },
   { label: "Cost & Efficiency", icon: TrendingUp, href: "/cost-analysis" },
   { label: "Organization Hub", icon: Building2, href: "/organizations" },
+  { label: "Quality Center", icon: ShieldCheck, href: "/benchmarks" },
+  { label: "Knowledge Base", icon: BookOpen, href: "/organizations/knowledge" },
   { label: "Compliance Center", icon: ShieldCheck, href: "/compliance" },
 ];
-
 const BOTTOM_ITEMS = [
   { label: "Documentation", icon: BookOpen, href: "/docs" },
   { label: "Help", icon: HelpCircle, href: "/help" },
 ];
+
+function UserInfo() {
+  const { user, logout } = useTheme();
+  if (!user) return null;
+  return (
+    <div className="flex items-center gap-3 px-3 py-3 mt-2">
+      <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary/10 text-primary text-xs font-black">
+        {user.full_name.charAt(0).toUpperCase()}
+      </div>
+      <div className="flex-1 min-w-0">
+        <p className="text-sm font-bold text-foreground truncate">{user.full_name}</p>
+        <p className="text-[10px] text-secondary/60 truncate">{user.email}</p>
+      </div>
+      <button
+        onClick={logout}
+        className="p-2 rounded-lg text-secondary/40 hover:text-foreground hover:bg-secondary/5 transition-colors"
+        title="Sign out"
+      >
+        <LogOut className="h-4 w-4" />
+      </button>
+    </div>
+  );
+}
 
 export function Sidebar() {
   const pathname = usePathname();
@@ -57,6 +87,8 @@ export function Sidebar() {
       [projectId]: !prev[projectId]
     }));
   };
+
+  const [isAdvancedOpen, setIsAdvancedOpen] = useState(false);
 
   return (
     <aside className={cn(
@@ -75,7 +107,7 @@ export function Sidebar() {
         </Link>
 
         {/* Main Nav */}
-        <nav className="space-y-2 mb-12 shrink-0">
+        <nav className="space-y-2 mb-8 shrink-0">
           {NAV_ITEMS.map((item) => {
             const isActive = pathname === item.href || (item.href !== "/" && pathname.startsWith(item.href));
             return (
@@ -95,6 +127,40 @@ export function Sidebar() {
             );
           })}
         </nav>
+
+        {/* Advanced Nav */}
+        <div className="mb-8 shrink-0">
+          <button
+            onClick={() => setIsAdvancedOpen(!isAdvancedOpen)}
+            className="flex items-center justify-between w-full px-5 py-3 text-sm font-bold text-secondary/60 hover:text-foreground transition-colors group"
+          >
+            <span className="uppercase tracking-widest text-[10px]">Advanced Features</span>
+            {isAdvancedOpen ? <ChevronDown className="h-4 w-4 opacity-40" /> : <ChevronRight className="h-4 w-4 opacity-40" />}
+          </button>
+          
+          {isAdvancedOpen && (
+            <nav className="space-y-1 mt-2 border-l border-border/40 ml-5 pl-4">
+              {ADVANCED_ITEMS.map((item) => {
+                const isActive = pathname === item.href || pathname.startsWith(item.href);
+                return (
+                  <Link
+                    key={item.label}
+                    href={item.href}
+                    className={cn(
+                      "flex items-center gap-3 px-3 py-2 text-sm font-medium transition-all rounded-lg",
+                      isActive 
+                        ? "bg-primary/5 text-primary" 
+                        : "text-secondary hover:text-foreground hover:bg-secondary/5"
+                    )}
+                  >
+                    <item.icon className={cn("h-4 w-4", isActive ? "text-primary" : "opacity-40")} />
+                    <span>{item.label}</span>
+                  </Link>
+                );
+              })}
+            </nav>
+          )}
+        </div>
 
         {/* Project History List */}
         <div className="flex-1 overflow-y-auto custom-scrollbar -mx-2 px-2">
@@ -156,6 +222,7 @@ export function Sidebar() {
               <span>{item.label}</span>
             </Link>
           ))}
+          <UserInfo />
         </nav>
       </div>
     </aside>

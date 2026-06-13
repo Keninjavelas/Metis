@@ -24,6 +24,38 @@ class Settings(BaseSettings):
     provider_fallback: bool = True
     allowed_origins: list[str] = Field(default_factory=lambda: ["http://localhost:3000"])
 
+    # ---- Auth / JWT (Phase A) ----
+    # If unset, a stable local dev key is generated and persisted in
+    # `.metis_jwt_secret` so dev restarts don't invalidate tokens.
+    jwt_secret: str | None = None
+    jwt_algorithm: str = "HS256"
+    jwt_access_token_minutes: int = 60 * 8  # 8 hours
+    password_reset_token_minutes: int = 60
+    email_verification_token_minutes: int = 60 * 24
+
+    # ---- Account security (Phase A) ----
+    max_failed_login_attempts: int = 5
+    account_lockout_minutes: int = 15
+
+    # ---- Upload limits (Phase A) ----
+    max_upload_mb: int = 25
+    allowed_upload_extensions: list[str] = Field(
+        default_factory=lambda: [".pdf", ".docx", ".txt", ".md"]
+    )
+
+    # ---- Trust proxy for X-Forwarded-For (Phase A) ----
+    trust_proxy_headers: bool = False
+
+    # ---- Backups (Phase A) ----
+    backup_dir: str = "./data/backups"
+
+    # ---- OAuth / SSO (Phase C) ----
+    frontend_url: str = "http://localhost:3000"
+    google_client_id: str | None = None
+    google_client_secret: str | None = None
+    github_client_id: str | None = None
+    github_client_secret: str | None = None
+
     model_config = SettingsConfigDict(
         env_file=".env",
         env_file_encoding="utf-8",
@@ -34,9 +66,20 @@ class Settings(BaseSettings):
     def artifact_directory(self) -> Path:
         return Path(self.artifact_dir).resolve()
 
+    @property
+    def backup_directory(self) -> Path:
+        return Path(self.backup_dir).resolve()
+
     @field_validator("allowed_origins", mode="before")
     @classmethod
     def split_origins(cls, value: str | list[str]) -> list[str]:
+        if isinstance(value, str):
+            return [item.strip() for item in value.split(",") if item.strip()]
+        return value
+
+    @field_validator("allowed_upload_extensions", mode="before")
+    @classmethod
+    def split_extensions(cls, value: str | list[str]) -> list[str]:
         if isinstance(value, str):
             return [item.strip() for item in value.split(",") if item.strip()]
         return value

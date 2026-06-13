@@ -1,12 +1,12 @@
-# Metis Product Vision & MVP Lock
+# Metis Product Vision & V1 Launch
 
-**Status**: MVP EXIT PHASE
-**Product Focus**: Solution Engineering Platform (Not a Chatbot)
+**Status**: OPEN SOURCE CORE PHASE
+**Product Focus**: Open-source AI-native Solution Engineering Workspace
 
 ---
 
 ## Core Mission
-Metis transforms business requirements into structured solution-engineering deliverables. It is a virtual **Solution Architect**, **Business Analyst**, **Risk Reviewer**, **Compliance Advisor**, and **Delivery Planner**.
+Metis is an open-source platform that transforms business requirements into structured solution-engineering deliverables. It acts as a virtual **Solution Architect**, **Business Analyst**, **Risk Reviewer**, **Compliance Advisor**, and **Delivery Planner**. Users can bring their own API keys (BYOK), run everything locally, and utilize built-in Free/Pro/Team/Enterprise organizational tiering.
 
 ## MVP Status: COMPLETE Checklist
 - [x] **Project Management**: Create projects, submit requirements.

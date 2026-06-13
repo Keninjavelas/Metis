@@ -3,16 +3,38 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.api.routes import artifacts, dashboard, demo, guide, health, organizations, projects, providers, workflow_runs
+from app.api.routes import (
+    artifacts,
+    auth,
+    benchmarks,
+    dashboard,
+    demo,
+    guide,
+    health,
+    oauth,
+    organizations,
+    projects,
+    providers,
+    reviews,
+    search,
+    subscriptions,
+    workflow_runs,
+    feedback,
+    telemetry,
+)
 from app.core.config import settings
 from app.db.session import init_db
 
+from slowapi import Limiter, _rate_limit_exceeded_handler
+from slowapi.util import get_remote_address
+from slowapi.errors import RateLimitExceeded
+
+limiter = Limiter(key_func=get_remote_address, default_limits=["100/minute"])
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     init_db()
     yield
-
 
 app = FastAPI(
     title="Metis API",
@@ -20,6 +42,23 @@ app = FastAPI(
     description="Local-first solution engineering workflow platform.",
     lifespan=lifespan,
 )
+
+app.state.limiter = limiter
+app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
+
+from starlette.middleware.base import BaseHTTPMiddleware
+from fastapi import Request, Response
+
+class SecurityHeadersMiddleware(BaseHTTPMiddleware):
+    async def dispatch(self, request: Request, call_next):
+        response: Response = await call_next(request)
+        response.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
+        response.headers["X-Frame-Options"] = "DENY"
+        response.headers["X-Content-Type-Options"] = "nosniff"
+        response.headers["Content-Security-Policy"] = "default-src 'self'; frame-ancestors 'none'"
+        return response
+
+app.add_middleware(SecurityHeadersMiddleware)
 
 app.add_middleware(
     CORSMiddleware,
@@ -30,11 +69,19 @@ app.add_middleware(
 )
 
 app.include_router(health.router)
+app.include_router(auth.router)
+app.include_router(oauth.router)
+app.include_router(search.router)
 app.include_router(dashboard.router)
 app.include_router(organizations.router)
 app.include_router(projects.router)
 app.include_router(workflow_runs.router)
+app.include_router(reviews.router)
+app.include_router(subscriptions.router)
 app.include_router(guide.router)
 app.include_router(artifacts.router)
 app.include_router(providers.router)
 app.include_router(demo.router)
+app.include_router(benchmarks.router)
+app.include_router(feedback.router)
+app.include_router(telemetry.router)

@@ -2,9 +2,9 @@
 
 # Metis
 
-**AI-Native Solution Engineering Platform**
+**Open-source AI-native Solution Engineering Workspace that transforms requirements into architecture, risks, compliance, ADRs, delivery plans, and governance artifacts.**
 
-Metis is a local-first platform that transforms raw business requirements into production-ready architecture, risk assessments, compliance reviews, delivery planning, and executive artifacts—all within minutes.
+Metis is an open-source platform that produces these deliverables autonomously in minutes. Bring your own model, bring your own API key, or run everything locally.
 
 </div>
 
@@ -16,18 +16,19 @@ Most AI products just answer questions. **Metis produces deliverables.**
 
 It acts as your virtual Solution Architect, Business Analyst, Technical Consultant, Risk Reviewer, and Delivery Planner. Provide a simple project brief, and Metis autonomously orchestrates a multi-stage workflow to generate structured JSON data and beautiful physical artifacts (DOCX, PPTX, PDF, SVG, PNG, JSON, Mermaid).
 
+**No vendor lock-in. No mandatory cloud subscriptions.** Deploy it locally, plug in your own inference keys (OpenAI, Anthropic, Gemini, Ollama), and let the Pattern Engine design compliant, cost-aware architectures for you.
+
 ---
 
 ## Capabilities
 
-- **10-Stage Autonomous Pipeline** — Requirements, Architecture, Architecture Review, Alternatives, Cost Modeling, Threat Modeling, ADRs, Risks, Compliance, and Delivery Planning.
+- **10-Stage Autonomous Pipeline** — Requirements, Architecture Pattern Engine, Architecture Review, Alternatives, Cost Modeling, Threat Modeling, ADRs, Risks, Compliance, and Delivery Planning.
+- **BYOK & Local Models** — Bring your own API keys or run open-source models locally via Ollama. Data never leaves your infrastructure unless you choose a cloud LLM.
+- **Built-In Enterprise Architecture** — Comes pre-configured with Free, Pro, Team, and Enterprise organization tiers to support full multi-tenancy, RBAC, SSO, and Governance natively in the codebase.
 - **Metis Guide** — A grounded intelligence layer that *explains* and *navigates* the project artifacts. Never invents. Always cites the workspace.
-- **Demo Mode** — Three pre-built, deterministic scenarios (FinTech, Healthcare, SaaS Analytics) that let a new user experience the full platform with **no API keys, no setup, no technical knowledge**.
-- **Multi-Provider LLM** — OpenAI, Anthropic, Gemini, Ollama, or the local **Deterministic** fallback. Switch per organization.
-- **Multi-Tenant Organizations** — Role-based access for Admins, Architects, Reviewers, and Viewers.
+- **Deterministic Demo Mode** — Pre-built, deterministic scenarios (FinTech, Healthcare, SaaS) let new users experience the full platform with **no API keys, no setup, no technical knowledge**.
 - **Rich Artifact Generation** — DOCX, PPTX, PDF, SVG, PNG, JSON, Mermaid diagrams, and zipped project bundles.
-- **Local-First & Secure** — Runs entirely on your machine. No mandatory cloud sync, no forced telemetry.
-- **Docker Ready** — One command to spin up the entire stack (FastAPI, Next.js, PostgreSQL, Redis, MinIO).
+- **Docker Ready** — One command to spin up the entire stack (FastAPI, Next.js, PostgreSQL, Redis, MinIO), which auto-seeds databases and demo data so it's ready in seconds.
 
 ---
 
@@ -69,6 +70,7 @@ flowchart LR
 
 ### Option 1: Docker Compose (Recommended)
 
+Just run one command to get the full stack up and running with pre-seeded demo accounts and data.
 ```powershell
 docker compose up -d --build
 ```
@@ -84,6 +86,7 @@ python -m venv .venv
 .\.venv\Scripts\Activate.ps1
 pip install -r requirements.txt
 alembic upgrade head
+python scripts/seed_guests.py
 uvicorn app.main:app --reload --port 8000
 ```
 
@@ -98,12 +101,16 @@ The default `LLM_PROVIDER=deterministic` setting in `.env` means you can run the
 
 ---
 
-## First-Time User Flow (No Setup)
+## First-Time User Flow (Zero Setup)
+
+Thanks to automatic guest seeding and the deterministic architecture engine, you can explore Metis immediately after spinning it up:
 
 1. Open `http://localhost:3000`.
-2. Pick a **Demo Scenario** from the dashboard (FinTech, Healthcare, or SaaS Analytics).
-3. Click **Launch Demo** — a full project is created and the 10-stage workflow runs end-to-end.
-4. Explore the **Project Workspace**: architecture diagram, threat model, cost analysis, ADRs, and more.
+2. Login with the auto-provisioned guest account:
+   - **Email:** `guest-free@metis.local` (or `guest-enterprise@metis.local` to see more features)
+   - **Password:** `metis-guest`
+3. Click on one of the **Pre-seeded Demo Projects** (e.g. *SaaS Analytics Platform*). 
+4. Explore the **Project Workspace**: architecture diagram, threat model, cost analysis, ADRs, and more—all pre-generated using our "Golden Outputs" library.
 5. Ask **Metis Guide** a question about any artifact. It will answer with citations.
 
 No API keys, no manual data entry, no technical knowledge required.

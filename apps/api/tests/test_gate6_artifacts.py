@@ -5,9 +5,9 @@ from app.services.artifacts import ArtifactService, build_payload
 from app.models.entities import WorkflowRun, Project
 from app.schemas.domain import RequirementsExtraction, ArchitectureOutput, RiskOutput, ComplianceOutput, DeliveryPlanOutput
 
-def test_6_artifacts_generation(db):
+def test_6_artifacts_generation(db, org):
     """Gate 6: Verify all artifacts (JSON, DOCX, PDF, PPTX, SVG, PNG, ZIP) are generated"""
-    project = Project(id="p-6", name="Artifact Test", source_text="test")
+    project = Project(id="p-6", name="Artifact Test", source_text="test", organization_id=org.id)
     run = WorkflowRun(id="run-6", project_id=project.id)
     db.add(project)
     db.add(run)

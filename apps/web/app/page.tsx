@@ -164,115 +164,80 @@ export default function Home() {
 
   return (
     <div className="flex-1 overflow-y-auto custom-scrollbar bg-background">
-      <div className="max-w-[1800px] mx-auto py-12 px-12 space-y-16">
-        {/* Executive Context Strip */}
-        <header className="flex items-center justify-between border-b border-border/40 pb-8">
-          <div className="flex items-center gap-6">
-            <div className="space-y-1">
-              <h1 className="text-4xl font-black tracking-tight text-foreground uppercase italic">
-                Solution Engineering <span className="text-primary">Workspace</span>
-              </h1>
-              <div className="flex items-center gap-6 text-xs font-bold uppercase tracking-widest text-secondary/40">
-                <span className="flex items-center gap-2"><FolderRoot className="h-4 w-4" /> 12 Solutions</span>
-                <span className="flex items-center gap-2"><Workflow className="h-4 w-4" /> 41 Architectures</span>
-                <span className="flex items-center gap-2"><ShieldCheck className="h-4 w-4" /> 7 Compliance</span>
-                <span className="flex items-center gap-2"><Zap className="h-4 w-4" /> 91 Health Score</span>
-              </div>
-            </div>
+      <div className="max-w-[1800px] mx-auto py-24 px-12 space-y-24">
+        {/* Hero Section */}
+        <section className="flex flex-col items-center text-center space-y-12 max-w-4xl mx-auto">
+          <div className="space-y-6">
+            <h1 className="text-5xl md:text-7xl font-black tracking-tighter text-foreground uppercase italic leading-[1.1]">
+              AI-Native Solution Engineering <span className="text-primary">Workspace</span>
+            </h1>
+            <p className="text-xl md:text-2xl text-secondary font-medium italic">
+              Transform requirements into architecture, risks, compliance, ADRs, delivery plans, and governance artifacts in minutes.
+            </p>
           </div>
-          <div className="flex items-center gap-4">
-            <Button variant="outline" size="sm" className="rounded-xl font-bold h-12 px-6 border-border/40 hover:bg-secondary/5 text-base">
-              <History className="h-4 w-4 mr-2" /> Activity
+          
+          <div className="flex flex-wrap justify-center gap-4 text-sm font-bold uppercase tracking-widest text-secondary/60">
+            <span className="flex items-center gap-2"><CheckCircle2 className="h-4 w-4 text-primary" /> Architecture</span>
+            <span className="flex items-center gap-2"><CheckCircle2 className="h-4 w-4 text-primary" /> Risks</span>
+            <span className="flex items-center gap-2"><CheckCircle2 className="h-4 w-4 text-primary" /> Compliance</span>
+            <span className="flex items-center gap-2"><CheckCircle2 className="h-4 w-4 text-primary" /> Cost</span>
+            <span className="flex items-center gap-2"><CheckCircle2 className="h-4 w-4 text-primary" /> ADRs</span>
+            <span className="flex items-center gap-2"><CheckCircle2 className="h-4 w-4 text-primary" /> Delivery Plans</span>
+          </div>
+
+          <div className="flex items-center gap-6 pt-4">
+            <Button size="xl" className="rounded-2xl font-black uppercase tracking-widest px-10 h-16 text-sm shadow-2xl shadow-primary/20" onClick={() => setShowIntake(true)}>
+              <PlusCircle className="h-5 w-5 mr-3" /> Create Project
             </Button>
-            <Button size="sm" className="rounded-xl font-bold h-12 px-8 gap-2 shadow-xl shadow-primary/20 text-base" onClick={() => setShowIntake(true)}>
-              <PlusCircle className="h-4 w-4" /> New Architecture
+            <Button variant="outline" size="xl" className="rounded-2xl font-black uppercase tracking-widest px-10 h-16 text-sm border-border/40 hover:bg-secondary/5" onClick={() => {
+              document.getElementById('demos')?.scrollIntoView({ behavior: 'smooth' });
+            }}>
+              <Search className="h-5 w-5 mr-3" /> Explore Demos
             </Button>
           </div>
-        </header>
+        </section>
 
-        {/* Architecture Review & Strategic Analysis */}
-        <section className="grid grid-cols-12 gap-12">
-          <div className="col-span-9 space-y-10">
-            <div className="flex items-center justify-between">
-              <div className="space-y-1">
-                <h2 className="text-2xl font-black tracking-tight text-foreground uppercase italic">Active <span className="text-primary">Portfolio</span> Analysis</h2>
-                <p className="text-sm text-secondary font-medium italic">Comprehensive health and risk assessment across active projects.</p>
-              </div>
-              {activeProject && (
-                <Link href={`/projects/${activeProject.id}`} className="text-xs font-black uppercase tracking-widest text-primary hover:underline flex items-center gap-1">
-                  Open Detailed Workspace <ArrowUpRight className="h-4 w-4" />
-                </Link>
-              )}
-            </div>
-
-            {/* Main Visual Workspace */}
-            <div className="aspect-[21/9] rounded-[3rem] bg-white dark:bg-white/[0.02] border border-border/40 p-16 relative overflow-hidden group shadow-2xl">
-              <div className="absolute inset-0 bg-[radial-gradient(circle_at_50%_50%,rgba(37,99,235,0.07)_0%,transparent_70%)]" />
-              
-              <div className="relative z-10 w-full h-full flex items-center justify-between gap-12">
-                {/* Left: Health Scores */}
-                <div className="w-1/4 grid gap-6">
-                  <HealthMetric label="Architecture Health" value={91} trend="+2.4%" />
-                  <HealthMetric label="Security Posture" value={84} trend="+1.2%" />
-                  <HealthMetric label="Scalability" value={98} trend="+0.5%" />
-                </div>
-
-                {/* Center: System Synthesis */}
-                <div className="flex-1 flex items-center justify-center">
-                  <div className="grid grid-cols-3 gap-20 items-center">
-                    <ArchNode icon={Globe} label="API Gateway" status="Optimized" active />
-                    <div className="flex flex-col gap-16">
-                      <ArchNode icon={Workflow} label="Order Engine" status="Verified" active />
-                      <ArchNode icon={Workflow} label="Inventory Sync" status="Review" />
-                    </div>
-                    <ArchNode icon={Database} label="Aurora Cluster" status="Scaling" active />
-                  </div>
-                </div>
-
-                {/* Right: Risk & Cost Summary */}
-                <div className="w-1/4 space-y-8">
-                  <div className="p-6 rounded-3xl bg-red-500/5 border border-red-500/20 space-y-4">
-                    <div className="flex items-center gap-2 text-red-500">
-                      <ShieldCheck className="h-4 w-4" />
-                      <span className="text-[10px] font-black uppercase tracking-widest">Critical Risks</span>
-                    </div>
-                    <ul className="space-y-3">
-                      <li className="text-[11px] font-bold text-foreground/80">• Cross-region latency in DB sync</li>
-                      <li className="text-[11px] font-bold text-foreground/80">• Unmitigated SQL injection risk</li>
-                    </ul>
-                  </div>
-
-                  <div className="p-6 rounded-3xl bg-primary/5 border border-primary/20 space-y-4">
-                    <div className="flex items-center gap-2 text-primary">
-                      <TrendingUp className="h-4 w-4" />
-                      <span className="text-[10px] font-black uppercase tracking-widest">Cost Estimate</span>
-                    </div>
-                    <div className="space-y-1">
-                      <p className="text-2xl font-black text-foreground">$12.4k<span className="text-xs font-bold text-secondary/40">/mo</span></p>
-                      <p className="text-[10px] font-bold text-green-500">-12% Optimization Potential</p>
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              <div className="absolute bottom-10 left-1/2 -translate-x-1/2 px-10 py-4 bg-background/80 backdrop-blur-md rounded-3xl border border-border/40 flex items-center gap-10">
-                <div className="flex items-center gap-3">
-                  <span className="text-[10px] font-black uppercase tracking-widest text-secondary/40">Architecture Fidelity</span>
-                  <span className="text-sm font-black text-primary">94%</span>
-                </div>
-                <div className="w-px h-6 bg-border/40" />
-                <div className="flex items-center gap-3">
-                  <span className="text-[10px] font-black uppercase tracking-widest text-secondary/40">Traceability Index</span>
-                  <span className="text-sm font-black text-green-500">100%</span>
-                </div>
-                <div className="w-px h-6 bg-border/40" />
-                <div className="flex items-center gap-3">
-                  <span className="text-[10px] font-black uppercase tracking-widest text-secondary/40">ADR Count</span>
-                  <span className="text-sm font-black text-foreground">14</span>
-                </div>
-              </div>
-            </div>
+        {/* Demo Scenarios */}
+        <section id="demos" className="space-y-12 pt-12 border-t border-border/40">
+          <div className="text-center space-y-4">
+            <h2 className="text-3xl font-black tracking-tight text-foreground uppercase italic">Interactive <span className="text-primary">Demos</span></h2>
+            <p className="text-secondary font-medium italic">Experience fully generated architectures with no setup required.</p>
           </div>
+          
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+            {demoScenarios.map((scenario) => {
+              const template = TEMPLATES.find(t => t.id === scenario.id) || TEMPLATES[0];
+              const Icon = template.icon;
+              return (
+                <div key={scenario.id} className="group flex flex-col p-8 rounded-[2.5rem] bg-white dark:bg-white/[0.02] border border-border/40 hover:border-primary/40 transition-all shadow-sm hover:shadow-xl relative overflow-hidden">
+                  <div className="flex items-center gap-4 mb-6">
+                    <div className={cn(
+                      "p-4 rounded-2xl transition-colors",
+                      template.color === "blue" ? "bg-blue-500/10 text-blue-500 group-hover:bg-blue-500 group-hover:text-white" :
+                      template.color === "green" ? "bg-green-500/10 text-green-500 group-hover:bg-green-500 group-hover:text-white" :
+                      template.color === "amber" ? "bg-amber-500/10 text-amber-500 group-hover:bg-amber-500 group-hover:text-white" :
+                      "bg-purple-500/10 text-purple-500 group-hover:bg-purple-500 group-hover:text-white"
+                    )}>
+                      <Icon className="h-6 w-6" />
+                    </div>
+                    <h3 className="text-xl font-black uppercase tracking-tight text-foreground">{scenario.name}</h3>
+                  </div>
+                  <p className="text-sm text-secondary font-medium italic mb-8 flex-1">{scenario.description}</p>
+                  
+                  <Button 
+                    variant="outline" 
+                    className="w-full rounded-xl font-bold uppercase tracking-widest gap-2"
+                    onClick={() => createDemoMutation.mutate(scenario.id)}
+                    disabled={createDemoMutation.isPending}
+                  >
+                    {createDemoMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <ArrowRight className="h-4 w-4" />}
+                    Launch Demo
+                  </Button>
+                </div>
+              );
+            })}
+          </div>
+        </section>
 
           {/* Solution Launchpad */}
           <div className="col-span-3 space-y-10">

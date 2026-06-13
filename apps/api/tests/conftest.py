@@ -3,7 +3,7 @@ import asyncio
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 from app.db.session import Base
-from app.models.entities import Project, WorkflowRun, AgentOutput, Artifact
+from app.models.entities import Organization, Project, WorkflowRun, AgentOutput, Artifact
 from app.core.config import settings
 
 # Use a test-specific SQLite database
@@ -31,3 +31,13 @@ def db(engine):
     finally:
         session.rollback()
         session.close()
+
+
+@pytest.fixture
+def org(db):
+    """Create and return a test organization."""
+    o = Organization(name="Test Org")
+    db.add(o)
+    db.commit()
+    db.refresh(o)
+    return o

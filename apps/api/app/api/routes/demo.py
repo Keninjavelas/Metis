@@ -1,14 +1,15 @@
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 from datetime import UTC, datetime
 
-from app.api.routes.organizations import require_role
+from app.api.deps import get_current_user, require_role
 from app.db.session import get_db
-from app.models.entities import Organization, Project, WorkflowRun, UserRole
+from app.models.entities import Organization, Project, User, WorkflowRun, UserRole
 from app.schemas.domain import DemoScenario, GuideResponse
 from app.schemas.api import ProjectRead
+from app.services import audit, entitlements
 from app.services.demo_scenarios import DEMO_SCENARIOS, get_demo_scenario_by_id
 from app.services.llm import generate_or_fallback
 from app.workflows.orchestrator import execute_workflow
@@ -81,6 +82,7 @@ async def ask_about_demo_scenario(
         response_model=GuideResponse,
         context={"workspace": _build_demo_workspace(scenario)},
         is_demo=True,
+        organization_id=current_user.organization_id,
     )
     return response
 
@@ -88,22 +90,27 @@ async def ask_about_demo_scenario(
 @router.post("/scenarios/{scenario_id}/projects", response_model=ProjectRead, status_code=201)
 async def create_demo_project(
     scenario_id: str,
+    request: Request,
     db: Session = Depends(get_db),
-    current_user = Depends(require_role([UserRole.ADMIN, UserRole.ARCHITECT]))
+    current_user: User = Depends(get_current_user),
 ) -> ProjectRead:
     scenario = get_demo_scenario_by_id(scenario_id)
     if not scenario:
         raise HTTPException(status_code=404, detail="Demo scenario not found")
-    
-    # Ensure there's at least one organization
-    org = db.scalars(select(Organization)).first()
-    if not org:
-        org = Organization(name="Demo Organization")
-        db.add(org)
-        db.commit()
-        db.refresh(org)
-        
-    # Create project
+    if current_user.role not in {UserRole.ADMIN, UserRole.ARCHITECT}:
+        raise HTTPException(
+            status_code=403,
+            detail="Requires admin or architect role to launch demos.",
+        )
+
+    org = db.get(Organization, current_user.organization_id)
+    if org is None:
+        raise HTTPException(
+            status_code=403,
+            detail="User is not associated with an organization.",
+        )
+    entitlements.check_project_limit(db, org)
+
     project = Project(
         organization_id=org.id,
         name=scenario.title,
@@ -113,15 +120,31 @@ async def create_demo_project(
         frameworks=scenario.tags,
         is_demo=True,
         demo_scenario_id=scenario.id,
-        created_at=datetime.now(UTC)
+        created_at=datetime.now(UTC),
     )
     db.add(project)
+    db.flush()
+    entitlements.increment_usage(db, organization_id=org.id, metric="projects")
+    audit.record(
+        db,
+        organization_id=org.id,
+        actor=current_user,
+        action="demo.project_created",
+        resource_type="project",
+        resource_id=project.id,
+        request=request,
+        metadata={"scenario_id": scenario.id},
+    )
     db.commit()
     db.refresh(project)
 
     try:
-        await execute_workflow(db=db, project=project)
+        await execute_workflow(
+            db=db, project=project, organization_id=org.id
+        )
         db.refresh(project)
         return ProjectRead.model_validate(project)
     except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Demo workflow failed: {str(e)}")
+        raise HTTPException(
+            status_code=500, detail=f"Demo workflow failed: {str(e)}"
+        )

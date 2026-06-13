@@ -9,6 +9,17 @@ class RequirementsExtraction(BaseModel):
     stakeholders: list[str] = Field(default_factory=list)
 
 
+class DomainPattern(BaseModel):
+    name: str
+    description: str
+    required_components: list[str] = Field(default_factory=list)
+
+
+class PatternSelectionOutput(BaseModel):
+    patterns: list[DomainPattern] = Field(default_factory=list)
+    reasoning: str
+
+
 class ServiceDefinition(BaseModel):
     name: str
     responsibility: str

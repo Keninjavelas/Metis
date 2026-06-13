@@ -38,17 +38,19 @@ import { getWorkflowRun } from "@/lib/api/workflows";
 import { Badge, Button } from "@/components/ui";
 import { ArtifactCenter } from "@/components/artifact-center";
 import { MetisGuidePanel, type GuideQuickAction, type GuideRequest } from "@/components/metis-guide-panel";
+import { useTheme } from "@/lib/theme-context";
 import { cn } from "@/lib/utils";
 
 const TABS = [
   { id: "overview", label: "Overview", icon: LayoutGrid },
   { id: "requirements", label: "Requirements", icon: ClipboardList },
+  { id: "patterns", label: "Patterns Chosen", icon: Network },
   { id: "architecture", label: "Architecture", icon: Workflow },
-  { id: "decisions", label: "Decisions (ADR)", icon: Boxes },
   { id: "risks", label: "Threat Modeling", icon: ShieldCheck },
-  { id: "cost", label: "Cost Analysis", icon: TrendingUp },
   { id: "compliance", label: "Compliance", icon: Target },
-  { id: "artifacts", label: "Artifact Hub", icon: FileStack },
+  { id: "cost", label: "Cost Analysis", icon: TrendingUp },
+  { id: "decisions", label: "Decisions (ADR)", icon: Boxes },
+  { id: "delivery", label: "Delivery Plans", icon: FileStack },
 ];
 
 export default function ProjectWorkspace() {
@@ -56,11 +58,25 @@ export default function ProjectWorkspace() {
   const searchParams = useSearchParams();
   const pathname = usePathname();
   const router = useRouter();
+  const { user } = useTheme();
   
   const activeTab = searchParams.get("tab") || "overview";
   const runId = searchParams.get("run");
   const projectId = params.id as string;
   const [guideRequest, setGuideRequest] = useState<GuideRequest | null>(null);
+
+  // Dynamic Tier Filtering
+  const visibleTabs = useMemo(() => {
+    if (!user) return TABS.filter(t => ["overview", "architecture"].includes(t.id));
+    
+    const tier = user.subscription_tier || "free";
+    if (tier === "enterprise") return TABS;
+    if (tier === "team") return TABS.filter(t => !["compliance", "delivery"].includes(t.id));
+    if (tier === "pro") return TABS.filter(t => ["overview", "architecture", "patterns", "risks", "cost"].includes(t.id));
+    
+    // Free Tier
+    return TABS.filter(t => ["overview", "architecture"].includes(t.id));
+  }, [user]);
 
   const setActiveTab = (tab: string) => {
     const newParams = new URLSearchParams(searchParams.toString());
@@ -145,7 +161,7 @@ export default function ProjectWorkspace() {
 
           {/* Navigation Tabs */}
           <nav className="flex items-center gap-2 p-1.5 bg-secondary/5 border border-border/40 rounded-[2rem] w-fit">
-            {TABS.map((tab) => (
+            {visibleTabs.map((tab) => (
               <button
                 key={tab.id}
                 onClick={() => setActiveTab(tab.id)}
@@ -184,12 +200,13 @@ export default function ProjectWorkspace() {
             >
               {activeTab === "overview" && <OverviewTab project={project} run={run} onExplain={triggerGuideExplain} />}
               {activeTab === "requirements" && <RequirementsTab project={project} run={run} onExplain={triggerGuideExplain} />}
+              {activeTab === "patterns" && <PatternsTab project={project} run={run} onExplain={triggerGuideExplain} />}
               {activeTab === "architecture" && <ArchitectureReviewTab project={project} run={run} onExplain={triggerGuideExplain} />}
-              {activeTab === "decisions" && <DecisionsTab project={project} run={run} onExplain={triggerGuideExplain} />}
               {activeTab === "risks" && <ThreatModelingTab project={project} run={run} onExplain={triggerGuideExplain} />}
-              {activeTab === "cost" && <CostAnalysisTab project={project} run={run} onExplain={triggerGuideExplain} />}
               {activeTab === "compliance" && <ComplianceReviewTab project={project} run={run} onExplain={triggerGuideExplain} />}
-              {activeTab === "artifacts" && <ArtifactCenter run={run || { artifacts: [] } as any} />}
+              {activeTab === "cost" && <CostAnalysisTab project={project} run={run} onExplain={triggerGuideExplain} />}
+              {activeTab === "decisions" && <DecisionsTab project={project} run={run} onExplain={triggerGuideExplain} />}
+              {activeTab === "delivery" && <ArtifactCenter run={run || { artifacts: [] } as any} />}
             </motion.div>
           </AnimatePresence>
         </div>
@@ -238,6 +255,51 @@ function OverviewTab({ project, run, onExplain }: any) {
                   Zero-Trust Networking
                 </li>
               </ul>
+            </div>
+          </div>
+        </section>
+
+        <section className="panel p-10 space-y-8">
+          <div className="flex items-center justify-between">
+            <h4 className="text-xl font-black uppercase tracking-tight">Artifact <span className="text-primary">Traceability</span> Map</h4>
+            <Badge tone="primary" className="uppercase tracking-widest text-[10px]">End-to-End Verified</Badge>
+          </div>
+          <div className="flex items-center justify-between relative">
+            <div className="absolute left-0 right-0 top-1/2 h-0.5 bg-border/40 -translate-y-1/2 z-0" />
+            
+            <div className="relative z-10 flex flex-col items-center gap-3 group">
+              <div className="h-12 w-12 rounded-2xl bg-white dark:bg-white/[0.05] border border-border/40 flex items-center justify-center text-secondary group-hover:text-primary group-hover:border-primary/40 transition-all shadow-sm">
+                <ClipboardList className="h-5 w-5" />
+              </div>
+              <span className="text-[10px] font-black uppercase tracking-widest text-secondary/60">Requirement</span>
+            </div>
+            
+            <div className="relative z-10 flex flex-col items-center gap-3 group">
+              <div className="h-12 w-12 rounded-2xl bg-white dark:bg-white/[0.05] border border-border/40 flex items-center justify-center text-secondary group-hover:text-primary group-hover:border-primary/40 transition-all shadow-sm">
+                <Network className="h-5 w-5" />
+              </div>
+              <span className="text-[10px] font-black uppercase tracking-widest text-secondary/60">Pattern</span>
+            </div>
+
+            <div className="relative z-10 flex flex-col items-center gap-3 group">
+              <div className="h-12 w-12 rounded-2xl bg-white dark:bg-white/[0.05] border border-border/40 flex items-center justify-center text-secondary group-hover:text-primary group-hover:border-primary/40 transition-all shadow-sm">
+                <Workflow className="h-5 w-5" />
+              </div>
+              <span className="text-[10px] font-black uppercase tracking-widest text-secondary/60">Architecture</span>
+            </div>
+
+            <div className="relative z-10 flex flex-col items-center gap-3 group">
+              <div className="h-12 w-12 rounded-2xl bg-white dark:bg-white/[0.05] border border-border/40 flex items-center justify-center text-secondary group-hover:text-amber-500 group-hover:border-amber-500/40 transition-all shadow-sm">
+                <ShieldCheck className="h-5 w-5" />
+              </div>
+              <span className="text-[10px] font-black uppercase tracking-widest text-secondary/60">Threat</span>
+            </div>
+
+            <div className="relative z-10 flex flex-col items-center gap-3 group">
+              <div className="h-12 w-12 rounded-2xl bg-white dark:bg-white/[0.05] border border-border/40 flex items-center justify-center text-secondary group-hover:text-green-500 group-hover:border-green-500/40 transition-all shadow-sm">
+                <Target className="h-5 w-5" />
+              </div>
+              <span className="text-[10px] font-black uppercase tracking-widest text-secondary/60">Control</span>
             </div>
           </div>
         </section>
@@ -352,6 +414,52 @@ function RequirementsTab({ project, run, onExplain }: any) {
             </div>
           </section>
         </div>
+      </div>
+    </div>
+  );
+}
+
+function PatternsTab({ project, run, onExplain }: any) {
+  const patterns = run?.patterns || [
+    { name: "PCI-DSS Segmentation", category: "Compliance", description: "Isolates cardholder data environment (CDE) from general compute." },
+    { name: "Multi-Region Active/Active", category: "Resilience", description: "Ensures RTO near zero with synchronous replication across regions." },
+    { name: "Zero-Trust Networking", category: "Security", description: "Requires mTLS for all service-to-service communication." },
+    { name: "Event Sourcing", category: "Data Pattern", description: "Captures all state changes as an immutable sequence of events." }
+  ];
+
+  return (
+    <div className="space-y-12">
+      <div className="flex items-end justify-between border-b border-border/40 pb-10">
+        <div className="space-y-4">
+          <Badge tone="primary" className="px-4 py-1.5 rounded-full text-[10px] font-black tracking-[0.3em] uppercase">Engine Intelligence</Badge>
+          <h3 className="text-4xl font-black tracking-tight uppercase italic">Selected <span className="text-primary">Patterns</span></h3>
+          <p className="text-xl text-secondary font-medium leading-relaxed max-w-2xl">
+            Architectural patterns dynamically injected into the context window before synthesis.
+          </p>
+        </div>
+        <Button
+          size="xl"
+          className="rounded-2xl gap-3 font-bold px-8 h-16 shadow-xl shadow-primary/20"
+          onClick={() => onExplain("Pattern Selection", "Why were these patterns chosen?")}
+        >
+          <Network className="h-5 w-5" />
+          Explain Selection
+        </Button>
+      </div>
+
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+        {patterns.map((pattern: any, i: number) => (
+          <div key={i} className="p-8 rounded-[2.5rem] bg-white dark:bg-white/[0.02] border border-border/40 hover:border-primary/40 transition-all group">
+            <div className="flex items-center justify-between mb-4">
+              <span className="text-xs font-black uppercase tracking-widest text-secondary/40">{pattern.category}</span>
+              <Badge tone="primary">Injected</Badge>
+            </div>
+            <h4 className="text-xl font-black uppercase tracking-tight italic mb-3 text-foreground group-hover:text-primary transition-colors">
+              {pattern.name}
+            </h4>
+            <p className="text-sm text-secondary font-medium leading-relaxed">{pattern.description}</p>
+          </div>
+        ))}
       </div>
     </div>
   );

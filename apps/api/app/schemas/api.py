@@ -6,6 +6,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 class SubscriptionTier(str, Enum):
     STARTER = "starter"
+    PRO = "pro"
     TEAM = "team"
     ENTERPRISE = "enterprise"
 
@@ -72,9 +73,11 @@ class WorkflowRunRead(BaseModel):
 
     id: str
     project_id: str
+    version: int = 1
+    label: str | None = None
     status: str
     is_demo: bool
-    summary: str | None
+    summary: str | None = None
     
     # Advanced Assessment Scores
     health_score: int | None = None
@@ -140,10 +143,226 @@ class ProviderRead(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     id: str
+    organization_id: str | None = None
     provider_type: str
     provider_name: str
     endpoint_url: str | None = None
     model_name: str | None = None
     is_configured: bool
+    last_used_at: datetime | None = None
+    last_rotated_at: datetime | None = None
     created_at: datetime
     updated_at: datetime
+
+
+# ------------------ Auth ------------------
+
+class UserCreateRequest(BaseModel):
+    email: str
+    full_name: str
+    password: str
+    role: UserRole = UserRole.VIEWER
+
+
+class LoginRequest(BaseModel):
+    email: str
+    password: str
+
+
+class TokenResponse(BaseModel):
+    access_token: str
+    token_type: str = "bearer"
+    user: UserRead
+
+
+class PasswordResetRequest(BaseModel):
+    email: str
+
+
+class PasswordResetConfirm(BaseModel):
+    token: str
+    new_password: str
+
+
+class EmailVerificationConfirm(BaseModel):
+    token: str
+
+
+class MessageResponse(BaseModel):
+    message: str
+
+
+# ------------------ Audit ------------------
+
+class AuditEventRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: str
+    organization_id: str
+    actor_user_id: str | None
+    actor_email: str | None
+    action: str
+    resource_type: str
+    resource_id: str | None
+    ip_address: str | None
+    user_agent: str | None
+    metadata_json: dict | None = Field(default=None, alias="metadata_json", validation_alias="metadata_json")
+    created_at: datetime
+
+
+# ------------------ Versioning ------------------
+
+class VersionDiffSummary(BaseModel):
+    added_services: list[str] = Field(default_factory=list)
+    removed_services: list[str] = Field(default_factory=list)
+    score_changes: dict[str, dict[str, int | None]] = Field(default_factory=dict)
+    cost_change_usd: float | None = None
+    threats_added: int = 0
+    threats_removed: int = 0
+
+
+class VersionDiffResponse(BaseModel):
+    from_version: int
+    to_version: int
+    from_run_id: str
+    to_run_id: str
+    diff: VersionDiffSummary
+
+
+# ------------------ Usage / entitlements ------------------
+
+class UsageSummary(BaseModel):
+    organization_id: str
+    period: str
+    projects: int
+    workflow_runs: int
+    artifacts: int
+    storage_bytes: int
+    api_calls: int
+
+
+class EntitlementCheck(BaseModel):
+    feature: str
+    allowed: bool
+    limit: int | None = None
+    current: int | None = None
+    tier: str
+
+
+# ------------------ Governance / Reviews ------------------
+
+class ReviewStatus(str, Enum):
+    DRAFT = "draft"
+    SUBMITTED = "submitted"
+    IN_REVIEW = "in_review"
+    APPROVED = "approved"
+    REJECTED = "rejected"
+    CHANGES_REQUESTED = "changes_requested"
+    SUPERSEDED = "superseded"
+    ARCHIVED = "archived"
+
+
+class ReviewDecision(str, Enum):
+    APPROVE = "approve"
+    REJECT = "reject"
+    REQUEST_CHANGES = "request_changes"
+    COMMENT = "comment"
+
+
+class ReviewCommentRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: str
+    review_id: str
+    author_id: str
+    decision: ReviewDecision | None = None
+    body: str
+    created_at: datetime
+
+
+class ReviewCommentCreate(BaseModel):
+    body: str
+    decision: ReviewDecision | None = None
+
+
+class ArchitectureReviewRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: str
+    organization_id: str
+    workflow_run_id: str
+    project_id: str
+    status: ReviewStatus
+    submitted_by: str | None = None
+    submitted_at: datetime | None = None
+    reviewer_id: str | None = None
+    assigned_at: datetime | None = None
+    decided_at: datetime | None = None
+    decided_by: str | None = None
+    decision_notes: str | None = None
+    superseded_by: str | None = None
+    supersedes: str | None = None
+    created_at: datetime
+    updated_at: datetime
+    comments: list[ReviewCommentRead] = Field(default_factory=list)
+
+
+class ArchitectureReviewCreate(BaseModel):
+    workflow_run_id: str
+    project_id: str
+
+
+class ReviewSubmit(BaseModel):
+    reviewer_id: str | None = None
+
+
+class ReviewDecisionPayload(BaseModel):
+    decision: ReviewDecision
+    body: str
+
+
+class ReviewAssign(BaseModel):
+    reviewer_id: str
+
+
+# ------------------ Pattern Library ------------------
+
+class ArchitecturePatternRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: str
+    organization_id: str
+    name: str
+    description: str
+    category: str
+    tags: list[str]
+    pattern_data: dict
+    is_approved: bool
+    approved_by: str | None = None
+    approved_at: datetime | None = None
+    created_by: str | None = None
+    created_at: datetime
+    updated_at: datetime
+
+
+class ArchitecturePatternCreate(BaseModel):
+    name: str
+    description: str = ""
+    category: str
+    tags: list[str] = Field(default_factory=list)
+    pattern_data: dict
+
+
+# ------------------ Session Management ------------------
+
+class UserSessionRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: str
+    user_id: str
+    device_info: str | None = None
+    ip_address: str | None = None
+    is_active: bool
+    created_at: datetime
+    expires_at: datetime
+    revoked_at: datetime | None = None

@@ -76,5 +76,13 @@ export async function startWorkflow(projectId: string): Promise<WorkflowRun> {
 }
 
 export async function getWorkflowRun(runId: string): Promise<WorkflowRun> {
-  return fetchClient(`/workflow-runs/${runId}`);
+  return fetchClient(`/api/v1/workflow-runs/${runId}`);
+}
+
+export async function getWorkflowDiff(fromId: string, toId: string) {
+  return fetchClient(`/api/v1/workflow-runs/diff?from_id=${fromId}&to_id=${toId}`);
+}
+
+export async function listProjectVersions(projectId: string): Promise<WorkflowRun[]> {
+  return fetchClient(`/api/v1/workflow-runs/by-project/${projectId}/versions`);
 }

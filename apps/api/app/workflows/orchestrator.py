@@ -15,7 +15,8 @@ from app.schemas.domain import (
     AlternativesOutput,
     CostModelingOutput,
     ThreatModelOutput,
-    ADROutput
+    ADROutput,
+    PatternSelectionOutput
 )
 from app.services.artifacts import ArtifactService, build_payload
 from app.services.llm import generate_or_fallback
@@ -31,7 +32,13 @@ COST_RATES = {
 }
 
 
-async def execute_workflow(*, db: Session, project: Project, run_id: str | None = None) -> WorkflowRun:
+async def execute_workflow(
+    *,
+    db: Session,
+    project: Project,
+    run_id: str | None = None,
+    organization_id: str | None = None,
+) -> WorkflowRun:
     start_time_total = time.time()
     
     if run_id:
@@ -44,7 +51,11 @@ async def execute_workflow(*, db: Session, project: Project, run_id: str | None 
             workflow_run = WorkflowRun(id=run_id, project_id=project.id, status="running")
             db.add(workflow_run)
     else:
-        workflow_run = WorkflowRun(project_id=project.id, status="running")
+        workflow_run = WorkflowRun(
+            project_id=project.id,
+            status="running",
+            version=1,
+        )
         db.add(workflow_run)
     
     workflow_run.prompt_version = PROMPT_VERSION
@@ -56,15 +67,16 @@ async def execute_workflow(*, db: Session, project: Project, run_id: str | None 
 
     stages = [
         ("requirements", RequirementsExtraction, lambda ctx: {}),
-        ("architecture", ArchitectureOutput, lambda ctx: {"requirements": ctx["requirements"].model_dump()}),
-        ("review", ArchitectureReviewOutput, lambda ctx: {"architecture": ctx["architecture"].model_dump()}),
-        ("alternatives", AlternativesOutput, lambda ctx: {"architecture": ctx["architecture"].model_dump()}),
-        ("cost_modeling", CostModelingOutput, lambda ctx: {"architecture": ctx["architecture"].model_dump()}),
-        ("threat_modeling", ThreatModelOutput, lambda ctx: {"architecture": ctx["architecture"].model_dump(), "risks": ctx["risks"].model_dump() if "risks" in ctx else {}}),
-        ("adrs", ADROutput, lambda ctx: {"architecture": ctx["architecture"].model_dump(), "alternatives": ctx["alternatives"].model_dump() if "alternatives" in ctx else {}}),
-        ("risks", RiskOutput, lambda ctx: {}),
-        ("compliance", ComplianceOutput, lambda ctx: {"risks": ctx["risks"].model_dump()}),
-        ("delivery", DeliveryPlanOutput, lambda ctx: {"architecture": ctx["architecture"].model_dump()}),
+        ("pattern_selection", PatternSelectionOutput, lambda ctx: {"requirements": ctx["requirements"].model_dump()}),
+        ("architecture", ArchitectureOutput, lambda ctx: {"requirements": ctx["requirements"].model_dump(), "patterns": ctx["pattern_selection"].model_dump()}),
+        ("review", ArchitectureReviewOutput, lambda ctx: {"architecture": ctx["architecture"].model_dump(), "patterns": ctx["pattern_selection"].model_dump()}),
+        ("alternatives", AlternativesOutput, lambda ctx: {"architecture": ctx["architecture"].model_dump(), "patterns": ctx["pattern_selection"].model_dump()}),
+        ("cost_modeling", CostModelingOutput, lambda ctx: {"architecture": ctx["architecture"].model_dump(), "patterns": ctx["pattern_selection"].model_dump()}),
+        ("threat_modeling", ThreatModelOutput, lambda ctx: {"architecture": ctx["architecture"].model_dump(), "risks": ctx["risks"].model_dump() if "risks" in ctx else {}, "patterns": ctx["pattern_selection"].model_dump()}),
+        ("adrs", ADROutput, lambda ctx: {"architecture": ctx["architecture"].model_dump(), "alternatives": ctx["alternatives"].model_dump() if "alternatives" in ctx else {}, "patterns": ctx["pattern_selection"].model_dump()}),
+        ("risks", RiskOutput, lambda ctx: {"patterns": ctx["pattern_selection"].model_dump()}),
+        ("compliance", ComplianceOutput, lambda ctx: {"risks": ctx["risks"].model_dump(), "patterns": ctx["pattern_selection"].model_dump()}),
+        ("delivery", DeliveryPlanOutput, lambda ctx: {"architecture": ctx["architecture"].model_dump(), "patterns": ctx["pattern_selection"].model_dump()}),
     ]
 
     stage_outputs = {}
@@ -90,6 +102,7 @@ async def execute_workflow(*, db: Session, project: Project, run_id: str | None 
                 response_model=response_model,
                 context=context_fn(stage_outputs),
                 is_demo=project.is_demo,
+                organization_id=organization_id,
             )
             
             stage_end = time.time()

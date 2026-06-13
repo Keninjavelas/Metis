@@ -3,9 +3,9 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import selectinload
 
-from app.api.routes.organizations import require_role
+from app.api.deps import get_current_user
 from app.db.session import get_db
-from app.models.entities import Project, UserRole, WorkflowRun
+from app.models.entities import Project, User, WorkflowRun
 from app.schemas.domain import GuideResponse
 from app.services.llm import generate_or_fallback
 
@@ -38,6 +38,7 @@ def _build_project_context(project: Project, workflow_run: WorkflowRun | None) -
         },
         "run": {
             "id": workflow_run.id if workflow_run else None,
+            "version": workflow_run.version if workflow_run else None,
             "status": workflow_run.status if workflow_run else "not_started",
             "summary": workflow_run.summary if workflow_run else None,
         },
@@ -71,14 +72,20 @@ def _build_project_context(project: Project, workflow_run: WorkflowRun | None) -
     }
 
 
-def _get_project_and_run(project_id: str, run_id: str | None, db) -> tuple[Project, WorkflowRun | None]:
+def _get_project_and_run(
+    project_id: str,
+    run_id: str | None,
+    db,
+    *,
+    organization_id: str,
+) -> tuple[Project, WorkflowRun | None]:
     project = db.scalar(
         select(Project)
         .options(
             selectinload(Project.workflow_runs).selectinload(WorkflowRun.agent_outputs),
             selectinload(Project.workflow_runs).selectinload(WorkflowRun.artifacts),
         )
-        .where(Project.id == project_id)
+        .where(Project.id == project_id, Project.organization_id == organization_id)
     )
     if not project:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Project not found.")
@@ -86,7 +93,10 @@ def _get_project_and_run(project_id: str, run_id: str | None, db) -> tuple[Proje
     if run_id:
         workflow_run = next((run for run in project.workflow_runs if run.id == run_id), None)
         if not workflow_run:
-            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Workflow run not found for this project.")
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Workflow run not found for this project.",
+            )
         return project, workflow_run
 
     return project, (project.workflow_runs[0] if project.workflow_runs else None)
@@ -97,9 +107,11 @@ async def explain_project_context(
     project_id: str,
     payload: ContextualGuideRequest,
     db=Depends(get_db),
-    current_user=Depends(require_role([UserRole.ADMIN, UserRole.ARCHITECT, UserRole.REVIEWER, UserRole.VIEWER])),
+    current_user: User = Depends(get_current_user),
 ) -> GuideResponse:
-    project, workflow_run = _get_project_and_run(project_id, payload.run_id, db)
+    project, workflow_run = _get_project_and_run(
+        project_id, payload.run_id, db, organization_id=current_user.organization_id
+    )
     response, _ = await generate_or_fallback(
         db=db,
         task_name="guide_contextual",
@@ -110,6 +122,7 @@ async def explain_project_context(
             "workspace": _build_project_context(project, workflow_run),
         },
         is_demo=project.is_demo,
+        organization_id=current_user.organization_id,
     )
     return response
 
@@ -119,9 +132,11 @@ async def ask_about_project(
     project_id: str,
     payload: ProjectGuideRequest,
     db=Depends(get_db),
-    current_user=Depends(require_role([UserRole.ADMIN, UserRole.ARCHITECT, UserRole.REVIEWER, UserRole.VIEWER])),
+    current_user: User = Depends(get_current_user),
 ) -> GuideResponse:
-    project, workflow_run = _get_project_and_run(project_id, payload.run_id, db)
+    project, workflow_run = _get_project_and_run(
+        project_id, payload.run_id, db, organization_id=current_user.organization_id
+    )
     response, _ = await generate_or_fallback(
         db=db,
         task_name="guide_project_query",
@@ -131,5 +146,6 @@ async def ask_about_project(
             "workspace": _build_project_context(project, workflow_run),
         },
         is_demo=project.is_demo,
+        organization_id=current_user.organization_id,
     )
     return response

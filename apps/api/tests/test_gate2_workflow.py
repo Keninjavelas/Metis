@@ -5,9 +5,9 @@ from app.workflows.orchestrator import execute_workflow
 from app.schemas.domain import RequirementsExtraction
 
 @pytest.mark.asyncio
-async def test_2_1_sequential_execution(db):
+async def test_2_1_sequential_execution(db, org):
     """Test 2.1: Run workflow and verify all stages execute in order"""
-    project = Project(name="Gate 2 Test", source_text="Sequential Test")
+    project = Project(name="Gate 2 Test", source_text="Sequential Test", organization_id=org.id)
     db.add(project)
     db.commit()
     
@@ -22,9 +22,9 @@ async def test_2_1_sequential_execution(db):
     assert stages == expected_stages
 
 @pytest.mark.asyncio
-async def test_2_2_failure_recovery(db):
+async def test_2_2_failure_recovery(db, org):
     """Test 2.2: Force failure and verify status = failed"""
-    project = Project(name="Failure Test", source_text="Fail me")
+    project = Project(name="Failure Test", source_text="Fail me", organization_id=org.id)
     db.add(project)
     db.commit()
     
@@ -38,9 +38,9 @@ async def test_2_2_failure_recovery(db):
     assert "Simulated Failure" in run.summary
 
 @pytest.mark.asyncio
-async def test_2_3_resume_execution(db):
+async def test_2_3_resume_execution(db, org):
     """Test 2.3: Restart failed workflow and continue from failed step"""
-    project = Project(name="Resume Test", source_text="Resume me")
+    project = Project(name="Resume Test", source_text="Resume me", organization_id=org.id)
     db.add(project)
     db.commit()
     

@@ -1,6 +1,29 @@
+import { fetchClient, API_BASE_URL } from "./api/client";
 import { DashboardSummary, ProjectRead, WorkflowRunRead } from "./types";
 
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:8000";
+/** Get the current access token from localStorage. */
+function getAccessToken(): string | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const saved = localStorage.getItem("metis_auth");
+    if (saved) {
+      const parsed = JSON.parse(saved);
+      return parsed.access_token ?? null;
+    }
+  } catch {
+    // ignore
+  }
+  return null;
+}
+
+async function authFetch(url: string, options: RequestInit = {}): Promise<Response> {
+  const headers = new Headers(options.headers || {});
+  const token = getAccessToken();
+  if (token) {
+    headers.set("Authorization", `Bearer ${token}`);
+  }
+  return fetch(url, { ...options, headers });
+}
 
 async function parseResponse<T>(response: Response): Promise<T> {
   if (!response.ok) {
@@ -11,18 +34,16 @@ async function parseResponse<T>(response: Response): Promise<T> {
 }
 
 export async function fetchDashboard(): Promise<DashboardSummary> {
-  const response = await fetch(`${API_BASE_URL}/dashboard`, { cache: "no-store" });
+  const response = await authFetch(`${API_BASE_URL}/dashboard`);
   return parseResponse<DashboardSummary>(response);
 }
 
 export async function fetchProjects(): Promise<ProjectRead[]> {
-  const response = await fetch(`${API_BASE_URL}/projects`, { cache: "no-store" });
-  return parseResponse<ProjectRead[]>(response);
+  return fetchClient("/projects");
 }
 
 export async function fetchProject(projectId: string): Promise<ProjectRead> {
-  const response = await fetch(`${API_BASE_URL}/projects/${projectId}`, { cache: "no-store" });
-  return parseResponse<ProjectRead>(response);
+  return fetchClient(`/projects/${projectId}`);
 }
 
 export async function createProject({
@@ -47,7 +68,7 @@ export async function createProject({
     form.append("file", file);
   }
 
-  const response = await fetch(`${API_BASE_URL}/projects`, {
+  const response = await authFetch(`${API_BASE_URL}/projects`, {
     method: "POST",
     body: form,
   });
@@ -55,12 +76,11 @@ export async function createProject({
 }
 
 export async function createWorkflowRun(projectId: string): Promise<WorkflowRunRead> {
-  const response = await fetch(`${API_BASE_URL}/workflow-runs`, {
+  return fetchClient("/workflow-runs", {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
     },
     body: JSON.stringify({ project_id: projectId }),
   });
-  return parseResponse<WorkflowRunRead>(response);
 }

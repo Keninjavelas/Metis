@@ -52,7 +52,7 @@ export default function AdminAnalyticsPage() {
                 <div className="flex-1 space-y-1">
                   <div className="flex items-center gap-3">
                     <span className="text-xs font-black uppercase tracking-widest">{item.type}</span>
-                    <Badge variant={item.status === 'new' ? 'default' : 'outline'} className="text-[9px]">
+                    <Badge tone={item.status === 'new' ? 'primary' : 'default'} className="text-[9px]">
                       {item.status}
                     </Badge>
                   </div>

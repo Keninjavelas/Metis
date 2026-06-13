@@ -111,7 +111,7 @@ export default function KnowledgeBasePage() {
                   className="bg-background border border-border/40 rounded-2xl p-6 shadow-sm hover:border-primary/30 transition-colors space-y-4"
                 >
                   <div className="flex justify-between items-start">
-                    <Badge tone={r.resource_type === 'architecture' ? 'primary' : 'critical'} className="uppercase font-black text-[10px] tracking-wider">
+                    <Badge tone={r.resource_type === 'architecture' ? 'primary' : 'warm'} className="uppercase font-black text-[10px] tracking-wider">
                       {r.resource_type}
                     </Badge>
                     <span className="text-xs font-bold text-primary/60 bg-primary/5 px-2 py-1 rounded-md">

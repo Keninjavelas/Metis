@@ -14,7 +14,7 @@ def upgrade() -> None:
         "organizations",
         sa.Column("id", sa.String(length=36), primary_key=True),
         sa.Column("name", sa.String(length=255), nullable=False),
-        sa.Column("subscription_tier", sa.Enum("STARTER", "TEAM", "ENTERPRISE", name="subscriptiontier"), nullable=False, server_default="STARTER"),
+        sa.Column("subscription_tier", sa.Enum("STARTER", "PRO", "TEAM", "ENTERPRISE", name="subscriptiontier"), nullable=False, server_default="STARTER"),
         sa.Column("created_at", sa.DateTime(timezone=True), nullable=False),
     )
     op.create_table(

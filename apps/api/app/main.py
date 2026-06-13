@@ -19,9 +19,8 @@ from app.api.routes import (
     search,
     subscriptions,
     workflow_runs,
-    feedback,
-    telemetry,
 )
+
 from app.core.config import settings
 from app.db.session import init_db
 
@@ -83,5 +82,3 @@ app.include_router(artifacts.router)
 app.include_router(providers.router)
 app.include_router(demo.router)
 app.include_router(benchmarks.router)
-app.include_router(feedback.router)
-app.include_router(telemetry.router)

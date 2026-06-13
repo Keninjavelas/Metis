@@ -77,7 +77,7 @@ export default function ReviewDashboardPage() {
           {["all", "submitted", "in_review", "approved", "rejected", "changes_requested"].map(f => (
             <Button
               key={f}
-              variant={filter === f ? "default" : "outline"}
+              variant={filter === f ? "primary" : "outline"}
               onClick={() => setFilter(f)}
               className={cn("rounded-full uppercase tracking-widest text-[10px] font-black h-8 px-4", filter !== f && "border-border/40 hover:bg-primary/5")}
             >

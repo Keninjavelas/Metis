@@ -18,4 +18,4 @@ RUN npm run build:web
 
 EXPOSE 3000
 
-CMD ["npm", "run", "start:web", "--workspace", "web"]
+CMD ["npm", "run", "start:web"]

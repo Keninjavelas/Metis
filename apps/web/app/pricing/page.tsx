@@ -53,7 +53,7 @@ function PricingCard({ title, price, description, features, highlight = false }:
       <div>
         <p className="text-4xl font-black">{price}<span className="text-sm text-secondary font-medium">/mo</span></p>
       </div>
-      <Button className="w-full rounded-xl" variant={highlight ? 'default' : 'outline'}>
+      <Button className="w-full rounded-xl" variant={highlight ? 'primary' : 'outline'}>
         {price === 'Custom' ? 'Contact Sales' : 'Get Started'}
       </Button>
       <div className="flex-1 space-y-4">

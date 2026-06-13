@@ -12,6 +12,8 @@ Metis is an open-source platform that produces these deliverables autonomously i
 
 ## What is Metis?
 
+![Metis Landing Page](./assets/01_Landing_Page.png)
+
 Most AI products just answer questions. **Metis produces deliverables.**
 
 It acts as your virtual Solution Architect, Business Analyst, Technical Consultant, Risk Reviewer, and Delivery Planner. Provide a simple project brief, and Metis autonomously orchestrates a multi-stage workflow to generate structured JSON data and beautiful physical artifacts (DOCX, PPTX, PDF, SVG, PNG, JSON, Mermaid).
@@ -102,6 +104,8 @@ The default `LLM_PROVIDER=deterministic` setting in `.env` means you can run the
 ---
 
 ## First-Time User Flow (Zero Setup)
+
+![Project Dashboard](./assets/04_Project_Dashboard.png)
 
 Thanks to automatic guest seeding and the deterministic architecture engine, you can explore Metis immediately after spinning it up:
 

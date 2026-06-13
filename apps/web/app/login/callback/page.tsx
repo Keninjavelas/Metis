@@ -7,7 +7,7 @@ import { useTheme } from "@/lib/theme-context";
 
 export default function OAuthCallbackPage() {
   const router = useRouter();
-  const { setAuthToken } = useTheme(); // Assuming we expose a way to set the token manually, or we can just use localStorage directly for now.
+  // We can just use localStorage directly for now.
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -33,7 +33,7 @@ export default function OAuthCallbackPage() {
     } else {
       setError("No authentication token received from identity provider.");
     }
-  }, [router, setAuthToken]);
+  }, [router]);
 
   return (
     <div className="flex h-screen items-center justify-center bg-background">

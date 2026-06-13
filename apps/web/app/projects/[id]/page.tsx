@@ -69,7 +69,7 @@ export default function ProjectWorkspace() {
   const visibleTabs = useMemo(() => {
     if (!user) return TABS.filter(t => ["overview", "architecture"].includes(t.id));
     
-    const tier = user.subscription_tier || "free";
+    const tier = (user as any).subscription_tier || "free";
     if (tier === "enterprise") return TABS;
     if (tier === "team") return TABS.filter(t => !["compliance", "delivery"].includes(t.id));
     if (tier === "pro") return TABS.filter(t => ["overview", "architecture", "patterns", "risks", "cost"].includes(t.id));

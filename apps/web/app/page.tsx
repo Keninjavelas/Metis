@@ -220,7 +220,7 @@ export default function Home() {
                     )}>
                       <Icon className="h-6 w-6" />
                     </div>
-                    <h3 className="text-xl font-black uppercase tracking-tight text-foreground">{scenario.name}</h3>
+                    <h3 className="text-xl font-black uppercase tracking-tight text-foreground">{scenario.title}</h3>
                   </div>
                   <p className="text-sm text-secondary font-medium italic mb-8 flex-1">{scenario.description}</p>
                   
@@ -239,56 +239,6 @@ export default function Home() {
           </div>
         </section>
 
-          {/* Solution Launchpad */}
-          <div className="col-span-3 space-y-10">
-            <div className="space-y-1">
-              <h2 className="text-2xl font-black tracking-tight text-foreground uppercase italic">New <span className="text-primary">Solution</span></h2>
-              <p className="text-sm text-secondary font-medium italic">Initialize from enterprise patterns.</p>
-            </div>
-            
-            <div className="grid gap-5">
-              <LaunchpadCard 
-                icon={Database} 
-                label="FinTech Platform" 
-                desc="PCI-compliant ledgering & fraud detection." 
-                color="blue"
-                onClick={() => setShowIntake(true)}
-              />
-              <LaunchpadCard 
-                icon={ShieldCheck} 
-                label="Healthcare Portal" 
-                desc="HIPAA-ready telehealth orchestration." 
-                color="green"
-                onClick={() => setShowIntake(true)}
-              />
-              <LaunchpadCard 
-                icon={Globe} 
-                label="Global E-Commerce" 
-                desc="Multi-region marketplace & inventory." 
-                color="amber"
-                onClick={() => setShowIntake(true)}
-              />
-              <LaunchpadCard 
-                icon={Layers} 
-                label="Enterprise SaaS" 
-                desc="Multi-tenant B2B infrastructure." 
-                color="purple"
-                onClick={() => setShowIntake(true)}
-              />
-            </div>
-
-            <section className="p-10 rounded-[3rem] bg-primary/[0.03] border border-primary/20 space-y-6 relative overflow-hidden group">
-              <div className="flex items-center gap-4 text-primary relative z-10">
-                <Sparkles className="h-5 w-5" />
-                <h4 className="text-xs font-black uppercase tracking-[0.2em]">Architecture Review AI</h4>
-              </div>
-              <p className="text-sm text-secondary font-medium leading-relaxed relative z-10 italic">
-                "Based on the latest AWS Well-Architected updates, I recommend reviewing the backup strategy for your RDS clusters."
-              </p>
-              <div className="absolute -right-10 -bottom-10 w-40 h-40 bg-primary/10 blur-[60px] rounded-full group-hover:bg-primary/20 transition-all" />
-            </section>
-          </div>
-        </section>
 
         {/* Explore Metis Section */}
         <section className="space-y-8">

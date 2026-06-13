@@ -9,7 +9,7 @@ echo "Running Alembic migrations..."
 alembic upgrade head
 
 echo "Seeding guest accounts and demo data..."
-python scripts/seed_guests.py
+python -m scripts.seed_guests
 
 echo "Starting Uvicorn..."
 exec "$@"

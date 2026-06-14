@@ -51,6 +51,7 @@ class Settings(BaseSettings):
 
     # ---- OAuth / SSO (Phase C) ----
     frontend_url: str = "http://localhost:3000"
+    backend_url: str = "http://localhost:8000"
     google_client_id: str | None = None
     google_client_secret: str | None = None
     github_client_id: str | None = None

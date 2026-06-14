@@ -1,5 +1,7 @@
 import type { NextConfig } from "next";
 
+const apiBaseUrl = process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:8000";
+
 const nextConfig: NextConfig = {
   output: "standalone",
   async headers() {
@@ -21,7 +23,7 @@ const nextConfig: NextConfig = {
           },
           {
             key: "Content-Security-Policy",
-            value: "default-src 'self' 'unsafe-inline' 'unsafe-eval' http://localhost:*; img-src 'self' data: blob:; font-src 'self' data:;",
+            value: `default-src 'self' 'unsafe-inline' 'unsafe-eval' ${apiBaseUrl}; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' ${apiBaseUrl};`,
           },
         ],
       },

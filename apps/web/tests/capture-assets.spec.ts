@@ -15,11 +15,11 @@ test.describe('Documentation Assets Capture', () => {
 
   test('capture the 20 key screenshots', async ({ page }) => {
     // 1. Landing Page
-    await page.goto('/');
+    await page.goto('http://localhost:3000/');
     await saveAsset(page, '01_Landing_Page');
 
     // Assuming there's a login button that goes to /login
-    await page.goto('/login');
+    await page.goto('http://localhost:3000/login');
     await saveAsset(page, '02_Login_Page');
 
     // Simulate clicking "Login as Guest Enterprise" if it exists, or just setting local storage
@@ -31,13 +31,13 @@ test.describe('Documentation Assets Capture', () => {
     await page.waitForURL('**/', { timeout: 10000 });
 
     // 3. Demo Selection (Dashboard)
-    await page.goto('/');
+    await page.goto('http://localhost:3000/');
     // Wait for the demos to load
     await page.waitForTimeout(2000);
     await saveAsset(page, '03_Demo_Selection');
 
     // Navigate to projects
-    await page.goto('/projects');
+    await page.goto('http://localhost:3000/projects');
     await page.waitForTimeout(2000);
     await saveAsset(page, '04_Project_Dashboard');
 
@@ -110,17 +110,17 @@ test.describe('Documentation Assets Capture', () => {
     }
 
     // 17. Architecture Review Mode
-    await page.goto('/reviews');
+    await page.goto('http://localhost:3000/reviews');
     await page.waitForTimeout(2000);
     await saveAsset(page, '17_Architecture_Review_Mode');
 
     // 18. Knowledge Base
-    await page.goto('/organizations/knowledge');
+    await page.goto('http://localhost:3000/organizations/knowledge');
     await page.waitForTimeout(2000);
     await saveAsset(page, '18_Knowledge_Base');
 
     // 19. AI Provider Configuration
-    await page.goto('/organizations');
+    await page.goto('http://localhost:3000/organizations');
     await page.waitForTimeout(2000);
     await saveAsset(page, '19_AI_Provider_Configuration');
 

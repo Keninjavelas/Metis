@@ -31,4 +31,8 @@ def init_db() -> None:
         sqlite_path = settings.database_url.replace("sqlite:///", "", 1)
         Path(sqlite_path).parent.mkdir(parents=True, exist_ok=True)
     settings.artifact_directory.mkdir(parents=True, exist_ok=True)
-    Base.metadata.create_all(bind=engine)
+
+    # In production, Alembic manages the schema exclusively.
+    # create_all() is only used for local SQLite development convenience.
+    if settings.app_env not in ("production",):
+        Base.metadata.create_all(bind=engine)

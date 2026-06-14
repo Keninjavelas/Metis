@@ -169,20 +169,25 @@ export default function Home() {
         <section className="flex flex-col items-center text-center space-y-12 max-w-4xl mx-auto">
           <div className="space-y-6">
             <h1 className="text-5xl md:text-7xl font-black tracking-tighter text-foreground uppercase italic leading-[1.1]">
-              AI-Native Solution Engineering <span className="text-primary">Workspace</span>
+              AI-NATIVE SOLUTION<br />
+              <span className="text-primary relative inline-block">
+                ENGINEERING
+                <div className="absolute -inset-x-8 -inset-y-4 bg-primary/10 blur-2xl -z-10 rounded-full" />
+              </span><br />
+              WORKSPACE
             </h1>
-            <p className="text-xl md:text-2xl text-secondary font-medium italic">
-              Transform requirements into architecture, risks, compliance, ADRs, delivery plans, and governance artifacts in minutes.
-            </p>
-          </div>
-          
-          <div className="flex flex-wrap justify-center gap-4 text-sm font-bold uppercase tracking-widest text-secondary/60">
-            <span className="flex items-center gap-2"><CheckCircle2 className="h-4 w-4 text-primary" /> Architecture</span>
-            <span className="flex items-center gap-2"><CheckCircle2 className="h-4 w-4 text-primary" /> Risks</span>
-            <span className="flex items-center gap-2"><CheckCircle2 className="h-4 w-4 text-primary" /> Compliance</span>
-            <span className="flex items-center gap-2"><CheckCircle2 className="h-4 w-4 text-primary" /> Cost</span>
-            <span className="flex items-center gap-2"><CheckCircle2 className="h-4 w-4 text-primary" /> ADRs</span>
-            <span className="flex items-center gap-2"><CheckCircle2 className="h-4 w-4 text-primary" /> Delivery Plans</span>
+            
+            <div className="text-xl md:text-3xl text-secondary font-medium leading-relaxed max-w-3xl mx-auto mb-12 italic">
+              Transform requirements into:
+              <ul className="mt-8 flex flex-wrap justify-center gap-x-8 gap-y-4 text-lg md:text-xl text-foreground/80 list-none">
+                <li className="flex items-center gap-2"><CheckCircle2 className="h-5 w-5 text-primary" /> Architecture</li>
+                <li className="flex items-center gap-2"><CheckCircle2 className="h-5 w-5 text-primary" /> Risks</li>
+                <li className="flex items-center gap-2"><CheckCircle2 className="h-5 w-5 text-primary" /> Compliance</li>
+                <li className="flex items-center gap-2"><CheckCircle2 className="h-5 w-5 text-primary" /> ADRs</li>
+                <li className="flex items-center gap-2"><CheckCircle2 className="h-5 w-5 text-primary" /> Cost Models</li>
+                <li className="flex items-center gap-2"><CheckCircle2 className="h-5 w-5 text-primary" /> Delivery Plans</li>
+              </ul>
+            </div>
           </div>
 
           <div className="flex items-center gap-6 pt-4">

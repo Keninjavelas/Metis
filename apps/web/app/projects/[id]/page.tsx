@@ -89,11 +89,20 @@ export default function ProjectWorkspace() {
     queryFn: () => getProject(projectId),
   });
 
+  // Auto-select latest workflow run if none specified in URL
+  const effectiveRunId = runId || (project?.workflow_runs?.[0]?.id ?? null);
+
   const { data: run, isLoading: isRunLoading } = useQuery({
-    queryKey: ["workflowRun", runId],
-    queryFn: () => getWorkflowRun(runId!),
-    enabled: !!runId,
+    queryKey: ["workflowRun", effectiveRunId],
+    queryFn: () => getWorkflowRun(effectiveRunId!),
+    enabled: !!effectiveRunId,
   });
+
+  // ALL hooks MUST be called before any early returns (React Rules of Hooks)
+  const guideQuickActions = useMemo(
+    () => buildGuideQuickActions(activeTab, project?.name ?? ""),
+    [activeTab, project?.name]
+  );
 
   if (isProjectLoading) {
     return (
@@ -108,10 +117,6 @@ export default function ProjectWorkspace() {
   const archScore = run?.health_score || 0;
   const complianceScore = 84;
   const riskScore = run?.security_score || 0;
-  const guideQuickActions = useMemo(
-    () => buildGuideQuickActions(activeTab, project.name),
-    [activeTab, project.name]
-  );
 
   const triggerGuideExplain = (topic: string, prompt: string) => {
     setGuideRequest({
@@ -157,6 +162,31 @@ export default function ProjectWorkspace() {
                 Run History
               </Button>
             </div>
+          </div>
+
+          {/* Workflow Sequence */}
+          <div className="hidden lg:flex items-center gap-2 overflow-x-auto pb-4 custom-scrollbar text-[10px] font-black uppercase tracking-widest text-secondary/40 whitespace-nowrap">
+            <span className={cn("transition-colors", activeTab === "requirements" ? "text-primary" : "")}>Requirements</span>
+            <ChevronRight className="h-3 w-3" />
+            <span className={cn("transition-colors", activeTab === "patterns" ? "text-primary" : "")}>Patterns</span>
+            <ChevronRight className="h-3 w-3" />
+            <span className={cn("transition-colors", activeTab === "architecture" ? "text-primary" : "")}>Architecture</span>
+            <ChevronRight className="h-3 w-3" />
+            <span>Alternatives</span>
+            <ChevronRight className="h-3 w-3" />
+            <span className={cn("transition-colors", activeTab === "risks" ? "text-primary" : "")}>Risks</span>
+            <ChevronRight className="h-3 w-3" />
+            <span className={cn("transition-colors", activeTab === "risks" ? "text-primary" : "")}>Threats</span>
+            <ChevronRight className="h-3 w-3" />
+            <span className={cn("transition-colors", activeTab === "compliance" ? "text-primary" : "")}>Compliance</span>
+            <ChevronRight className="h-3 w-3" />
+            <span className={cn("transition-colors", activeTab === "cost" ? "text-primary" : "")}>Cost</span>
+            <ChevronRight className="h-3 w-3" />
+            <span className={cn("transition-colors", activeTab === "decisions" ? "text-primary" : "")}>ADRs</span>
+            <ChevronRight className="h-3 w-3" />
+            <span className={cn("transition-colors", activeTab === "delivery" ? "text-primary" : "")}>Delivery</span>
+            <ChevronRight className="h-3 w-3" />
+            <span className={cn("transition-colors", activeTab === "overview" ? "text-primary" : "")}>Traceability</span>
           </div>
 
           {/* Navigation Tabs */}

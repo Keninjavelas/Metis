@@ -17,8 +17,7 @@ def google_login():
     if not settings.google_client_id:
         raise HTTPException(status_code=500, detail="Google OAuth is not configured")
     
-    redirect_uri = f"{settings.frontend_url}/api/auth/callback/google" # Using frontend URL as redirect URI to handle it there and send code to backend, or handle completely in backend. Let's do backend callback.
-    redirect_uri = f"{settings.frontend_url.replace('3000', '8000')}/api/v1/auth/oauth/google/callback"
+    redirect_uri = f"{settings.backend_url}/auth/oauth/google/callback"
     
     params = {
         "client_id": settings.google_client_id,
@@ -36,7 +35,7 @@ async def google_callback(code: str, request: Request, db = Depends(get_db)):
     if not settings.google_client_id or not settings.google_client_secret:
         raise HTTPException(status_code=500, detail="Google OAuth is not configured")
         
-    redirect_uri = f"{settings.frontend_url.replace('3000', '8000')}/api/v1/auth/oauth/google/callback"
+    redirect_uri = f"{settings.backend_url}/auth/oauth/google/callback"
     
     # 1. Exchange code for token
     async with httpx.AsyncClient() as client:
@@ -82,7 +81,7 @@ def github_login():
     if not settings.github_client_id:
         raise HTTPException(status_code=500, detail="GitHub OAuth is not configured")
     
-    redirect_uri = f"{settings.frontend_url.replace('3000', '8000')}/api/v1/auth/oauth/github/callback"
+    redirect_uri = f"{settings.backend_url}/auth/oauth/github/callback"
     
     params = {
         "client_id": settings.github_client_id,
@@ -98,7 +97,7 @@ async def github_callback(code: str, request: Request, db = Depends(get_db)):
     if not settings.github_client_id or not settings.github_client_secret:
         raise HTTPException(status_code=500, detail="GitHub OAuth is not configured")
         
-    redirect_uri = f"{settings.frontend_url.replace('3000', '8000')}/api/v1/auth/oauth/github/callback"
+    redirect_uri = f"{settings.backend_url}/auth/oauth/github/callback"
     
     async with httpx.AsyncClient() as client:
         # 1. Exchange code

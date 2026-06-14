@@ -130,8 +130,8 @@ export default function ProjectWorkspace() {
   return (
     <div className="flex-1 flex flex-col overflow-hidden">
       {/* Premium Workspace Header */}
-      <header className="px-12 py-10 bg-white/30 dark:bg-white/[0.01] border-b border-border/40 backdrop-blur-xl shrink-0">
-        <div className="max-w-[1800px] mx-auto space-y-8">
+      <header className="px-8 py-6 bg-white/30 dark:bg-white/[0.01] border-b border-border/40 backdrop-blur-xl shrink-0">
+        <div className="max-w-[1800px] mx-auto space-y-5">
           <div className="flex items-start justify-between">
             <div className="space-y-1">
               <div className="flex items-center gap-3 mb-2">
@@ -150,7 +150,7 @@ export default function ProjectWorkspace() {
             </div>
             
             <div className="flex items-center gap-6">
-              <div className="flex items-center gap-10 px-10 py-5 bg-white/50 dark:bg-white/[0.02] border border-border/40 rounded-[2.5rem] shadow-sm">
+              <div className="flex items-center gap-6 px-6 py-4 bg-white/50 dark:bg-white/[0.02] border border-border/40 rounded-[2.5rem] shadow-sm">
                 <ScoreItem label="Health" value={archScore} color="blue" />
                 <div className="w-px h-10 bg-border/40" />
                 <ScoreItem label="Compliance" value={`${complianceScore}%`} color="green" />
@@ -190,13 +190,13 @@ export default function ProjectWorkspace() {
           </div>
 
           {/* Navigation Tabs */}
-          <nav className="flex items-center gap-2 p-1.5 bg-secondary/5 border border-border/40 rounded-[2rem] w-fit">
+          <nav className="flex items-center gap-2 p-1 bg-secondary/5 border border-border/40 rounded-[2rem] w-fit">
             {visibleTabs.map((tab) => (
               <button
                 key={tab.id}
                 onClick={() => setActiveTab(tab.id)}
                 className={cn(
-                  "flex items-center gap-3 px-8 py-3.5 text-xs font-black uppercase tracking-widest transition-all rounded-[1.5rem]",
+                  "flex items-center gap-2 px-6 py-2.5 text-[11px] font-black uppercase tracking-widest transition-all rounded-[1.5rem]",
                   activeTab === tab.id 
                     ? "bg-white dark:bg-white/10 text-primary shadow-lg shadow-primary/5" 
                     : "text-secondary/60 hover:text-foreground hover:bg-white/5"
@@ -212,7 +212,7 @@ export default function ProjectWorkspace() {
 
       {/* Workspace Content */}
       <main className="flex-1 overflow-y-auto custom-scrollbar bg-white/50 dark:bg-transparent">
-        <div className="max-w-[1800px] mx-auto py-12 px-12">
+        <div className="max-w-[1800px] mx-auto py-8 px-8">
           <MetisGuidePanel
             projectId={projectId}
             runId={runId ?? undefined}

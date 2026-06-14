@@ -23,10 +23,10 @@ export default function ProjectsDashboard() {
 
   return (
     <div className="flex-1 overflow-y-auto custom-scrollbar bg-background">
-      <div className="max-w-6xl mx-auto py-20 px-12 space-y-16">
-        <header className="flex items-end justify-between border-b border-border/40 pb-12">
+      <div className="max-w-6xl mx-auto py-12 px-8 space-y-10">
+        <header className="flex items-end justify-between border-b border-border/40 pb-8">
           <div className="space-y-4">
-            <h1 className="text-6xl font-black tracking-tight text-foreground leading-none">
+            <h1 className="text-5xl font-black tracking-tight text-foreground leading-none">
               Project <br />
               <span className="text-primary">Portfolio.</span>
             </h1>
@@ -34,7 +34,7 @@ export default function ProjectsDashboard() {
               Manage your architecture workspaces and historical review sessions in one place.
             </p>
           </div>
-          <Button variant="primary" className="gap-3 py-6 px-8 text-base font-bold" asChild>
+          <Button variant="primary" className="gap-3 py-4 px-6 text-sm font-bold" asChild>
             <Link href="/">
               <PlusCircle className="h-5 w-5" />
               New Project
@@ -55,7 +55,7 @@ export default function ProjectsDashboard() {
         </div>
 
         {isLoading ? (
-          <div className="flex flex-col items-center justify-center py-24 gap-4">
+          <div className="flex flex-col items-center justify-center py-16 gap-4">
             <Loader2 className="h-8 w-8 animate-spin text-primary" />
             <p className="text-sm font-medium text-secondary/60">Loading architecture portfolio...</p>
           </div>
@@ -69,7 +69,7 @@ export default function ProjectsDashboard() {
           <motion.div 
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
-            className="flex flex-col items-center justify-center py-32 text-center space-y-6 bg-white dark:bg-white/[0.01] rounded-3xl border border-border/40 border-dashed"
+            className="flex flex-col items-center justify-center py-20 text-center space-y-6 bg-white dark:bg-white/[0.01] rounded-3xl border border-border/40 border-dashed"
           >
             <div className="p-8 rounded-full bg-secondary/5 border border-border/40">
               <FolderRoot className="h-12 w-12 text-secondary/20" />

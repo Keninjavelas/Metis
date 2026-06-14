@@ -52,14 +52,14 @@ export default function ReviewDashboardPage() {
 
   return (
     <div className="flex-1 overflow-y-auto custom-scrollbar">
-      <div className="max-w-7xl mx-auto py-12 px-8 space-y-12">
-        <header className="flex items-end justify-between border-b border-border/40 pb-8">
+      <div className="max-w-7xl mx-auto py-8 px-8 space-y-8">
+        <header className="flex items-end justify-between border-b border-border/40 pb-6">
           <div className="space-y-4">
             <div className="flex items-center gap-3">
               <div className="p-2.5 rounded-xl bg-primary/10 text-primary">
                 <ShieldCheck className="h-5 w-5" />
               </div>
-              <h1 className="text-3xl font-black tracking-tight text-foreground uppercase italic">Governance Dashboard</h1>
+              <h1 className="text-2xl font-black tracking-tight text-foreground uppercase italic">Governance Dashboard</h1>
             </div>
             <p className="text-secondary font-medium">
               Manage and review architecture proposals across your organization.
@@ -99,7 +99,7 @@ export default function ReviewDashboardPage() {
                 key={review.id}
                 initial={{ opacity: 0, y: 10 }}
                 animate={{ opacity: 1, y: 0 }}
-                className="flex items-center justify-between p-6 rounded-3xl bg-white dark:bg-white/[0.02] border border-border/40 hover:border-primary/20 transition-all group"
+                className="flex items-center justify-between p-5 rounded-3xl bg-white dark:bg-white/[0.02] border border-border/40 hover:border-primary/20 transition-all group"
               >
                 <div className="flex items-center gap-6">
                   <div className={cn("h-12 w-12 rounded-2xl flex items-center justify-center transition-colors", getStatusColor(review.status))}>

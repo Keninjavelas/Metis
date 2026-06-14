@@ -9,6 +9,15 @@ class Settings(BaseSettings):
     database_url: str = "sqlite:///./data/metis.db"
     redis_url: str = "redis://localhost:6379/0"
     artifact_storage_mode: str = "local"
+
+    @field_validator("database_url", mode="before")
+    @classmethod
+    def validate_db_url(cls, v: str) -> str:
+        if v.startswith("postgres://"):
+            return v.replace("postgres://", "postgresql+psycopg://", 1)
+        if v.startswith("postgresql://"):
+            return v.replace("postgresql://", "postgresql+psycopg://", 1)
+        return v
     artifact_dir: str = "./data/artifacts"
     llm_provider: str = "deterministic"
     openai_api_key: str | None = None

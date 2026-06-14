@@ -1,6 +1,6 @@
 # Deployment Architecture
 
-Metis employs a modern, serverless cloud architecture leveraging best-in-class managed services across Vercel, Google Cloud Platform (GCP), and Neon. This setup ensures high availability, zero-downtime deployments, and effectively zero baseline infrastructure costs.
+Metis employs a modern, serverless cloud architecture leveraging best-in-class managed services across Vercel, Render, and Neon. This setup ensures high availability, zero-downtime deployments, and minimizes complex infrastructure overhead.
 
 ## CI/CD Pipeline & Deployment Strategy
 
@@ -14,11 +14,9 @@ graph TD
         NextJS[Next.js Application]
     end
 
-    %% Google Cloud Platform (Backend)
-    subgraph GCP [Google Cloud Platform]
-        CloudBuild[Cloud Build CI/CD]
-        ArtifactRegistry[Artifact Registry]
-        CloudRun[Cloud Run - Serverless Containers]
+    %% Render Platform (Backend)
+    subgraph Render [Render (Web Service)]
+        FastAPI[FastAPI AI Engine]
     end
 
     %% Database Provider
@@ -28,14 +26,11 @@ graph TD
 
     %% CI/CD Flows
     Developer -->|Git Push| Vercel
-    Developer -->|Git Push| CloudBuild
-    
-    CloudBuild -->|Build & Push Docker Image| ArtifactRegistry
-    ArtifactRegistry -->|Deploy Container| CloudRun
+    Developer -->|Git Push| Render
 
     %% Runtime Flows
-    NextJS -->|API Requests| CloudRun
-    CloudRun -->|SQL Queries| PostgreSQL
+    NextJS -->|API Requests| FastAPI
+    FastAPI -->|SQL Queries| PostgreSQL
 ```
 
 ## Infrastructure Components
@@ -44,13 +39,13 @@ graph TD
 - **Role**: Hosts the React 19 / Next.js 15 web application.
 - **Why Vercel?**: Provides out-of-the-box global edge caching, seamless preview environments for pull requests, and automated SSL provisioning.
 
-### 2. Backend (Google Cloud Run)
-- **Role**: Hosts the Python/FastAPI AI orchestration engine.
-- **Why Cloud Run?**: Since the backend requires heavier computational tasks (orchestrating LLM calls and complex prompt chains), Cloud Run provides a scalable, stateless container environment that scales to zero when idle, minimizing costs while retaining enterprise-grade reliability.
+### 2. Backend (Render)
+- **Role**: Hosts the Python/FastAPI AI orchestration engine via Docker.
+- **Why Render?**: Render natively builds and deploys web services directly from our `api.Dockerfile`. It provides an extremely straightforward developer experience without the complexity of managing cloud infrastructure, while still auto-scaling based on traffic.
 
 ### 3. Database (Neon Serverless Postgres)
 - **Role**: Primary relational data store for users, organizations, projects, and architecture outputs.
 - **Why Neon?**: Serverless architecture means compute automatically scales based on load and spins down during inactivity. Branching capabilities allow for isolated testing environments during CI/CD.
 
-### 4. CI/CD (Google Cloud Build & Vercel)
-- Both the frontend and backend utilize automated GitHub triggers. Merges to the `main` branch automatically build and deploy to production within minutes.
+### 4. CI/CD (GitHub Integrations)
+- Both Vercel and Render are connected directly to the GitHub repository. Pushing to the `main` branch automatically triggers new builds and rolls them out seamlessly.

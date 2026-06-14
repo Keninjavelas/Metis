@@ -12,7 +12,6 @@ Metis is an open-source platform that produces these deliverables autonomously i
 
 ## What is Metis?
 
-![Metis Landing Page](./assets/01_Landing_Page.png)
 
 Most AI products just answer questions. **Metis produces deliverables.**
 

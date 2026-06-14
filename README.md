@@ -101,6 +101,10 @@ npm run dev
 
 The default `LLM_PROVIDER=deterministic` setting in `.env` means you can run the full pipeline **without any API keys**.
 
+### Option 3: Cloud Deployment (Vercel + Render + Neon)
+
+Metis is designed to be easily deployed to modern serverless cloud providers. For full instructions on setting up the production environment, including database migrations and CI/CD, please refer to the [Deployment Architecture Guide](file:///c:/Users/aryan/OneDrive/Desktop/Metis/docs/DEPLOYMENT.md).
+
 ---
 
 ## First-Time User Flow (Zero Setup)

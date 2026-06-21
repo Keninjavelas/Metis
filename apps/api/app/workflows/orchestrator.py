@@ -1,3 +1,4 @@
+import asyncio
 import time
 from datetime import UTC, datetime
 
@@ -38,6 +39,10 @@ async def execute_workflow(
     project: Project,
     run_id: str | None = None,
     organization_id: str | None = None,
+    selected_stages: list[str] | None = None,
+    api_key: str | None = None,
+    provider_name: str | None = None,
+    stream_queue: asyncio.Queue | None = None,
 ) -> WorkflowRun:
     start_time_total = time.time()
     
@@ -79,6 +84,17 @@ async def execute_workflow(
         ("delivery", DeliveryPlanOutput, lambda ctx: {"architecture": ctx["architecture"].model_dump(), "patterns": ctx["pattern_selection"].model_dump()}),
     ]
 
+    # Filter stages if specific stages are selected (composable pipeline)
+    if selected_stages:
+        # Validate selected stages
+        valid_stage_names = {stage[0] for stage in stages}
+        invalid_stages = set(selected_stages) - valid_stage_names
+        if invalid_stages:
+            raise ValueError(f"Invalid stages selected: {invalid_stages}. Valid stages: {valid_stage_names}")
+        
+        # Filter to only selected stages, preserving order
+        stages = [stage for stage in stages if stage[0] in selected_stages]
+
     stage_outputs = {}
     total_tokens = {"input": 0, "output": 0}
     stage_timings = {}
@@ -95,6 +111,70 @@ async def execute_workflow(
 
             stage_start = time.time()
             
+            if stream_queue:
+                if stage_name == "architecture":
+                    from app.services.personas import AGENT_PERSONAS
+                    from app.services.llm import stream_completion
+
+                    await stream_queue.put({"type": "stage", "content": "🎭 [DEBATE ROUND] Assembling the Virtual Boardroom..."})
+                    await asyncio.sleep(0.5)
+
+                    debate_responses = {}
+                    for agent_key, persona in AGENT_PERSONAS.items():
+                        await stream_queue.put({"type": "thought", "content": f"📢 {persona['name']} is speaking..."})
+                        
+                        prompt = f"Project Brief: {project.source_text}\nContext: {json.dumps(context_fn(stage_outputs))}\nAs {persona['name']}, give your architectural recommendation based on this context. Be passionate and concise!"
+                        full_response = ""
+                        
+                        async for token in stream_completion(
+                            db=db,
+                            prompt=prompt, 
+                            system=persona["system_prompt"],
+                            is_demo=project.is_demo,
+                            organization_id=organization_id,
+                            api_key=api_key,
+                            provider_name=provider_name
+                        ):
+                            full_response += token
+                            await stream_queue.put({"type": "token", "content": f"[{persona['name']}] {token}"}) 
+                        
+                        debate_responses[agent_key] = full_response
+                        await stream_queue.put({"type": "token", "content": "\n\n"})
+                        await asyncio.sleep(0.3)
+
+                    await stream_queue.put({"type": "thought", "content": "⚖️ The Chairperson is deliberating..."})
+                    
+                    synthesis_prompt = f"""
+                    You are a neutral, wise Chairperson. 
+                    The Architect said: {debate_responses.get('architect', '')}
+                    The Security Officer said: {debate_responses.get('security', '')}
+                    The FinOps Analyst said: {debate_responses.get('finops', '')}
+                    
+                    Synthesize a final compromise architecture. Provide reasoning.
+                    """
+                    
+                    async for token in stream_completion(
+                        db=db,
+                        prompt=synthesis_prompt,
+                        system="You are the Chairperson. Provide a concise summary of the compromise.",
+                        is_demo=project.is_demo,
+                        organization_id=organization_id,
+                        api_key=api_key,
+                        provider_name=provider_name
+                    ):
+                        await stream_queue.put({"type": "token", "content": f"[⚖️ Chairperson] {token}"})
+                    
+                    await stream_queue.put({"type": "token", "content": "\n\n"})
+                    await stream_queue.put({"type": "thought", "content": "⚙️ Formalizing JSON architecture output based on the debate synthesis..."})
+                else:
+                    await stream_queue.put({"type": "stage", "content": f"🔥 Starting: {stage_name.upper()}"})
+                    thoughts = [
+                        f"🤔 Analyzing context for '{stage_name}'...",
+                        f"🧠 Retrieving best practices for {stage_name}...",
+                        f"⚙️ Constructing solution for {stage_name}..."
+                    ]
+                    await stream_queue.put({"type": "thought", "content": thoughts[hash(stage_name) % len(thoughts)]})
+            
             result, metadata = await generate_or_fallback(
                 db=db,
                 task_name=stage_name,
@@ -103,7 +183,13 @@ async def execute_workflow(
                 context=context_fn(stage_outputs),
                 is_demo=project.is_demo,
                 organization_id=organization_id,
+                api_key=api_key,
+                provider_name=provider_name,
+                stream_queue=stream_queue,
             )
+            
+            if stream_queue:
+                await stream_queue.put({"type": "stage", "content": f"✅ Completed: {stage_name.upper()}"})
             
             stage_end = time.time()
             duration_ms = int((stage_end - stage_start) * 1000)

@@ -1,86 +1,89 @@
 # Metis Architecture Pattern Library
 
-This document defines the standard architectural patterns that the Architecture Agent must select from before generating service topologies.
+This document defines the standard architectural patterns that the Constraint-Satisfaction Pattern Engine evaluates and selects based on requirements, constraints, and non-functional requirements.
 
-## Selection Algorithm (Decision Trees)
-The LLM must evaluate the following IF/THEN rules in order. The first rule that matches the requirements wins.
+## Selection Algorithm (Constraint Satisfaction)
 
-### 1. Data Lakehouse & Streaming Analytics
-```text
-IF
-  (events_per_minute > 1M OR data_volume > 10TB)
-  AND
-  (requires_real_time_dashboards OR machine_learning_training)
-THEN
-  Pattern = Data Lakehouse & Streaming Analytics
+The pattern engine uses a weighted constraint-satisfaction approach rather than simple decision trees. Each pattern is scored against active constraints:
+
+**Scoring Formula:**
+```
+Pattern Score = Σ(Constraint Weight × Satisfaction Score)
 ```
 
-### 2. CQRS & Event Sourcing
-```text
-IF
-  (requires_absolute_auditability = TRUE)
-  AND
-  (read_write_ratio_is_highly_asymmetric = TRUE OR domain = "Financial Ledger")
-THEN
-  Pattern = CQRS & Event Sourcing
-```
+Where:
+- **Constraint Weight**: Adjustable weight (0.5-1.0) that can be tuned via user feedback
+- **Satisfaction Score**: 0.0-1.0 based on how well the pattern satisfies the constraint
 
-### 3. Event-Driven Microservices
-```text
-IF
-  (concurrent_users > 100k OR uptime_requirement >= 99.95%)
-  AND
-  (multiple_independent_domains = TRUE)
-  AND
-  (asynchronous_workflows_acceptable = TRUE)
-THEN
-  Pattern = Event-Driven Microservices
-```
+### Constraint Categories
 
-### 4. Serverless API
-```text
-IF
-  (traffic_pattern = "Highly Spiky" OR traffic_pattern = "Unpredictable")
-  AND
-  (long_running_compute_tasks = FALSE)
-  AND
-  (operational_overhead_tolerance = "Low")
-THEN
-  Pattern = Serverless API
-```
+1. **Compliance Constraints** (weight: 0.95)
+   - PCI-DSS Compliance
+   - HIPAA Compliance
+   - SOC2 Compliance
+   - GDPR Compliance
 
-### 5. Modular Monolith
-```text
-IF
-  (NO OTHER RULES MATCH)
-  AND
-  (time_to_market_priority = "High")
-  AND
-  (single_engineering_team = TRUE)
-THEN
-  Pattern = Modular Monolith
-```
+2. **Scalability Constraints** (weight: 0.90)
+   - Concurrent users > 100k
+   - Events per minute > 1M
+   - Uptime requirement >= 99.95%
 
----
+3. **Data Constraints** (weight: 0.85)
+   - Data volume > 10TB
+   - Requires real-time dashboards
+   - Machine learning training requirements
 
-## Pattern Details
+4. **Operational Constraints** (weight: 0.80)
+   - Time to market priority
+   - Team size constraints
+   - Operational overhead tolerance
+
+### Pattern Details
 
 ### 1. Modular Monolith
 **Characteristics:** Single deployable codebase, logical namespace separation, single relational database.
+**Best for:** Small teams, time-to-market critical, simpler operational overhead.
 **Mandatory constraints:** Data consistency prioritized over independent scaling.
+**Anti-patterns:** Multi-tenant SaaS with strict isolation requirements.
 
 ### 2. Event-Driven Microservices
 **Characteristics:** Independent stateless services, Event Bus (Kafka/RabbitMQ), Database-per-service.
-**Mandatory constraints:** Eventual consistency modeling.
+**Best for:** High scalability, multiple independent domains, asynchronous workflows.
+**Mandatory constraints:** Eventual consistency modeling, operational complexity tolerance.
+**Anti-patterns:** Single engineering team, low traffic volume.
 
 ### 3. CQRS & Event Sourcing
 **Characteristics:** Immutable event log, strict read/write separation.
-**Mandatory constraints:** Event replay capabilities.
+**Best for:** Financial ledgers, absolute auditability requirements, asymmetric read/write ratios.
+**Mandatory constraints:** Event replay capabilities, event schema evolution strategy.
+**Anti-patterns:** Simple CRUD applications, low audit requirements.
 
 ### 4. Serverless API
 **Characteristics:** Compute layer scales to zero (Lambda/Cloud Functions), Managed NoSQL.
-**Mandatory constraints:** Cold-start latency tolerance.
+**Best for:** Highly spiky traffic, unpredictable workloads, low operational overhead.
+**Mandatory constraints:** Cold-start latency tolerance, stateless design.
+**Anti-patterns:** Long-running compute tasks, consistent high throughput.
 
 ### 5. Data Lakehouse
 **Characteristics:** High-throughput ingestion (Kinesis), Object Storage + Parquet, Stream Processor (Spark/Flink).
-**Mandatory constraints:** Lambda or Kappa architecture for batch/stream unifying.
+**Best for:** Analytics workloads, machine learning training, batch/stream unification.
+**Mandatory constraints:** Lambda or Kappa architecture, data governance.
+**Anti-patterns:** Transactional OLTP workloads, low-latency queries.
+
+### 6. PCI-DSS Segmentation (FinTech)
+**Characteristics:** Strict network isolation, tokenization gateway, dedicated VPC.
+**Best for:** Payment processing, cardholder data handling, regulated financial services.
+**Mandatory constraints:** PCI-DSS v4.0 compliance, encryption at rest/transit.
+**Anti-patterns:** Public cloud storage without encryption, shared databases.
+
+### 7. Event-Driven Ledger (FinTech)
+**Characteristics:** Immutable transaction log, event sourcing for financial data.
+**Best for:** Banking systems, trading platforms, audit-critical financial applications.
+**Mandatory constraints:** Atomic transactions, replay capability, strict ordering.
+**Anti-patterns:** Eventually acceptable inconsistency, non-financial data.
+
+## Feedback Loop
+
+The pattern engine includes a feedback mechanism where users can rate pattern selections (1-5). High-rated patterns increase the weight of their associated constraints, and low-rated patterns decrease them. This allows the engine to learn from successful architectures over time.
+
+See `/patterns/feedback` endpoint for recording feedback and `/patterns/constraint-weights` for viewing current weights.

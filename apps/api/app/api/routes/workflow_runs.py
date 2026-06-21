@@ -31,6 +31,9 @@ class WorkflowRunRequest(BaseModel):
     project_id: str
     execution_mode: str | None = None
     label: str | None = None
+    stages: list[str] | None = None
+    api_key: str | None = None
+    provider: str | None = "openai"
 
 
 def _next_version(db, project_id: str) -> int:
@@ -60,6 +63,107 @@ def list_workflow_runs(
         .order_by(WorkflowRun.started_at.desc())
     ).all()
     return [WorkflowRunRead.model_validate(run) for run in runs]
+
+
+@router.get("/stages")
+def list_available_stages():
+    """List available pipeline stages for composable execution."""
+    return {
+        "stages": [
+            {
+                "id": "requirements",
+                "name": "Requirements Extraction",
+                "description": "Extract functional and non-functional requirements from project brief",
+                "category": "analysis",
+            },
+            {
+                "id": "pattern_selection",
+                "name": "Architecture Pattern Engine",
+                "description": "Select architecture patterns using constraint satisfaction",
+                "category": "architecture",
+            },
+            {
+                "id": "architecture",
+                "name": "Architecture Design",
+                "description": "Generate detailed architecture with services, datastores, and APIs",
+                "category": "architecture",
+            },
+            {
+                "id": "review",
+                "name": "Architecture Review",
+                "description": "Evaluate architecture quality across multiple dimensions",
+                "category": "review",
+            },
+            {
+                "id": "alternatives",
+                "name": "Alternatives Analysis",
+                "description": "Generate and evaluate alternative architecture options",
+                "category": "analysis",
+            },
+            {
+                "id": "cost_modeling",
+                "name": "Cost Modeling",
+                "description": "Estimate cloud costs across providers",
+                "category": "planning",
+            },
+            {
+                "id": "threat_modeling",
+                "name": "Threat Modeling",
+                "description": "Identify security threats using STRIDE methodology",
+                "category": "security",
+            },
+            {
+                "id": "adrs",
+                "name": "Architecture Decision Records",
+                "description": "Document key architectural decisions with trade-offs",
+                "category": "documentation",
+            },
+            {
+                "id": "risks",
+                "name": "Risk Assessment",
+                "description": "Identify and categorize project risks",
+                "category": "risk",
+            },
+            {
+                "id": "compliance",
+                "name": "Compliance Analysis",
+                "description": "Evaluate compliance with regulatory frameworks",
+                "category": "compliance",
+            },
+            {
+                "id": "delivery",
+                "name": "Delivery Planning",
+                "description": "Generate epics, stories, and tasks for implementation",
+                "category": "planning",
+            },
+        ],
+        "default_stages": ["requirements", "pattern_selection", "architecture", "adrs"],
+        "recommended_presets": {
+            "quick": ["requirements", "pattern_selection", "architecture"],
+            "standard": ["requirements", "pattern_selection", "architecture", "adrs", "cost_modeling"],
+            "comprehensive": [
+                "requirements",
+                "pattern_selection",
+                "architecture",
+                "review",
+                "alternatives",
+                "cost_modeling",
+                "threat_modeling",
+                "adrs",
+                "risks",
+                "compliance",
+                "delivery",
+            ],
+            "security_focused": [
+                "requirements",
+                "pattern_selection",
+                "architecture",
+                "threat_modeling",
+                "compliance",
+                "adrs",
+            ],
+        },
+    }
 
 
 @router.get("/by-project/{project_id}/versions", response_model=list[WorkflowRunRead])
@@ -244,7 +348,15 @@ async def create_workflow_run(
         run_workflow_task.delay(project.id, run.id)
         return WorkflowRunRead.model_validate(run)
 
-    finished = await execute_workflow(db=db, project=project, run_id=run.id, organization_id=org.id)
+    finished = await execute_workflow(
+        db=db, 
+        project=project, 
+        run_id=run.id, 
+        organization_id=org.id, 
+        selected_stages=payload.stages,
+        api_key=payload.api_key,
+        provider_name=payload.provider
+    )
 
     finished.status = finished.status or "completed"
     finished.completed_at = finished.completed_at or datetime.now(UTC)

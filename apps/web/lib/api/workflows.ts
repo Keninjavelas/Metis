@@ -65,13 +65,26 @@ export interface WorkflowRun {
   artifacts: Artifact[];
 }
 
-export async function startWorkflow(projectId: string): Promise<WorkflowRun> {
+export async function startWorkflow(projectId: string, stages?: string[]): Promise<WorkflowRun> {
+  let userKey = null;
+  let provider = 'openai';
+  
+  if (typeof window !== 'undefined') {
+    userKey = localStorage.getItem('metis_api_key');
+    provider = localStorage.getItem('metis_provider') || 'openai';
+  }
+
   return fetchClient("/workflow-runs", {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
     },
-    body: JSON.stringify({ project_id: projectId }),
+    body: JSON.stringify({ 
+      project_id: projectId, 
+      stages: stages,
+      api_key: userKey,
+      provider: provider
+    }),
   });
 }
 

@@ -34,10 +34,11 @@ import {
 import { motion, AnimatePresence } from "framer-motion";
 import Link from "next/link";
 import { getProject } from "@/lib/api/projects";
-import { getWorkflowRun } from "@/lib/api/workflows";
+import { getWorkflowRun, startWorkflow } from "@/lib/api/workflows";
 import { Badge, Button } from "@/components/ui";
 import { ArtifactCenter } from "@/components/artifact-center";
 import { MetisGuidePanel, type GuideQuickAction, type GuideRequest } from "@/components/metis-guide-panel";
+import { StreamingConsole } from "@/components/StreamingConsole";
 import { useTheme } from "@/lib/theme-context";
 import { cn } from "@/lib/utils";
 
@@ -64,6 +65,9 @@ export default function ProjectWorkspace() {
   const runId = searchParams.get("run");
   const projectId = params.id as string;
   const [guideRequest, setGuideRequest] = useState<GuideRequest | null>(null);
+  
+  const [currentRunId, setCurrentRunId] = useState<string | null>(null);
+  const [isRunning, setIsRunning] = useState(false);
 
   // Dynamic Tier Filtering
   const visibleTabs = useMemo(() => {
@@ -127,6 +131,22 @@ export default function ProjectWorkspace() {
     });
   };
 
+  const handleRunPipeline = async () => {
+    setIsRunning(true);
+    try {
+      const run = await startWorkflow(projectId);
+      setCurrentRunId(run.id);
+    } catch (error) {
+      console.error('Failed to start run:', error);
+      setIsRunning(false);
+    }
+  };
+
+  const handleStreamComplete = () => {
+    setIsRunning(false);
+    setActiveTab("delivery");
+  };
+
   return (
     <div className="flex-1 flex flex-col overflow-hidden">
       {/* Premium Workspace Header */}
@@ -157,14 +177,23 @@ export default function ProjectWorkspace() {
                 <div className="w-px h-10 bg-border/40" />
                 <ScoreItem label="Security" value={riskScore} color="amber" />
               </div>
-              <Button size="xl" variant="outline" className="rounded-2xl gap-3 font-black uppercase tracking-widest text-xs border-border/40 h-16 px-8">
-                <History className="h-5 w-5" />
-                Run History
-              </Button>
+              <div className="flex gap-4">
+                <Button size="xl" variant="outline" className="rounded-2xl gap-3 font-black uppercase tracking-widest text-xs border-border/40 h-16 px-8">
+                  <History className="h-5 w-5" />
+                  Run History
+                </Button>
+                <Button 
+                  onClick={handleRunPipeline}
+                  disabled={isRunning}
+                  className="rounded-2xl gap-3 font-black uppercase tracking-widest text-xs h-16 px-8 bg-gradient-to-r from-indigo-500 to-violet-600 text-white shadow-xl hover:scale-[1.02] active:scale-[0.98] transition-all"
+                >
+                  <Zap className={cn("h-5 w-5", isRunning && "animate-pulse")} />
+                  {isRunning ? 'Running...' : 'Run Pipeline'}
+                </Button>
+              </div>
             </div>
-          </div>
 
-          {/* Workflow Sequence */}
+            {/* Workflow Sequence */}
           <div className="hidden lg:flex items-center gap-2 overflow-x-auto pb-4 custom-scrollbar text-[10px] font-black uppercase tracking-widest text-secondary/40 whitespace-nowrap">
             <span className={cn("transition-colors", activeTab === "requirements" ? "text-primary" : "")}>Requirements</span>
             <ChevronRight className="h-3 w-3" />
@@ -220,6 +249,17 @@ export default function ProjectWorkspace() {
             quickActions={guideQuickActions}
             onRunRequest={setGuideRequest}
           />
+          
+          {currentRunId && (
+            <div className="mb-12">
+              <StreamingConsole 
+                runId={currentRunId}
+                onComplete={handleStreamComplete}
+                onError={() => setIsRunning(false)}
+              />
+            </div>
+          )}
+
           <AnimatePresence mode="wait">
             <motion.div
               key={activeTab}

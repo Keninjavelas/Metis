@@ -19,11 +19,17 @@ class Settings(BaseSettings):
             return v.replace("postgresql://", "postgresql+psycopg://", 1)
         return v
     artifact_dir: str = "./data/artifacts"
-    llm_provider: str = "deterministic"
+    llm_provider: str = "openai"
     openai_api_key: str | None = None
     anthropic_api_key: str | None = None
     gemini_api_key: str | None = None
     ollama_base_url: str = "http://localhost:11434"
+    
+    # Cost and token limits
+    max_llm_calls_per_run: int = 50
+    openai_cost_per_1k_tokens: float = 0.002
+    anthropic_cost_per_1k_tokens: float = 0.003
+    gemini_cost_per_1k_tokens: float = 0.001
     minio_endpoint: str = "localhost:9000"
     minio_access_key: str = "metis"
     minio_secret_key: str = "metis123"

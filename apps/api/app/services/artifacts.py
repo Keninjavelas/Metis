@@ -19,6 +19,9 @@ from app.core.config import settings
 from app.models.entities import Artifact, WorkflowRun
 from app.schemas.domain import ArchitectureOutput, ComplianceOutput, DeliveryPlanOutput, RequirementsExtraction, RiskOutput
 from app.services.storage import StorageService
+from app.services.terraform_generator import generator as terraform_generator
+from app.services.terraform_validator import validator as terraform_validator
+from app.services.terraform_remediation import remediation_engine
 
 
 class ArtifactService:
@@ -42,6 +45,7 @@ class ArtifactService:
         artifacts.append(self._write_pptx(run_dir, workflow_run, project_name, payload))
         artifacts.append(self._write_pdf(run_dir, workflow_run, project_name, payload))
         artifacts.extend(self._write_diagrams(run_dir, workflow_run, payload))
+        artifacts.append(self._write_terraform(run_dir, workflow_run, project_name, payload))
         
         # Save artifacts to DB so we can reference them in the bundle
         self.db.add_all(artifacts)
@@ -241,6 +245,170 @@ class ArtifactService:
             self._register(workflow_run, "png", png_path, "image/png"),
             self._register(workflow_run, "diagram", mermaid_path, "text/plain"),
         ]
+
+    def _write_terraform(self, run_dir: Path, workflow_run: WorkflowRun, project_name: str, payload: dict[str, Any]) -> Artifact:
+        """Generate executable Terraform code from architecture."""
+        architecture_dict = payload.get("architecture", {})
+        requirements_dict = payload.get("requirements", {})
+        
+        # Convert dicts to Pydantic models
+        architecture = ArchitectureOutput(**architecture_dict)
+        requirements = RequirementsExtraction(**requirements_dict)
+        
+        # Generate Terraform code
+        terraform_code = terraform_generator.generate(
+            architecture=architecture,
+            requirements=requirements,
+            provider="aws",  # Default to AWS, can be made configurable
+        )
+        
+        # Write main.tf
+        main_tf_path = run_dir / "main.tf"
+        main_tf_path.write_text(terraform_code, encoding="utf-8")
+        
+        # Write variables.tf
+        variables_tf = self._generate_terraform_variables(project_name)
+        variables_tf_path = run_dir / "variables.tf"
+        variables_tf_path.write_text(variables_tf, encoding="utf-8")
+        
+        # Write README for Terraform
+        readme_tf = self._generate_terraform_readme(project_name)
+        readme_tf_path = run_dir / "TERRAFORM_README.md"
+        readme_tf_path.write_text(readme_tf, encoding="utf-8")
+        
+        # Register the main Terraform file as the primary artifact
+        return self._register(workflow_run, "terraform", main_tf_path, "text/plain")
+
+    def _generate_terraform_variables(self, project_name: str) -> str:
+        return f"""# Terraform Variables for {project_name}
+
+variable "aws_region" {{
+  description = "AWS region for deployment"
+  type        = string
+  default     = "us-east-1"
+
+  validation {{
+    condition     = can(regex("^us-", var.aws_region))
+    error_message = "The aws_region must be a valid AWS region starting with 'us-'."
+  }}
+}}
+
+variable "environment" {{
+  description = "Environment name (dev, staging, production)"
+  type        = string
+  default     = "production"
+
+  validation {{
+    condition     = contains(["dev", "staging", "production"], var.environment)
+    error_message = "The environment must be one of: dev, staging, production."
+  }}
+}}
+
+variable "project_name" {{
+  description = "Project name used for resource naming"
+  type        = string
+  default     = "{project_name}"
+
+  validation {{
+    condition     = can(regex("^[a-z0-9-]+$", var.project_name))
+    error_message = "The project_name must contain only lowercase letters, numbers, and hyphens."
+  }}
+}}
+"""
+
+    def _generate_terraform_readme(self, project_name: str, validation_warnings: str | None = None, remediation_suggestions: dict | None = None) -> str:
+        return f"""# Terraform Deployment for {project_name}
+
+This directory contains Terraform configuration to deploy the architecture designed by Metis.
+
+## Prerequisites
+
+- Terraform >= 1.0
+- AWS CLI configured with appropriate credentials
+- AWS account with permissions to create:
+  - VPC and networking resources
+  - ECS clusters and services
+  - RDS databases
+  - ElastiCache clusters
+  - Load balancers
+  - Security groups
+
+## Quick Start
+
+1. Initialize Terraform:
+   ```bash
+   terraform init
+   ```
+
+2. Review the plan:
+   ```bash
+   terraform plan -var="project_name={project_name}"
+   ```
+
+3. Deploy the infrastructure:
+   ```bash
+   terraform apply -var="project_name={project_name}"
+   ```
+
+4. Get the outputs:
+   ```bash
+   terraform output
+   ```
+
+## Variables
+
+- `aws_region`: AWS region for deployment (default: us-east-1)
+- `environment`: Environment name (default: production)
+- `project_name`: Project name for resource naming (default: {project_name})
+
+## Outputs
+
+- `load_balancer_url`: URL of the load balancer
+- `vpc_id`: ID of the VPC
+- `database_endpoint`: Endpoint of the database
+- `ecs_cluster_id`: ID of the ECS cluster
+
+## Cleanup
+
+To destroy all resources:
+```bash
+terraform destroy -var="project_name={project_name}"
+```
+
+## Notes
+
+- This Terraform code was automatically generated by Metis based on the architecture design
+- Review and customize the configuration before deploying to production
+- Ensure proper IAM permissions and security group rules for your use case
+- Consider adding monitoring, logging, and alerting resources
+"""
+
+        if validation_warnings:
+            readme_tf += f"""
+## Validation Warnings
+
+The following issues were detected during automated validation:
+
+{validation_warnings}
+
+**Please review these issues before deploying.**
+"""
+
+        if remediation_suggestions and remediation_suggestions.get("has_remediations"):
+            readme_tf += f"""
+## Auto-Remediation Suggestions
+
+Metis identified {len(remediation_suggestions['remediations'])} issue(s) that can be automatically fixed:
+
+"""
+            for remediation in remediation_suggestions["remediations"]:
+                readme_tf += f"- **{remediation['issue']}**: {remediation['suggestion']}\n"
+            
+            readme_tf += """
+To apply these fixes, use the remediation API endpoint or manually update the Terraform code.
+"""
+
+        return readme_tf
 
 
 def build_payload(

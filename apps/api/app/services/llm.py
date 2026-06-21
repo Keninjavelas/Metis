@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 import json
 import re
 from typing import Any
@@ -12,6 +13,7 @@ from sqlalchemy import select
 from app.core.config import settings
 from app.models.entities import ProviderConfiguration
 from app.services.encryption import decrypt
+from app.services.pattern_engine import engine as pattern_engine
 from app.schemas.domain import (
     ArchitectureOutput,
     ComplianceFrameworkOutput,
@@ -54,7 +56,17 @@ class BaseProvider:
         brief: str,
         response_model: type[BaseModel],
         context: dict[str, Any] | None = None,
+        stream_queue: asyncio.Queue | None = None,
     ) -> tuple[BaseModel, dict[str, Any]]:
+        raise NotImplementedError
+
+    async def stream_completion(
+        self,
+        *,
+        prompt: str,
+        system: str,
+    ) -> Any:  # AsyncGenerator[str, None]
+        """Stream raw text chunks (not structured JSON)."""
         raise NotImplementedError
 
 
@@ -86,76 +98,9 @@ class DeterministicProvider(BaseProvider):
         )
 
     def _pattern_selection(self, brief: str) -> PatternSelectionOutput:
-        scenario = self._get_scenario(brief)
-        if scenario == "fintech":
-            return PatternSelectionOutput(
-                patterns=[
-                    DomainPattern(name="PCI-DSS Segmentation", description="Strict network isolation.", required_components=["Tokenization API", "Dedicated VPC", "WAF"]),
-                    DomainPattern(name="Event-Driven Ledger", description="Immutable ledger.", required_components=["Kafka", "Event Database"])
-                ],
-                reasoning="Fintech scenarios require strict isolation."
-            )
-        elif scenario == "healthcare":
-            return PatternSelectionOutput(
-                patterns=[
-                    DomainPattern(name="HIPAA Boundary Architecture", description="Encrypted PHI enclaves.", required_components=["PHI Vault", "Audit Logger", "SAML SSO"])
-                ],
-                reasoning="Healthcare scenarios require HIPAA compliance."
-            )
-        elif scenario == "ecommerce":
-            return PatternSelectionOutput(
-                patterns=[
-                    DomainPattern(name="High-Traffic Checkout Engine", description="Isolates checkout from browse.", required_components=["Checkout Service", "Inventory Cache", "CDN"])
-                ],
-                reasoning="E-Commerce needs separation of concerns for traffic spikes."
-            )
-        elif scenario == "saas":
-            return PatternSelectionOutput(
-                patterns=[
-                    DomainPattern(name="Multi-Tenant Data Isolation", description="Row-level security.", required_components=["Tenant Router", "Tenant Policy Engine"])
-                ],
-                reasoning="SaaS requires strict multi-tenancy."
-            )
-        elif scenario == "dataplatform":
-            return PatternSelectionOutput(
-                patterns=[
-                    DomainPattern(name="Lambda Architecture", description="Batch and streaming pipeline.", required_components=["Data Lake", "Stream Processor", "OLAP"])
-                ],
-                reasoning="Data platforms require high throughput."
-            )
-        elif scenario == "internal_enterprise":
-            return PatternSelectionOutput(
-                patterns=[
-                    DomainPattern(name="Zero-Trust Network Access", description="Identity-aware proxy.", required_components=["IDP Broker", "VPN", "SSO Gateway"])
-                ],
-                reasoning="Internal apps require identity brokerage."
-            )
-        elif scenario == "customer_portal":
-            return PatternSelectionOutput(
-                patterns=[
-                    DomainPattern(name="Omnichannel API Gateway", description="Unified portal API.", required_components=["BFF Gateway", "Session Manager", "CDN"])
-                ],
-                reasoning="Portals need unified entry points."
-            )
-        elif scenario == "event_platform":
-            return PatternSelectionOutput(
-                patterns=[
-                    DomainPattern(name="CQRS / Event Sourcing", description="Event sourcing.", required_components=["Event Bus", "Read Projections", "Write Log"])
-                ],
-                reasoning="Event platforms need high write throughput."
-            )
-        elif scenario == "reporting":
-            return PatternSelectionOutput(
-                patterns=[
-                    DomainPattern(name="Materialized View Engine", description="Pre-computed aggregates.", required_components=["Reporting DB", "ETL Worker", "Cache"])
-                ],
-                reasoning="Reporting needs low latency reads."
-            )
-        else:
-            return PatternSelectionOutput(
-                patterns=[DomainPattern(name="Standard Web 3-Tier", description="Generic.", required_components=["Load Balancer", "Web", "DB"])],
-                reasoning="Generic fallback."
-            )
+        # Use constraint-satisfaction engine instead of keyword matching
+        requirements = self._requirements(brief)
+        return pattern_engine.select_patterns(requirements)
 
     def _architecture(self, brief: str, context: dict | None) -> ArchitectureOutput:
         scenario = self._get_scenario(brief)
@@ -298,6 +243,7 @@ class DeterministicProvider(BaseProvider):
         brief: str,
         response_model: type[BaseModel],
         context: dict[str, Any] | None = None,
+        stream_queue: asyncio.Queue | None = None,
     ) -> tuple[BaseModel, dict[str, Any]]:
         mapping = {
             "requirements": self._requirements,
@@ -324,10 +270,39 @@ class DeterministicProvider(BaseProvider):
             "token_count": {"input": 0, "output": 0},
         }
 
+    async def stream_completion(
+        self,
+        *,
+        prompt: str,
+        system: str,
+    ) -> Any:
+        import asyncio
+        import random
+        # Highly realistic deterministic script for demo purposes
+        chunks = [
+            "Based on the requirements, ",
+            "I strongly believe ",
+            "we must proceed with this approach. ",
+            "The trade-offs are acceptable ",
+            "and it aligns with our enterprise objectives.",
+        ]
+        if "Architect" in system:
+            chunks = ["I recommend a microservices architecture ", "for maximum scalability. ", "We can decouple the domains ", "to ensure independent deployments."]
+        elif "Security" in system:
+            chunks = ["MICROSERVICES? Are you insane? ", "That increases our attack surface by 300%! ", "We need a monolith with strict network policies ", "and zero-trust boundaries!"]
+        elif "FinOps" in system:
+            chunks = ["Whoa whoa... ", "do you know how much inter-service communication costs on AWS? ", "Let's use serverless functions ", "to save money and scale to zero."]
+        elif "Chairperson" in system:
+            chunks = ["After reviewing the arguments, ", "I'm merging the Security Officer's network policies ", "with the Architect's microservices, ", "but FinOps gets to use spot instances and serverless functions to cut costs."]
+
+        for chunk in chunks:
+            await asyncio.sleep(random.uniform(0.1, 0.4))
+            yield chunk
+
 class JSONHttpProvider(BaseProvider):
     provider_name = "generic"
 
-    async def _request(self, body: dict[str, Any]) -> tuple[str, dict[str, Any]]:
+    async def _request(self, body: dict[str, Any], stream_queue: asyncio.Queue | None = None) -> tuple[str, dict[str, Any]]:
         raise NotImplementedError
 
     async def generate_structured(
@@ -337,6 +312,7 @@ class JSONHttpProvider(BaseProvider):
         brief: str,
         response_model: type[BaseModel],
         context: dict[str, Any] | None = None,
+        stream_queue: asyncio.Queue | None = None,
     ) -> tuple[BaseModel, dict[str, Any]]:
         if task_name.startswith("guide_"):
             system_prompt = (
@@ -362,7 +338,7 @@ class JSONHttpProvider(BaseProvider):
             "context": context or {},
             "system_prompt": system_prompt,
         }
-        raw, metadata = await self._request(request_body)
+        raw, metadata = await self._request(request_body, stream_queue=stream_queue)
         parsed = json.loads(raw)
         return response_model.model_validate(parsed), {
             "provider_name": self.provider_name,
@@ -373,8 +349,10 @@ class JSONHttpProvider(BaseProvider):
 class OpenAIProvider(JSONHttpProvider):
     provider_name = "openai"
 
-    async def _request(self, body: dict[str, Any]) -> tuple[str, dict[str, Any]]:
-        api_key = decrypt(self.config.encrypted_api_key) if self.config else settings.openai_api_key
+    async def _request(self, body: dict[str, Any], stream_queue: asyncio.Queue | None = None) -> tuple[str, dict[str, Any]]:
+        api_key = getattr(self, "runtime_api_key", None)
+        if not api_key:
+            api_key = decrypt(self.config.encrypted_api_key) if self.config else settings.openai_api_key
         headers = {
             "Authorization": f"Bearer {api_key}",
             "Content-Type": "application/json",
@@ -397,24 +375,81 @@ class OpenAIProvider(JSONHttpProvider):
             "response_format": {"type": "json_object"},
         }
         endpoint = self.config.endpoint_url if self.config and self.config.endpoint_url else "https://api.openai.com/v1/chat/completions"
-        async with httpx.AsyncClient(timeout=60) as client:
-            response = await client.post(endpoint, headers=headers, json=payload)
-            response.raise_for_status()
-            data = response.json()
-            usage = data.get("usage", {})
-            return data["choices"][0]["message"]["content"], {
-                "token_count": {
-                    "input": usage.get("prompt_tokens", 0),
-                    "output": usage.get("completion_tokens", 0),
+        
+        if stream_queue:
+            payload["stream"] = True
+            async with httpx.AsyncClient(timeout=60) as client:
+                async with client.stream("POST", endpoint, headers=headers, json=payload) as response:
+                    response.raise_for_status()
+                    full_content = ""
+                    async for line in response.aiter_lines():
+                        if line.startswith("data: ") and line != "data: [DONE]":
+                            try:
+                                data = json.loads(line[6:])
+                                chunk = data["choices"][0].get("delta", {}).get("content", "")
+                                if chunk:
+                                    full_content += chunk
+                                    await stream_queue.put({"type": "token", "content": chunk})
+                            except Exception:
+                                pass
+                    return full_content, {"token_count": {}}
+        else:
+            async with httpx.AsyncClient(timeout=60) as client:
+                response = await client.post(endpoint, headers=headers, json=payload)
+                response.raise_for_status()
+                data = response.json()
+                usage = data.get("usage", {})
+                return data["choices"][0]["message"]["content"], {
+                    "token_count": {
+                        "input": usage.get("prompt_tokens", 0),
+                        "output": usage.get("completion_tokens", 0),
+                    }
                 }
-            }
 
+    async def stream_completion(
+        self,
+        *,
+        prompt: str,
+        system: str,
+    ) -> Any:
+        api_key = getattr(self, "runtime_api_key", None)
+        if not api_key:
+            api_key = decrypt(self.config.encrypted_api_key) if self.config else settings.openai_api_key
+        headers = {
+            "Authorization": f"Bearer {api_key}",
+            "Content-Type": "application/json",
+        }
+        model_name = self.config.model_name if self.config and self.config.model_name else "gpt-4o-mini"
+        payload = {
+            "model": model_name,
+            "messages": [
+                {"role": "system", "content": system},
+                {"role": "user", "content": prompt},
+            ],
+            "stream": True,
+        }
+        endpoint = self.config.endpoint_url if self.config and self.config.endpoint_url else "https://api.openai.com/v1/chat/completions"
+        
+        async with httpx.AsyncClient(timeout=60) as client:
+            async with client.stream("POST", endpoint, headers=headers, json=payload) as response:
+                response.raise_for_status()
+                async for line in response.aiter_lines():
+                    if line.startswith("data: ") and line != "data: [DONE]":
+                        try:
+                            data = json.loads(line[6:])
+                            chunk = data["choices"][0].get("delta", {}).get("content", "")
+                            if chunk:
+                                yield chunk
+                        except Exception:
+                            pass
 
 class AnthropicProvider(JSONHttpProvider):
     provider_name = "anthropic"
 
-    async def _request(self, body: dict[str, Any]) -> tuple[str, dict[str, Any]]:
-        api_key = decrypt(self.config.encrypted_api_key) if self.config else settings.anthropic_api_key
+    async def _request(self, body: dict[str, Any], stream_queue: asyncio.Queue | None = None) -> tuple[str, dict[str, Any]]:
+        api_key = getattr(self, "runtime_api_key", None)
+        if not api_key:
+            api_key = decrypt(self.config.encrypted_api_key) if self.config else settings.anthropic_api_key
         headers = {
             "x-api-key": api_key or "",
             "anthropic-version": "2023-06-01",
@@ -454,8 +489,10 @@ class AnthropicProvider(JSONHttpProvider):
 class GeminiProvider(JSONHttpProvider):
     provider_name = "gemini"
 
-    async def _request(self, body: dict[str, Any]) -> tuple[str, dict[str, Any]]:
-        api_key = decrypt(self.config.encrypted_api_key) if self.config else settings.gemini_api_key
+    async def _request(self, body: dict[str, Any], stream_queue: asyncio.Queue | None = None) -> tuple[str, dict[str, Any]]:
+        api_key = getattr(self, "runtime_api_key", None)
+        if not api_key:
+            api_key = decrypt(self.config.encrypted_api_key) if self.config else settings.gemini_api_key
         params = {"key": api_key or ""}
         model_name = self.config.model_name if self.config and self.config.model_name else "gemini-1.5-pro"
         payload = {
@@ -496,7 +533,7 @@ class GeminiProvider(JSONHttpProvider):
 class OllamaProvider(JSONHttpProvider):
     provider_name = "ollama"
 
-    async def _request(self, body: dict[str, Any]) -> tuple[str, dict[str, Any]]:
+    async def _request(self, body: dict[str, Any], stream_queue: asyncio.Queue | None = None) -> tuple[str, dict[str, Any]]:
         model_name = self.config.model_name if self.config and self.config.model_name else "llama3.1"
         payload = {
             "model": model_name,
@@ -533,9 +570,26 @@ class ProviderResolver:
         self.db = db
         self.organization_id = organization_id
 
-    def resolve(self, is_demo: bool = False) -> BaseProvider:
+    def resolve(self, is_demo: bool = False, api_key: str | None = None, provider_name: str | None = None) -> BaseProvider:
         if is_demo:
             return DeterministicProvider()
+
+        if provider_name and api_key:
+            config = ProviderConfiguration(provider_name=provider_name, provider_type="byok")
+            if provider_name == "openai":
+                p = OpenAIProvider(config=config)
+                p.runtime_api_key = api_key
+                return p
+            elif provider_name == "anthropic":
+                p = AnthropicProvider(config=config)
+                p.runtime_api_key = api_key
+                return p
+            elif provider_name == "gemini":
+                p = GeminiProvider(config=config)
+                p.runtime_api_key = api_key
+                return p
+            elif provider_name == "ollama":
+                return OllamaProvider(config=config)
 
         # Scope configs to the caller's organization. Configs with
         # organization_id == None are global system providers visible to all.
@@ -575,15 +629,19 @@ async def generate_or_fallback(
     context: dict[str, Any] | None = None,
     is_demo: bool = False,
     organization_id: str | None = None,
+    api_key: str | None = None,
+    provider_name: str | None = None,
+    stream_queue: asyncio.Queue | None = None,
 ) -> tuple[BaseModel, dict[str, Any]]:
     resolver = ProviderResolver(db, organization_id=organization_id)
-    provider = resolver.resolve(is_demo=is_demo)
+    provider = resolver.resolve(is_demo=is_demo, api_key=api_key, provider_name=provider_name)
     try:
         return await provider.generate_structured(
             task_name=task_name,
             brief=brief,
             response_model=response_model,
             context=context,
+            stream_queue=stream_queue,
         )
     except Exception as e:
         print(f"Provider failed: {e}")
@@ -595,4 +653,30 @@ async def generate_or_fallback(
             brief=brief,
             response_model=response_model,
             context=context,
+            stream_queue=stream_queue,
         )
+
+async def stream_completion(
+    *,
+    db: Session,
+    prompt: str,
+    system: str,
+    is_demo: bool = False,
+    organization_id: str | None = None,
+    api_key: str | None = None,
+    provider_name: str | None = None,
+) -> Any:
+    resolver = ProviderResolver(db, organization_id=organization_id)
+    provider = resolver.resolve(is_demo=is_demo, api_key=api_key, provider_name=provider_name)
+    try:
+        if not hasattr(provider, 'stream_completion'):
+            # Fallback for providers that don't implement stream_completion yet
+            provider = DeterministicProvider()
+            
+        async for chunk in provider.stream_completion(prompt=prompt, system=system):
+            yield chunk
+    except Exception as e:
+        print(f"Provider stream failed: {e}")
+        fallback = DeterministicProvider()
+        async for chunk in fallback.stream_completion(prompt=prompt, system=system):
+            yield chunk

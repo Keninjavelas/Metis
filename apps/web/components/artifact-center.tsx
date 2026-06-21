@@ -19,6 +19,8 @@ import { Button, Badge } from "@/components/ui";
 import { cn } from "@/lib/utils";
 import { motion } from "framer-motion";
 import { useTheme } from "@/lib/theme-context";
+import { DeployPanel } from "./DeployPanel";
+import { ArchitectureCanvasLoader } from "./ArchitectureCanvasLoader";
 
 interface ArtifactCenterProps {
   run: WorkflowRun;
@@ -27,7 +29,7 @@ interface ArtifactCenterProps {
 export function ArtifactCenter({ run }: ArtifactCenterProps) {
   const { paradigm } = useTheme();
   const [selectedArtifact, setSelectedArtifact] = useState<Artifact | null>(
-    run.artifacts?.[0] || null
+    run.artifacts?.find(a => a.file_name === 'architecture.json') || run.artifacts?.[0] || null
   );
 
   if (!run.artifacts || run.artifacts.length === 0) {
@@ -140,8 +142,10 @@ export function ArtifactCenter({ run }: ArtifactCenterProps) {
           </div>
         </div>
 
-        <div className="flex-1 p-10 bg-[#0B1020] relative overflow-hidden flex items-center justify-center">
-          {selectedArtifact?.content_type.startsWith('image/') ? (
+        <div className="flex-1 p-4 sm:p-10 bg-[#0B1020] relative overflow-hidden flex items-center justify-center">
+          {selectedArtifact?.file_name === 'architecture.json' ? (
+            <ArchitectureCanvasLoader artifactId={selectedArtifact.id} />
+          ) : selectedArtifact?.content_type.startsWith('image/') ? (
             <img 
               src={getArtifactDownloadUrl(selectedArtifact.id)} 
               alt={selectedArtifact.file_name}
@@ -198,13 +202,8 @@ export function ArtifactCenter({ run }: ArtifactCenterProps) {
           </div>
         </section>
 
-        <section className="p-8 rounded-[2.5rem] bg-primary/[0.03] border border-primary/20 flex flex-col items-center text-center gap-4">
-          <Database className="h-8 w-8 text-primary opacity-40" />
-          <p className="text-[10px] font-black uppercase tracking-[0.2em] text-primary">Immutable Storage</p>
-          <p className="text-xs text-secondary font-medium italic leading-relaxed">
-            This artifact is stored in Metis Vault and encrypted at rest.
-          </p>
-        </section>
+        {/* Deploy Panel integration */}
+        <DeployPanel projectId={run.project_id} />
       </div>
     </div>
   );

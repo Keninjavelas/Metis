@@ -6,6 +6,7 @@ compliance patterns, security patterns, and deployment patterns.
 from datetime import UTC, datetime
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
+from pydantic import BaseModel, Field
 from sqlalchemy import select
 
 from app.api.deps import get_current_user
@@ -13,8 +14,18 @@ from app.db.session import get_db
 from app.models.entities import ArchitecturePattern, User, UserRole
 from app.schemas.api import ArchitecturePatternCreate, ArchitecturePatternRead
 from app.services import audit
+from app.services.pattern_engine import engine as pattern_engine
+from app.services.feedback_moderator import get_moderator
 
 router = APIRouter(prefix="/patterns", tags=["patterns"])
+
+
+class PatternFeedbackRequest(BaseModel):
+    """Request for recording feedback on pattern selection."""
+    pattern_name: str = Field(..., description="Name of the pattern that was selected")
+    rating: int = Field(..., ge=1, le=5, description="Rating from 1-5 (5 = excellent)")
+    requirements_text: str = Field(..., description="Original requirements text")
+    context: dict = Field(default_factory=dict, description="Additional context")
 
 
 @router.get("", response_model=list[ArchitecturePatternRead])
@@ -161,3 +172,47 @@ def delete_pattern(
     )
     db.delete(pattern)
     db.commit()
+
+
+@router.post("/feedback")
+async def record_pattern_feedback(
+    payload: PatternFeedbackRequest,
+    db=Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """
+    Record user feedback on pattern selection to improve the constraint engine.
+    
+    This implements a tenant-aware feedback loop where:
+    - Local adjustments are applied immediately (organization-specific)
+    - Global adjustments are made weekly via batch processing (statistically significant)
+    - Outliers are rejected to prevent gaming
+    """
+    from app.schemas.domain import RequirementsExtraction
+    
+    # Get the feedback moderator
+    moderator = get_moderator(db)
+    
+    # Record feedback with tenant-aware tracking
+    result = moderator.record_feedback(
+        organization_id=current_user.organization_id,
+        user_id=current_user.id,
+        pattern_name=payload.pattern_name,
+        rating=payload.rating,
+        requirements_text=payload.requirements_text,
+        context=payload.context,
+    )
+    
+    return result
+
+
+@router.get("/constraint-weights")
+def get_constraint_weights(
+    current_user: User = Depends(get_current_user),
+):
+    """
+    Get current constraint weights for transparency and debugging.
+    
+    This shows how the feedback loop has adjusted constraint weights over time.
+    """
+    return pattern_engine.get_constraint_weights()

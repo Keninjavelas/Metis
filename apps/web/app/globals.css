@@ -2,7 +2,7 @@
 @tailwind components;
 @tailwind utilities;
 
-@import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Inter:wght@400;500;600;700;800;900&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700;800;900&display=swap');
 
 :root {
   --background: 255 255 255;
@@ -137,17 +137,20 @@ body {
   }
 
   .btn-primary {
-    background-color: rgb(var(--primary));
-    @apply inline-flex items-center justify-center rounded-xl px-8 py-4 text-lg font-bold text-white transition-all hover:scale-[1.02] active:scale-[0.98] focus:outline-none focus:ring-4 disabled:opacity-50 disabled:pointer-events-none shadow-xl;
-    box-shadow: 0 20px 25px -5px rgb(var(--primary) / 0.2), 0 8px 10px -6px rgb(var(--primary) / 0.2);
+    @apply inline-flex items-center justify-center rounded-xl px-8 py-4 text-lg font-bold text-white transition-all focus:outline-none focus:ring-4 disabled:opacity-50 disabled:pointer-events-none shadow-xl bg-gradient-to-r from-indigo-500 to-violet-600 border border-white/10 relative overflow-hidden;
+    box-shadow: 0 20px 25px -5px rgba(79, 70, 229, 0.3), 0 8px 10px -6px rgba(79, 70, 229, 0.3);
   }
 
   .btn-primary:hover {
-    background-color: rgb(var(--primary-hover));
+    @apply scale-[1.02];
+  }
+
+  .btn-primary:active {
+    @apply scale-[0.98];
   }
 
   .btn-primary:focus {
-    --tw-ring-color: rgb(var(--primary) / 0.2);
+    --tw-ring-color: rgba(79, 70, 229, 0.4);
   }
 
   .btn-secondary {
@@ -161,11 +164,11 @@ body {
 
   /* Glass Effects */
   .glass-panel {
-    @apply bg-white/[0.03] border border-white/[0.08] backdrop-blur-xl shadow-2xl;
+    @apply bg-zinc-900/40 border border-white/10 backdrop-blur-2xl shadow-2xl rounded-2xl;
   }
 
   .glass-card {
-    @apply bg-white/[0.02] border border-white/[0.05] backdrop-blur-md hover:bg-white/[0.04] transition-all duration-300;
+    @apply bg-zinc-900/30 border border-white/5 backdrop-blur-xl hover:bg-zinc-900/40 transition-all duration-300 rounded-xl;
   }
 }
 

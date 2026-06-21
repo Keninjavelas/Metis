@@ -29,8 +29,9 @@ Each rubric totals 50 points. A "production-ready" output should score at least 
 | **Scalability Realism** | Are the datastores and scaling strategies realistic for the stated volume (e.g., not using SQLite for 10M events/min)? | /10 |
 | **Security Boundaries** | Are network perimeters, IAM, and sensitive data flows logically separated? | /10 |
 | **Cost & Complexity** | Does the design avoid unnecessary complexity and over-engineering for the given problem? | /10 |
+| **Compromise Quality**| *(Virtual Boardroom)* Does the Chairperson's final architecture successfully integrate at least one constraint from each agent (Security, FinOps, Architect)? | /10 |
 
-**Total: /50**
+**Total: /60**
 
 ---
 

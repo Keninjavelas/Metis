@@ -8,6 +8,7 @@ from app.db.session import get_db
 from app.models.entities import Project, User, WorkflowRun
 from app.schemas.domain import GuideResponse
 from app.services.llm import generate_or_fallback
+from app.services.what_if_cache import cache as what_if_cache
 
 router = APIRouter(prefix="/projects/{project_id}/guide", tags=["guide"])
 
@@ -21,6 +22,13 @@ class ContextualGuideRequest(BaseModel):
 class ProjectGuideRequest(BaseModel):
     question: str = Field(min_length=1)
     run_id: str | None = None
+
+
+class WhatIfRequest(BaseModel):
+    """Request for 'what-if' analysis to challenge decisions and see ripple effects."""
+    change_description: str = Field(min_length=1, description="Description of the proposed change")
+    affected_artifacts: list[str] = Field(default_factory=list, description="Artifacts to regenerate (e.g., ['architecture', 'cost_modeling', 'adrs'])")
+    run_id: str = Field(description="Workflow run ID to base the analysis on")
 
 
 def _build_project_context(project: Project, workflow_run: WorkflowRun | None) -> dict:
@@ -149,3 +157,133 @@ async def ask_about_project(
         organization_id=current_user.organization_id,
     )
     return response
+
+
+@router.post("/what-if")
+async def what_if_analysis(
+    project_id: str,
+    payload: WhatIfRequest,
+    db=Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> dict:
+    """
+    Perform 'what-if' analysis to challenge decisions and see ripple effects.
+    
+    This endpoint allows users to propose changes (e.g., "What if we use AWS instead of Azure?")
+    and see how that decision would ripple through the architecture, cost model, ADRs, and other artifacts.
+    
+    Uses caching for common scenarios to provide sub-5 second responses.
+    """
+    project, workflow_run = _get_project_and_run(
+        project_id, payload.run_id, db, organization_id=current_user.organization_id
+    )
+    
+    # Check cache first for performance
+    cached_result = what_if_cache.get_cached_result(
+        project_id=project_id,
+        run_id=payload.run_id,
+        change_description=payload.change_description,
+        affected_artifacts=payload.affected_artifacts or ["architecture", "cost_modeling", "adrs"],
+        project_source_text=project.source_text,
+        project_updated_at=project.updated_at,
+    )
+    
+    if cached_result:
+        return {
+            "proposed_change": payload.change_description,
+            "analysis": cached_result["analysis"],
+            "affected_artifacts": payload.affected_artifacts or ["architecture", "cost_modeling", "adrs"],
+            "current_run_id": payload.run_id,
+            "recommendation": cached_result.get("recommendation", "needs_review"),
+            "cached": True,
+        }
+    
+    # Build context with current state
+    context = _build_project_context(project, workflow_run)
+    
+    # Add the proposed change to context
+    context["proposed_change"] = payload.change_description
+    context["affected_artifacts"] = payload.affected_artifacts or ["architecture", "cost_modeling", "adrs"]
+    
+    # Build a comprehensive prompt for the what-if analysis
+    prompt = f"""Analyze the impact of the following proposed change on the current architecture:
+
+PROPOSED CHANGE: {payload.change_description}
+
+CURRENT ARCHITECTURE:
+{context.get('architecture', {})}
+
+CURRENT COST MODEL:
+{context.get('cost_modeling', {})}
+
+CURRENT ADRs:
+{context.get('adrs', {})}
+
+Please analyze:
+1. How this change would affect the architecture (services, datastores, deployment model)
+2. How costs would change (estimate percentage change)
+3. Which ADRs would need to be updated or created
+4. Any new risks or compliance considerations
+5. Overall recommendation (proceed with caution, recommended, or not recommended)
+
+Provide specific, actionable insights with citations to the current architecture where relevant.
+"""
+    
+    # Use the guide to analyze the change
+    response, _ = await generate_or_fallback(
+        db=db,
+        task_name="guide_project_query",
+        brief=prompt,
+        response_model=GuideResponse,
+        context={
+            "workspace": context,
+        },
+        is_demo=project.is_demo,
+        organization_id=current_user.organization_id,
+    )
+    
+    # Cache the result for future use
+    result_data = {
+        "proposed_change": payload.change_description,
+        "analysis": response.model_dump(),
+        "affected_artifacts": payload.affected_artifacts or ["architecture", "cost_modeling", "adrs"],
+        "current_run_id": payload.run_id,
+        "recommendation": _extract_recommendation(response.answer),
+    }
+    
+    what_if_cache.cache_result(
+        project_id=project_id,
+        run_id=payload.run_id,
+        change_description=payload.change_description,
+        affected_artifacts=payload.affected_artifacts or ["architecture", "cost_modeling", "adrs"],
+        result=result_data,
+        project_source_text=project.source_text,
+    )
+    
+    # Return structured what-if analysis
+    return {
+        **result_data,
+        "cached": False,
+    }
+
+
+@router.get("/what-if/scenarios")
+def get_precomputed_scenarios():
+    """Get list of precomputed what-if scenarios for quick access."""
+    return {
+        "scenarios": what_if_cache.get_precomputed_scenarios(),
+        "description": "These scenarios are pre-computed for fast responses. Custom scenarios will be computed on-demand and cached.",
+    }
+
+
+def _extract_recommendation(answer: str) -> str:
+    """Extract a simple recommendation from the guide's answer."""
+    answer_lower = answer.lower()
+    if "recommended" in answer_lower and "not recommended" not in answer_lower:
+        return "recommended"
+    elif "not recommended" in answer_lower or "avoid" in answer_lower:
+        return "not_recommended"
+    elif "caution" in answer_lower or "careful" in answer_lower:
+        return "proceed_with_caution"
+    else:
+        return "needs_review"

@@ -2,34 +2,123 @@
 
 # Metis
 
-**Open-source AI-native Solution Engineering Workspace that transforms requirements into architecture, risks, compliance, ADRs, delivery plans, and governance artifacts.**
+**Automatically generate validated, compliance-ready cloud infrastructure from a simple project brief.**
 
-Metis is an open-source platform that produces these deliverables autonomously in minutes. Bring your own model, bring your own API key, or run everything locally.
+[**Try the Live Demo**](https://web-five-silk-59.vercel.app/)
 
 </div>
 
 ---
 
-## What is Metis?
+## Executive Summary
 
-
-Most AI products just answer questions. **Metis produces deliverables.**
-
-It acts as your virtual Solution Architect, Business Analyst, Technical Consultant, Risk Reviewer, and Delivery Planner. Provide a simple project brief, and Metis autonomously orchestrates a multi-stage workflow to generate structured JSON data and beautiful physical artifacts (DOCX, PPTX, PDF, SVG, PNG, JSON, Mermaid).
-
-**No vendor lock-in. No mandatory cloud subscriptions.** Deploy it locally, plug in your own inference keys (OpenAI, Anthropic, Gemini, Ollama), and let the Pattern Engine design compliant, cost-aware architectures for you.
+Architecture planning is traditionally slow, error-prone, and difficult to govern across enterprise environments. Metis automates this lifecycle using AI, guided by strict deterministic validation and constraint-satisfaction engines. By translating business requirements directly into executable infrastructure code and formal architecture decision records (ADRs), Metis accelerates delivery, reduces operational risk, and ensures compliance by design.
 
 ---
 
-## Capabilities
+## Core Capabilities
 
-- **10-Stage Autonomous Pipeline** — Requirements, Architecture Pattern Engine, Architecture Review, Alternatives, Cost Modeling, Threat Modeling, ADRs, Risks, Compliance, and Delivery Planning.
-- **BYOK & Local Models** — Bring your own API keys or run open-source models locally via Ollama. Data never leaves your infrastructure unless you choose a cloud LLM.
-- **Built-In Enterprise Architecture** — Comes pre-configured with Free, Pro, Team, and Enterprise organization tiers to support full multi-tenancy, RBAC, SSO, and Governance natively in the codebase.
-- **Metis Guide** — A grounded intelligence layer that *explains* and *navigates* the project artifacts. Never invents. Always cites the workspace.
-- **Deterministic Demo Mode** — Pre-built, deterministic scenarios (FinTech, Healthcare, SaaS) let new users experience the full platform with **no API keys, no setup, no technical knowledge**.
-- **Rich Artifact Generation** — DOCX, PPTX, PDF, SVG, PNG, JSON, Mermaid diagrams, and zipped project bundles.
-- **Docker Ready** — One command to spin up the entire stack (FastAPI, Next.js, PostgreSQL, Redis, MinIO), which auto-seeds databases and demo data so it's ready in seconds.
+### 1. Intelligent Architecture
+- **10-Stage Autonomous Pipeline**: Run only the stages you need (Requirements, Architecture Pattern Engine, Architecture Review, Alternatives, Cost Modeling, Threat Modeling, ADRs, Risks, Compliance, and Delivery Planning).
+- **Constraint-Satisfaction Engine**: Dynamically selects architectural patterns based on strict technical, business, and regulatory constraints rather than simple keyword matching.
+- **Multi-Agent Constraint Validation**: Leverages a multi-agent framework to stress-test architectural choices. Dedicated personas evaluate proposals against competing priorities (e.g., cost, security, scalability) to synthesize optimal designs.
+- **Automated ADR Generation**: Formalizes architecture decisions into documented records with one-click Jira integration to ensure traceable governance.
+
+### 2. Security & Compliance
+- **Self-Healing Infrastructure**: Proactively identifies security flaws in generated Terraform code. A dedicated remediation agent writes patches and heals vulnerabilities prior to deployment.
+- **Automated Threat Modeling**: Conducts structured STRIDE and OWASP threat modeling on generated topologies to identify and mitigate risks.
+- **Compliance Benchmarking**: Evaluates architectures against regulatory frameworks (PCI-DSS, SOC2, PSD2) and produces actionable compliance scorecards.
+
+### 3. Execution Transparency & User Experience
+- **Real-Time Execution Transparency via SSE**: Provides comprehensive auditability by streaming the orchestrator's decision-making process token-by-token.
+- **Interactive Topologies**: Renders the finalized infrastructure blueprint as a dynamic, interactive React Flow canvas, exposing granular cost estimations and risk metrics per component.
+- **Metis Guide**: A grounded intelligence layer that explains and navigates project artifacts. It operates with strict context constraints, ensuring it never hallucinates and always cites the workspace.
+- **Rich Artifact Generation**: Automatically exports professional deliverables, including DOCX, PPTX, PDF, SVG, PNG, JSON, Mermaid diagrams, and zipped project bundles.
+
+### 4. Cloud-Agnostic Deployment
+- **Universal Launchpad**: Execute one-click deployments to your preferred cloud provider (AWS, Azure, GCP) or Kubernetes cluster without vendor lock-in.
+- **Deployment Simulation**: Features a robust, deterministic simulation mode for evaluation and testing, safely streaming mocked deployment logs without requiring live cloud credentials.
+
+---
+
+## Enterprise Readiness
+
+Metis is designed to operate securely within strict enterprise environments.
+
+- **Data Privacy & BYOK**: Full BYOK (Bring Your Own Key) support ensures your data and infrastructure requirements remain private. For air-gapped or high-security environments, Metis fully supports local inference via Ollama. Data never leaves your infrastructure unless you choose a cloud LLM.
+- **Built-In Enterprise Architecture**: Comes pre-configured with Free, Pro, Team, and Enterprise organization tiers to support full multi-tenancy, RBAC, SSO, and Governance natively in the codebase.
+- **Regulatory Compliance**: Provides out-of-the-box scoring and architecture validation for strict regulatory frameworks, including PCI-DSS, SOC2, and ISO 27001.
+- **Support & Services**: Commercial support, custom integrations, and professional services are available upon request for enterprise deployments.
+
+---
+
+## Getting Started
+
+### Option 1: Docker Compose (Recommended)
+Just run one command to get the full stack up and running with pre-seeded demo accounts and data.
+
+```bash
+docker compose up -d --build
+```
+- **Web Dashboard**: `http://localhost:3000`
+- **API Server**: `http://localhost:8000`
+
+### Option 2: Local Development
+
+**Backend (FastAPI)**
+```powershell
+cd apps/api
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+pip install -r requirements.txt
+alembic upgrade head
+python scripts/seed_guests.py
+uvicorn app.main:app --reload --port 8000
+```
+
+**Frontend (Next.js)**
+```powershell
+cd apps/web
+npm install
+npm run dev
+```
+
+The default `LLM_PROVIDER=deterministic` setting in `.env` means you can run the full pipeline without any API keys.
+
+### Option 3: Cloud Deployment (Vercel + Render + Neon)
+Metis is designed to be easily deployed to modern serverless cloud providers. For full instructions on setting up the production environment, including database migrations and CI/CD, please refer to the [Deployment Architecture Guide](docs/DEPLOYMENT.md).
+
+---
+
+## First-Time User Flow (Zero Setup)
+
+Thanks to automatic guest seeding and the deterministic architecture engine, you can explore Metis immediately after spinning it up:
+
+1. Open `http://localhost:3000`.
+2. Login with the auto-provisioned guest account:
+   - **Email**: `guest-enterprise@metis.local` (or `guest-free@metis.local`)
+   - **Password**: `metis-guest`
+3. Click on one of the **Pre-seeded Demo Projects** (e.g. SaaS Analytics Platform).
+4. Explore the **Project Workspace**: review the architecture diagram, threat model, cost analysis, ADRs, and more—all pre-generated using our "Golden Outputs" library.
+5. Ask **Metis Guide** a question about any artifact. It will answer with citations.
+
+No API keys, no manual data entry, no technical knowledge required.
+
+---
+
+## Documentation
+
+| Document | Purpose |
+| :--- | :--- |
+| `docs/architecture/overview.md` | System architecture and component overview |
+| `docs/pattern_library.md` | Architecture patterns the deterministic provider can emit |
+| `docs/traceability_rules.md` | Requirement → architecture → risk → compliance traceability rules |
+| `docs/benchmark_corpus.md` | Evaluation corpus used by the benchmark runner |
+| `docs/evaluation_rubrics.md` | Scoring rubrics for agent quality |
+| `docs/golden_outputs/` | Reference outputs used in regression checks |
+| `PRODUCT_VISION.md` | North-star product vision |
+| `GATE_REPORT.md` | Latest 7-gate test report |
+| `apps/api/tests/README.md` | 7-Gate testing strategy in detail |
 
 ---
 
@@ -67,82 +156,9 @@ flowchart LR
 
 ---
 
-## Getting Started
-
-### Option 1: Docker Compose (Recommended)
-
-Just run one command to get the full stack up and running with pre-seeded demo accounts and data.
-```powershell
-docker compose up -d --build
-```
-- **Web Dashboard** — `http://localhost:3000`
-- **API Server** — `http://localhost:8000`
-
-### Option 2: Local Development
-
-**Backend (FastAPI)**
-```powershell
-cd apps/api
-python -m venv .venv
-.\.venv\Scripts\Activate.ps1
-pip install -r requirements.txt
-alembic upgrade head
-python scripts/seed_guests.py
-uvicorn app.main:app --reload --port 8000
-```
-
-**Frontend (Next.js)**
-```powershell
-cd apps/web
-npm install
-npm run dev
-```
-
-The default `LLM_PROVIDER=deterministic` setting in `.env` means you can run the full pipeline **without any API keys**.
-
-### Option 3: Cloud Deployment (Vercel + Render + Neon)
-
-Metis is designed to be easily deployed to modern serverless cloud providers. For full instructions on setting up the production environment, including database migrations and CI/CD, please refer to the [Deployment Architecture Guide](file:///c:/Users/aryan/OneDrive/Desktop/Metis/docs/DEPLOYMENT.md).
-
----
-
-## First-Time User Flow (Zero Setup)
-
-![Project Dashboard](./assets/04_Project_Dashboard.png)
-
-Thanks to automatic guest seeding and the deterministic architecture engine, you can explore Metis immediately after spinning it up:
-
-1. Open `http://localhost:3000`.
-2. Login with the auto-provisioned guest account:
-   - **Email:** `guest-free@metis.local` (or `guest-enterprise@metis.local` to see more features)
-   - **Password:** `metis-guest`
-3. Click on one of the **Pre-seeded Demo Projects** (e.g. *SaaS Analytics Platform*). 
-4. Explore the **Project Workspace**: architecture diagram, threat model, cost analysis, ADRs, and more—all pre-generated using our "Golden Outputs" library.
-5. Ask **Metis Guide** a question about any artifact. It will answer with citations.
-
-No API keys, no manual data entry, no technical knowledge required.
-
----
-
-## Documentation
-
-| Document | Purpose |
-| :--- | :--- |
-| [docs/architecture/overview.md](file:///c:/Users/aryan/OneDrive/Desktop/Metis/docs/architecture/overview.md) | System architecture and component overview |
-| [docs/pattern_library.md](file:///c:/Users/aryan/OneDrive/Desktop/Metis/docs/pattern_library.md) | Architecture patterns the deterministic provider can emit |
-| [docs/traceability_rules.md](file:///c:/Users/aryan/OneDrive/Desktop/Metis/docs/traceability_rules.md) | Requirement → architecture → risk → compliance traceability rules |
-| [docs/benchmark_corpus.md](file:///c:/Users/aryan/OneDrive/Desktop/Metis/docs/benchmark_corpus.md) | Evaluation corpus used by the benchmark runner |
-| [docs/evaluation_rubrics.md](file:///c:/Users/aryan/OneDrive/Desktop/Metis/docs/evaluation_rubrics.md) | Scoring rubrics for agent quality |
-| [docs/golden_outputs/](file:///c:/Users/aryan/OneDrive/Desktop/Metis/docs/golden_outputs) | Reference outputs used in regression checks |
-| [PRODUCT_VISION.md](file:///c:/Users/aryan/OneDrive/Desktop/Metis/PRODUCT_VISION.md) | North-star product vision |
-| [GATE_REPORT.md](file:///c:/Users/aryan/OneDrive/Desktop/Metis/GATE_REPORT.md) | Latest 7-gate test report |
-| [apps/api/tests/README.md](file:///c:/Users/aryan/OneDrive/Desktop/Metis/apps/api/tests/README.md) | 7-Gate testing strategy in detail |
-
----
-
 ## Development & Testing
 
-Metis uses a **7-Gate Testing Strategy** to ensure production readiness. See [apps/api/tests/README.md](file:///c:/Users/aryan/OneDrive/Desktop/Metis/apps/api/tests/README.md) for:
+Metis uses a **7-Gate Testing Strategy** to ensure production readiness. See [apps/api/tests/README.md](apps/api/tests/README.md) for:
 
 - **Gate 1** — Foundation (DB & infrastructure)
 - **Gate 2** — Workflow orchestration & resumption
@@ -168,7 +184,7 @@ Metis/
 │   ├── api/                     FastAPI backend
 │   │   ├── app/
 │   │   │   ├── api/routes/      REST endpoints (projects, runs, artifacts, demo, guide, ...)
-│   │   │   ├── services/        Domain services (llm, artifacts, demo_scenarios, ...)
+│   │   │   ├── services/        Domain services (llm, artifacts, demo_scenarios, personas, universal_deploy, ...)
 │   │   │   ├── workflows/       Orchestrator
 │   │   │   └── models/          SQLAlchemy entities
 │   │   ├── scripts/             Operational scripts (benchmark_runner, run_demo_validation, ...)

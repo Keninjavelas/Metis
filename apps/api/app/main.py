@@ -7,16 +7,21 @@ from app.api.routes import (
     artifacts,
     auth,
     benchmarks,
+    cost_estimator,
     dashboard,
     demo,
+    deploy,
     guide,
     health,
+    integrations,
     oauth,
     organizations,
+    patterns,
     projects,
     providers,
     reviews,
     search,
+    stream,
     subscriptions,
     workflow_runs,
 )
@@ -82,3 +87,8 @@ app.include_router(artifacts.router)
 app.include_router(providers.router)
 app.include_router(demo.router)
 app.include_router(benchmarks.router)
+app.include_router(integrations.router)
+app.include_router(patterns.router)
+app.include_router(cost_estimator.router)
+app.include_router(stream.router)
+app.include_router(deploy.router)

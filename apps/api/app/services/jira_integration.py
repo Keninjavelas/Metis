@@ -1,0 +1,225 @@
+"""
+Jira Integration for ADRs
+
+Turns Architecture Decision Records into Jira tickets with one click.
+This makes Metis artifacts actionable in existing workflows.
+"""
+
+import httpx
+from typing import Any
+from app.schemas.domain import ADROutput
+
+
+class JiraIntegration:
+    """Integrates Metis ADRs with Jira for actionable architecture decisions."""
+
+    def __init__(self, base_url: str, email: str, api_token: str):
+        self.base_url = base_url.rstrip("/")
+        self.email = email
+        self.api_token = api_token
+        self.auth = (email, api_token)
+
+    async def create_adr_ticket(
+        self,
+        project_key: str,
+        adr: ADROutput,
+        project_name: str,
+        context: dict[str, Any] | None = None,
+    ) -> dict[str, Any]:
+        """
+        Create a Jira ticket from an Architecture Decision Record.
+        """
+        # Build ticket description
+        description = self._build_adr_description(adr, project_name)
+
+        # Build Jira API payload
+        payload = {
+            "fields": {
+                "project": {"key": project_key},
+                "summary": f"[ADR] {adr.decision}",
+                "description": description,
+                "issuetype": {"name": "Task"},  # Can be configured
+                "priority": {"name": self._map_priority(adr)},
+                "labels": self._build_labels(adr, context),
+            }
+        }
+
+        # Create the ticket
+        url = f"{self.base_url}/rest/api/3/issue"
+        headers = {"Content-Type": "application/json"}
+
+        async with httpx.AsyncClient(auth=self.auth, timeout=30) as client:
+            response = await client.post(url, json=payload, headers=headers)
+            response.raise_for_status()
+            return response.json()
+
+    async def create_adr_epic(
+        self,
+        project_key: str,
+        adrs: list[ADROutput],
+        project_name: str,
+        context: dict[str, Any] | None = None,
+    ) -> dict[str, Any]:
+        """
+        Create a Jira Epic with multiple ADRs as child tickets.
+        """
+        # Create the epic first
+        epic_summary = f"Architecture Decisions: {project_name}"
+        epic_description = f"This epic contains all architecture decisions for {project_name}.\n\n"
+
+        payload = {
+            "fields": {
+                "project": {"key": project_key},
+                "summary": epic_summary,
+                "description": {
+                    "type": "doc",
+                    "version": 1,
+                    "content": [
+                        {
+                            "type": "paragraph",
+                            "content": [
+                                {
+                                    "type": "text",
+                                    "text": epic_description,
+                                }
+                            ],
+                        }
+                    ],
+                },
+                "issuetype": {"name": "Epic"},
+                "priority": {"name": "High"},
+                "labels": ["architecture", "adr", "metis"],
+            }
+        }
+
+        url = f"{self.base_url}/rest/api/3/issue"
+        headers = {"Content-Type": "application/json"}
+
+        async with httpx.AsyncClient(auth=self.auth, timeout=30) as client:
+            response = await client.post(url, json=payload, headers=headers)
+            response.raise_for_status()
+            epic_data = response.json()
+            epic_key = epic_data["key"]
+            epic_id = epic_data["id"]
+
+        # Create child tickets for each ADR
+        child_tickets = []
+        for adr in adrs:
+            child_ticket = await self.create_adr_ticket(
+                project_key=project_key,
+                adr=adr,
+                project_name=project_name,
+                context=context,
+            )
+            # Link child to epic
+            await self._link_to_epic(child_ticket["key"], epic_key)
+            child_tickets.append(child_ticket)
+
+        return {
+            "epic": epic_data,
+            "children": child_tickets,
+            "total": len(child_tickets),
+        }
+
+    async def _link_to_epic(self, issue_key: str, epic_key: str) -> None:
+        """Link an issue to an epic."""
+        url = f"{self.base_url}/rest/agile/1.0/issue/{issue_key}"
+        payload = {"fields": {"customfield_10000": epic_key}}  # Epic link field
+
+        async with httpx.AsyncClient(auth=self.auth, timeout=30) as client:
+            response = await client.put(url, json=payload)
+            response.raise_for_status()
+
+    def _build_adr_description(self, adr: ADROutput, project_name: str) -> str:
+        """Build Jira description from ADR."""
+        description = f"""h1. Architecture Decision Record
+
+*Project: {project_name}*
+
+h2. Decision
+{adr.decision}
+
+h2. Context
+{adr.context}
+
+h2. Alternatives Considered
+{chr(10).join(f"- {alt}" for alt in adr.alternatives_considered)}
+
+h2. Pros
+{chr(10).join(f"- {pro}" for pro in adr.pros)}
+
+h2. Cons
+{chr(10).join(f"- {con}" for con in adr.cons)}
+
+h2. Rejected Alternatives
+{chr(10).join(f"- {alt}" for alt in adr.rejected_alternatives)}
+
+h2. Final Recommendation
+{adr.final_recommendation}
+
+h2. Expected Consequences
+{chr(10).join(f"- {cons}" for cons in adr.expected_consequences)}
+
+---
+*Generated by Metis Architecture Engine*
+"""
+        return description
+
+    def _map_priority(self, adr: ADROutput) -> str:
+        """Map ADR characteristics to Jira priority."""
+        # Simple heuristic - can be enhanced
+        if any(
+            critical in adr.decision.lower()
+            for critical in ["security", "compliance", "critical", "pci", "hipaa"]
+        ):
+            return "Highest"
+        elif any(high in adr.decision.lower() for high in ["performance", "scalability"]):
+            return "High"
+        else:
+            return "Medium"
+
+    def _build_labels(self, adr: ADROutput, context: dict[str, Any] | None) -> list[str]:
+        """Build Jira labels from ADR and context."""
+        labels = ["architecture", "adr", "metis"]
+
+        # Add domain-specific labels
+        decision_lower = adr.decision.lower()
+        if "pci" in decision_lower or "payment" in decision_lower:
+            labels.append("fintech")
+        if "hipaa" in decision_lower or "healthcare" in decision_lower:
+            labels.append("healthcare")
+        if "multi-tenant" in decision_lower or "saas" in decision_lower:
+            labels.append("saas")
+
+        # Add context-specific labels
+        if context:
+            if "patterns" in context:
+                patterns = context.get("patterns", {}).get("patterns", [])
+                for pattern in patterns:
+                    pattern_name = pattern.get("name", "").lower().replace(" ", "-")
+                    if pattern_name:
+                        labels.append(f"pattern:{pattern_name}")
+
+        return labels
+
+    async def test_connection(self) -> bool:
+        """Test the Jira API connection."""
+        url = f"{self.base_url}/rest/api/3/myself"
+        async with httpx.AsyncClient(auth=self.auth, timeout=10) as client:
+            response = await client.get(url)
+            return response.status_code == 200
+
+    async def get_projects(self) -> list[dict[str, Any]]:
+        """Get list of accessible Jira projects."""
+        url = f"{self.base_url}/rest/api/3/project"
+        async with httpx.AsyncClient(auth=self.auth, timeout=30) as client:
+            response = await client.get(url)
+            response.raise_for_status()
+            return response.json()
+
+
+def create_jira_client(
+    base_url: str, email: str, api_token: str
+) -> JiraIntegration:
+    """Factory function to create a Jira integration client."""
+    return JiraIntegration(base_url, email, api_token)

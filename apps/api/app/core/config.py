@@ -37,7 +37,7 @@ class Settings(BaseSettings):
     minio_secure: bool = False
     workflow_execution_mode: str = "inline"
     provider_fallback: bool = True
-    allowed_origins: list[str] = Field(default_factory=lambda: ["http://localhost:3000"])
+    allowed_origins: list[str] = Field(default_factory=lambda: ["*"])
 
     # ---- Auth / JWT (Phase A) ----
     # If unset, a stable local dev key is generated and persisted in

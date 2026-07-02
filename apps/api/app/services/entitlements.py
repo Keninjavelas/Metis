@@ -107,68 +107,23 @@ def enforce(
     "workflow_runs"). If `metric` is None, the feature is assumed to be a
     boolean flag (e.g. "byok").
     """
-    limits = _limits_for(org)
-    tier_name = org.subscription_tier.value if hasattr(org.subscription_tier, "value") else str(org.subscription_tier)
-
-    # Boolean features
-    if metric is None:
-        allowed = bool(limits.get(feature, True))
-        if not allowed:
-            raise HTTPException(
-                status_code=status.HTTP_402_PAYMENT_REQUIRED,
-                detail={
-                    "error": "feature_unavailable",
-                    "feature": feature,
-                    "tier": tier_name,
-                    "message": f"The '{feature}' feature is not available on the {tier_name} plan.",
-                },
-            )
-        return
-
-    # Counted features
-    if feature not in limits:
-        return
-    limit = int(limits[feature])
-    current = int(get_current_usage(db, org.id, metric))
-    if current >= limit:
-        raise TierLimitExceeded(feature=feature, limit=limit, current=current, tier=org.subscription_tier)
+    # No limits! Everyone has full access!
+    return
 
 
 def check_project_limit(db: Session, org: Organization) -> None:
-    enforce(db, org=org, feature="max_projects", metric="projects")
+    # No limits!
+    return
 
 
 def check_workflow_run_limit(db: Session, org: Organization, *, project: Project) -> None:
-    # Per-project run cap (most important cost-control)
-    from sqlalchemy import func
-    current = db.scalar(
-        select(func.count(WorkflowRun.id)).where(WorkflowRun.project_id == project.id)
-    ) or 0
-    limits = _limits_for(org)
-    limit = int(limits.get("max_workflow_runs_per_project", 1_000))
-    if current >= limit:
-        raise TierLimitExceeded(
-            feature="max_workflow_runs_per_project",
-            limit=limit,
-            current=current,
-            tier=org.subscription_tier,
-        )
+    # No limits!
+    return
 
 
 def check_user_limit(db: Session, org: Organization) -> None:
-    from sqlalchemy import func
-    current = db.scalar(
-        select(func.count(User.id)).where(User.organization_id == org.id)
-    ) or 0
-    limits = _limits_for(org)
-    limit = int(limits.get("max_users", 1_000))
-    if current >= limit:
-        raise TierLimitExceeded(
-            feature="max_users",
-            limit=limit,
-            current=current,
-            tier=org.subscription_tier,
-        )
+    # No limits!
+    return
 
 
 def get_usage_summary(db: Session, organization_id: str) -> dict:
@@ -310,23 +265,8 @@ def get_historical_usage(db: Session, organization_id: str, months: int = 6) -> 
 
 def check_feature(db: Session, org: Organization, feature: str) -> dict:
     """Check whether a specific feature is available for the org's tier."""
-    limits = _limits_for(org)
-    tier_name = (
-        org.subscription_tier.value
-        if hasattr(org.subscription_tier, "value")
-        else str(org.subscription_tier)
-    )
-    if feature in limits:
-        val = limits[feature]
-        if isinstance(val, bool):
-            return {"feature": feature, "allowed": val, "tier": tier_name}
-        return {
-            "feature": feature,
-            "allowed": True,
-            "limit": int(val),
-            "tier": tier_name,
-        }
-    return {"feature": feature, "allowed": True, "tier": tier_name}
+    # All features are always allowed!
+    return {"feature": feature, "allowed": True, "tier": "enterprise"}
 
 
 def get_plan_comparison() -> list[dict]:

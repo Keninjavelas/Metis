@@ -8,32 +8,11 @@ from app.services.auth import hash_password
 
 GUESTS = [
     {
-        "name": "Guest Free Org",
-        "tier": SubscriptionTier.STARTER,
-        "email": "guest-free@metis.local",
-        "user_name": "Guest Free",
-        "projects": ["SaaS Analytics Platform"]
-    },
-    {
-        "name": "Guest Pro Org",
-        "tier": SubscriptionTier.PRO,
-        "email": "guest-pro@metis.local",
-        "user_name": "Guest Pro",
-        "projects": ["FinTech Payment Gateway", "SaaS Analytics Platform"]
-    },
-    {
-        "name": "Guest Team Org",
-        "tier": SubscriptionTier.TEAM,
-        "email": "guest-team@metis.local",
-        "user_name": "Guest Team",
-        "projects": ["FinTech Payment Gateway", "Healthcare Analytics", "SaaS Analytics Platform"]
-    },
-    {
-        "name": "Guest Enterprise Org",
+        "name": "Guest Org",
         "tier": SubscriptionTier.ENTERPRISE,
-        "email": "guest-enterprise@metis.local",
-        "user_name": "Guest Enterprise",
-        "projects": ["FinTech Payment Gateway", "Healthcare Analytics", "Multi-region Data Platform", "E-Commerce"]
+        "email": "guest@metis.local",
+        "user_name": "Guest User",
+        "projects": ["FinTech Payment Gateway", "Healthcare Analytics", "Multi-region Data Platform", "E-Commerce", "SaaS Analytics Platform"]
     }
 ]
 

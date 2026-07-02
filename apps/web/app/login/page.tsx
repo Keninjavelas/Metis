@@ -257,52 +257,19 @@ export default function LoginPage() {
               </div>
             </div>
 
-            <div className="grid grid-cols-2 gap-4">
-              <Button 
-                variant="outline" 
-                className="w-full rounded-2xl h-12 font-bold border-border/40 hover:bg-secondary/5 text-xs text-foreground"
-                onClick={() => {
-                  setEmail("guest-free@metis.local");
-                  setPassword("metis-guest");
-                  setTimeout(() => document.querySelector('form')?.dispatchEvent(new Event('submit', { cancelable: true, bubbles: true })), 100);
-                }}
-              >
-                Free Tier
-              </Button>
-              <Button 
-                variant="outline" 
-                className="w-full rounded-2xl h-12 font-bold border-border/40 hover:bg-secondary/5 text-xs text-foreground"
-                onClick={() => {
-                  setEmail("guest-pro@metis.local");
-                  setPassword("metis-guest");
-                  setTimeout(() => document.querySelector('form')?.dispatchEvent(new Event('submit', { cancelable: true, bubbles: true })), 100);
-                }}
-              >
-                Pro Tier
-              </Button>
-              <Button 
-                variant="outline" 
-                className="w-full rounded-2xl h-12 font-bold border-border/40 hover:bg-secondary/5 text-xs text-foreground"
-                onClick={() => {
-                  setEmail("guest-team@metis.local");
-                  setPassword("metis-guest");
-                  setTimeout(() => document.querySelector('form')?.dispatchEvent(new Event('submit', { cancelable: true, bubbles: true })), 100);
-                }}
-              >
-                Team Tier
-              </Button>
-              <Button 
-                variant="outline" 
-                className="w-full rounded-2xl h-12 font-bold border-primary hover:bg-primary/5 text-xs text-primary"
-                onClick={() => {
-                  setEmail("guest-enterprise@metis.local");
-                  setPassword("metis-guest");
-                  setTimeout(() => document.querySelector('form')?.dispatchEvent(new Event('submit', { cancelable: true, bubbles: true })), 100);
-                }}
-              >
-                Enterprise Tier
-              </Button>
-            </div>
+            <div className="grid grid-cols-1 gap-4">
+          <Button 
+            variant="outline" 
+            className="w-full rounded-2xl h-16 font-bold border-border/40 hover:bg-secondary/5 text-sm text-foreground"
+            onClick={() => {
+              setEmail("guest@metis.local");
+              setPassword("metis-guest");
+              setTimeout(() => document.querySelector('form')?.dispatchEvent(new Event('submit', { cancelable: true, bubbles: true })), 100);
+            }}
+          >
+            Try Demo Workspace
+          </Button>
+        </div>
           </div>
 
           <div className="text-center">

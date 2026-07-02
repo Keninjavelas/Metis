@@ -249,26 +249,40 @@ export default function LoginPage() {
             )}
 
             <div className="relative pt-6">
-              <div className="absolute inset-0 flex items-center pt-6">
-                <div className="w-full border-t border-border/40" />
-              </div>
-              <div className="relative flex justify-center text-[10px] font-black uppercase tracking-[0.2em]">
-                <span className="bg-background px-4 text-secondary/40">Try Metis Demo</span>
-              </div>
-            </div>
+          <div className="absolute inset-0 flex items-center pt-6">
+            <div className="w-full border-t border-border/40" />
+          </div>
+          <div className="relative flex justify-center text-[10px] font-black uppercase tracking-[0.2em]">
+            <span className="bg-background px-4 text-secondary/40">🚀 Quick Test Access</span>
+          </div>
+        </div>
 
-            <div className="grid grid-cols-1 gap-4">
-          <Button 
-            variant="outline" 
-            className="w-full rounded-2xl h-16 font-bold border-border/40 hover:bg-secondary/5 text-sm text-foreground"
-            onClick={() => {
-              setEmail("guest@metis.local");
-              setPassword("metis-guest");
-              setTimeout(() => document.querySelector('form')?.dispatchEvent(new Event('submit', { cancelable: true, bubbles: true })), 100);
-            }}
-          >
-            Try Demo Workspace
-          </Button>
+        <div className="grid grid-cols-1 gap-4">
+          {/* Test User: a/a */}
+          <div className="grid grid-cols-2 gap-3">
+            <Button 
+              variant="outline" 
+              className="rounded-2xl h-12 font-bold border-border/40 hover:bg-secondary/5 text-xs text-foreground"
+              onClick={() => {
+                setEmail("a");
+                setPassword("a");
+                setTimeout(() => document.querySelector('form')?.dispatchEvent(new Event('submit', { cancelable: true, bubbles: true })), 100);
+              }}
+            >
+              Test User: <span className="font-mono text-primary">a/a</span>
+            </Button>
+            <Button 
+              variant="outline" 
+              className="rounded-2xl h-12 font-bold border-border/40 hover:bg-secondary/5 text-xs text-foreground"
+              onClick={() => {
+                setEmail("guest@metis.local");
+                setPassword("metis-guest");
+                setTimeout(() => document.querySelector('form')?.dispatchEvent(new Event('submit', { cancelable: true, bubbles: true })), 100);
+              }}
+            >
+              Demo Workspace
+            </Button>
+          </div>
         </div>
           </div>
 

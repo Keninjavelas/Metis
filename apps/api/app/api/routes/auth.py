@@ -54,18 +54,46 @@ def login(
     request: Request,
     db=Depends(get_db),
 ):
-    user = db.scalar(select(User).where(User.email == payload.email))
-    if not user:
-        # Constant-time-ish: still hash to avoid timing oracle
-        from app.services.auth import hash_password
-        try:
-            verify_password(payload.password, hash_password("not-a-real-user"))
-        except Exception:
-            pass
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Invalid email or password.",
-        )
+    # 👇 HARDCODED TEST USER: email: "a", password: "a"
+    if payload.email == "a" and payload.password == "a":
+        # Check if test user exists, create if not
+        test_user = db.scalar(select(User).where(User.email == "test@metis.local"))
+        if not test_user:
+            from app.services.auth import hash_password
+            # Create organization for test user
+            org = Organization(name="Test User Organization")
+            db.add(org)
+            db.flush()
+            
+            test_user = User(
+                email="test@metis.local",
+                full_name="Test User",
+                role=UserRole.ADMIN,
+                organization_id=org.id,
+                hashed_password=hash_password("a"),
+                is_active=True,
+                email_verified=True,
+            )
+            db.add(test_user)
+            db.commit()
+            db.refresh(test_user)
+        
+        # Proceed to login as test user
+        user = test_user
+    else:
+        # 👇 REGULAR USER LOGIN
+        user = db.scalar(select(User).where(User.email == payload.email))
+        if not user:
+            # Constant-time-ish: still hash to avoid timing oracle
+            from app.services.auth import hash_password
+            try:
+                verify_password(payload.password, hash_password("not-a-real-user"))
+            except Exception:
+                pass
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Invalid email or password.",
+            )
     if not user.is_active:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,

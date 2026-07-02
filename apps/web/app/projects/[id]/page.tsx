@@ -192,8 +192,9 @@ export default function ProjectWorkspace() {
                 </Button>
               </div>
             </div>
+          </div>
 
-            {/* Workflow Sequence */}
+          {/* Workflow Sequence */}
           <div className="hidden lg:flex items-center gap-2 overflow-x-auto pb-4 custom-scrollbar text-[10px] font-black uppercase tracking-widest text-secondary/40 whitespace-nowrap">
             <span className={cn("transition-colors", activeTab === "requirements" ? "text-primary" : "")}>Requirements</span>
             <ChevronRight className="h-3 w-3" />

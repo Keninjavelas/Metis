@@ -8,11 +8,11 @@ export default function FAQPage() {
     },
     {
       q: "Is my data used to train your models?",
-      a: "No. Enterprise and Team tier data is strictly isolated. We do not use your private architecture data to train foundation models."
+      a: "No. Your data is strictly isolated. We do not use your private architecture data to train foundation models."
     },
     {
       q: "Does Metis support custom frameworks?",
-      a: "Yes. Enterprise customers can upload their own compliance matrices and custom architectural principles for the AI to follow."
+      a: "Yes. You can upload your own compliance matrices and custom architectural principles for the AI to follow."
     },
     {
       q: "Can I export the generated architectures?",

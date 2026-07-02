@@ -1,10 +1,11 @@
+> **🔒 Security Notice**  
+> This repository contains no hardcoded secrets or API keys. All sensitive configuration must be provided via environment variables. See [`.env.example`](apps/api/.env.example) for a reference.
+
 <div align="center">
 
 # Metis
 
 **Automatically generate validated, compliance-ready cloud infrastructure from a simple project brief.**
-
-[**Try the Live Demo**](https://web-five-silk-59.vercel.app/)
 
 </div>
 
@@ -46,7 +47,7 @@ Architecture planning is traditionally slow, error-prone, and difficult to gover
 Metis is designed to operate securely within strict enterprise environments.
 
 - **Data Privacy & BYOK**: Full BYOK (Bring Your Own Key) support ensures your data and infrastructure requirements remain private. For air-gapped or high-security environments, Metis fully supports local inference via Ollama. Data never leaves your infrastructure unless you choose a cloud LLM.
-- **Built-In Enterprise Architecture**: Comes pre-configured with Free, Pro, Team, and Enterprise organization tiers to support full multi-tenancy, RBAC, SSO, and Governance natively in the codebase.
+- **Built-In Enterprise Architecture**: Supports full multi-tenancy, RBAC, and Governance natively in the codebase.
 - **Regulatory Compliance**: Provides out-of-the-box scoring and architecture validation for strict regulatory frameworks, including PCI-DSS, SOC2, and ISO 27001.
 - **Support & Services**: Commercial support, custom integrations, and professional services are available upon request for enterprise deployments.
 
@@ -85,8 +86,8 @@ npm run dev
 
 The default `LLM_PROVIDER=deterministic` setting in `.env` means you can run the full pipeline without any API keys.
 
-### Option 3: Cloud Deployment (Vercel + Render + Neon)
-Metis is designed to be easily deployed to modern serverless cloud providers. For full instructions on setting up the production environment, including database migrations and CI/CD, please refer to the [Deployment Architecture Guide](docs/DEPLOYMENT.md).
+### Option 3: Cloud Deployment
+Metis is designed to be easily deployed to modern serverless cloud providers.
 
 ---
 
@@ -95,12 +96,15 @@ Metis is designed to be easily deployed to modern serverless cloud providers. Fo
 Thanks to automatic guest seeding and the deterministic architecture engine, you can explore Metis immediately after spinning it up:
 
 1. Open `http://localhost:3000`.
-2. Login with the auto-provisioned guest account:
-   - **Email**: `guest-enterprise@metis.local` (or `guest-free@metis.local`)
+2. Login with the quick test user (for instant access):
+   - **Email**: `a`
+   - **Password**: `a`
+3. Or use the demo guest account:
+   - **Email**: `guest@metis.local`
    - **Password**: `metis-guest`
-3. Click on one of the **Pre-seeded Demo Projects** (e.g. SaaS Analytics Platform).
-4. Explore the **Project Workspace**: review the architecture diagram, threat model, cost analysis, ADRs, and more—all pre-generated using our "Golden Outputs" library.
-5. Ask **Metis Guide** a question about any artifact. It will answer with citations.
+4. Click on one of the **Pre-seeded Demo Projects** (e.g. SaaS Analytics Platform).
+5. Explore the **Project Workspace**: review the architecture diagram, threat model, cost analysis, ADRs, and more—all pre-generated using our "Golden Outputs" library.
+6. Ask **Metis Guide** a question about any artifact. It will answer with citations.
 
 No API keys, no manual data entry, no technical knowledge required.
 

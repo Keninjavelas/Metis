@@ -5,6 +5,7 @@ Provides endpoints for integrating Metis artifacts with external tools like Jira
 """
 
 from datetime import datetime
+from typing import Any
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
@@ -36,7 +37,7 @@ class CreateJiraEpicRequest(BaseModel):
     jira_config: JiraConfig = Field(..., description="Jira connection configuration")
 
 
-@router.post("/jira/test-connection")
+@router.post("/jira/test-connection", response_model=None)
 async def test_jira_connection(
     config: JiraConfig,
 ) -> dict[str, bool]:
@@ -46,7 +47,7 @@ async def test_jira_connection(
     return {"connected": is_connected}
 
 
-@router.post("/jira/projects")
+@router.post("/jira/projects", response_model=None)
 async def list_jira_projects(
     config: JiraConfig,
 ) -> list[dict]:
@@ -56,12 +57,12 @@ async def list_jira_projects(
     return projects
 
 
-@router.post("/jira/create-ticket")
+@router.post("/jira/create-ticket", response_model=None)
 async def create_jira_ticket(
     request: CreateJiraTicketRequest,
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
-) -> dict[str, any]:
+) -> dict[str, Any]:
     """
     Create a Jira ticket from an ADR.
     
@@ -135,12 +136,12 @@ async def create_jira_ticket(
         )
 
 
-@router.post("/jira/create-epic")
+@router.post("/jira/create-epic", response_model=None)
 async def create_jira_epic(
     request: CreateJiraEpicRequest,
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
-) -> dict[str, any]:
+) -> dict[str, Any]:
     """
     Create a Jira Epic with multiple ADRs as child tickets.
     

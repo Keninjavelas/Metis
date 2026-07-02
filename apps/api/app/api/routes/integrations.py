@@ -5,6 +5,7 @@ Provides endpoints for integrating Metis artifacts with external tools like Jira
 """
 
 from datetime import datetime
+from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 

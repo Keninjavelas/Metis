@@ -27,7 +27,27 @@
 }
 
 body {
-  @apply bg-background text-foreground antialiased;
+  @apply bg-background text-foreground antialiased overflow-x-hidden;
+}
+
+/* Mobile Responsive Workspace Columns (<1024px stacked, <768px drawers) */
+@media (max-width: 1024px) {
+  .workspace-layout {
+    flex-direction: column !important;
+    height: auto !important;
+    overflow-y: auto !important;
+  }
+  .workspace-column {
+    width: 100% !important;
+    max-width: 100% !important;
+    min-height: 400px;
+  }
+}
+
+@media (max-width: 768px) {
+  .mobile-drawer-toggle {
+    display: flex !important;
+  }
 }
 
 /* Custom Scrollbar */

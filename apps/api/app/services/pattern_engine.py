@@ -89,6 +89,7 @@ class ConstraintSatisfactionEngine:
             name="Multi-Tenancy",
             weight=0.90,
             required_patterns=[
+                "Multi-Tenant Data Isolation",
                 "Tenant Isolation",
                 "Row-Level Security",
                 "Tenant Router",
@@ -119,6 +120,7 @@ class ConstraintSatisfactionEngine:
             name="High Availability (99.9%+)",
             weight=0.90,
             required_patterns=[
+                "Multi-AZ High Availability",
                 "Multi-AZ Deployment",
                 "Auto-scaling",
                 "Load Balancing",
@@ -258,6 +260,16 @@ class ConstraintSatisfactionEngine:
                 "Regional Caches",
             ],
         ),
+        "Multi-AZ High Availability": DomainPattern(
+            name="Multi-AZ High Availability",
+            description="Multi-availability-zone deployment with auto-scaling and failover load balancing",
+            required_components=[
+                "Global Load Balancer",
+                "Auto-Scaling Group",
+                "Multi-AZ Database",
+                "Health Checker",
+            ],
+        ),
     }
 
     def _extract_constraints(self, requirements: RequirementsExtraction) -> list[str]:
@@ -307,7 +319,7 @@ class ConstraintSatisfactionEngine:
         # Multi-tenant detection
         if any(
             keyword in text
-            for keyword in ["multi-tenant", "saas", "b2b", "tenant", "isolation"]
+            for keyword in ["multi-tenant", "multi tenancy", "multi-tenancy", "saas", "b2b", "tenant", "isolation"]
         ):
             active_constraints.append("multi_tenant")
 
@@ -334,6 +346,9 @@ class ConstraintSatisfactionEngine:
                 "sla",
                 "uptime",
                 "redundancy",
+                "multi-az",
+                "fault tolerance",
+                "disaster recovery",
             ]
         ):
             active_constraints.append("high_availability")

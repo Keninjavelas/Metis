@@ -4,7 +4,7 @@ from datetime import UTC, datetime
 from enum import Enum
 from uuid import uuid4
 
-from sqlalchemy import DateTime, ForeignKey, String, Enum as SQLEnum, Float, Boolean, Index
+from sqlalchemy import DateTime, ForeignKey, String, Enum as SQLEnum, Float, Boolean, Index, Integer
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from sqlalchemy.types import JSON, Text
 
@@ -43,37 +43,43 @@ class ReviewDecision(str, Enum):
     COMMENT = "comment"
 
 
+class PluginStatus(str, Enum):
+    PENDING = "pending"
+    APPROVED = "approved"
+    REJECTED = "rejected"
+
+
 # ------------------ Tier capability table ------------------
 
 # Per-tier enforcement used by the entitlement engine. Limits are checked
 # before actions that would push the org over a limit.
 TIER_LIMITS: dict[SubscriptionTier, dict[str, int | bool]] = {
     SubscriptionTier.STARTER: {
-        "max_users": 5,
-        "max_projects": 20,
+        "max_users": 1,
+        "max_projects": 10,
         "max_workflow_runs_per_project": 5,
-        "byok_allowed": False,
+        "byok_allowed": True,
         "governance": False,
         "sso": False,
         "knowledge_search": False,
         "audit_retention_days": 30,
     },
     SubscriptionTier.PRO: {
-        "max_users": 20,
+        "max_users": 5,
         "max_projects": 100,
-        "max_workflow_runs_per_project": 20,
-        "byok_allowed": False,
+        "max_workflow_runs_per_project": 100,
+        "byok_allowed": True,
         "governance": False,
         "sso": False,
         "knowledge_search": True,
         "audit_retention_days": 90,
     },
     SubscriptionTier.TEAM: {
-        "max_users": 25,
-        "max_projects": 200,
-        "max_workflow_runs_per_project": 25,
+        "max_users": 15,
+        "max_projects": 500,
+        "max_workflow_runs_per_project": 500,
         "byok_allowed": True,
-        "governance": False,
+        "governance": True,
         "sso": False,
         "knowledge_search": True,
         "audit_retention_days": 180,
@@ -81,7 +87,7 @@ TIER_LIMITS: dict[SubscriptionTier, dict[str, int | bool]] = {
     SubscriptionTier.ENTERPRISE: {
         "max_users": 10_000,
         "max_projects": 10_000,
-        "max_workflow_runs_per_project": 1_000,
+        "max_workflow_runs_per_project": 10_000,
         "byok_allowed": True,
         "governance": True,
         "sso": True,
@@ -516,4 +522,81 @@ class BenchmarkRun(Base):
     # Links back to what was actually generated
     workflow_run_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
 
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(UTC))
+
+
+# ------------------ Community Plugins & Read-Only Snapshots ------------------
+
+class Plugin(Base):
+    """Community-contributed YAML connectors and plugins."""
+    __tablename__ = "plugins"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    name: Mapped[str] = mapped_column(String(255), index=True)
+    description: Mapped[str] = mapped_column(Text, default="")
+    yaml_config: Mapped[str] = mapped_column(Text)
+    author_id: Mapped[str | None] = mapped_column(ForeignKey("users.id"), nullable=True, index=True)
+    author_name: Mapped[str] = mapped_column(String(255), default="Community Contributor")
+    category: Mapped[str] = mapped_column(String(100), default="Infrastructure", index=True)
+    status: Mapped[PluginStatus] = mapped_column(
+        SQLEnum(PluginStatus),
+        default=PluginStatus.PENDING,
+        index=True,
+    )
+    download_count: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(UTC))
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        default=lambda: datetime.now(UTC),
+        onupdate=lambda: datetime.now(UTC),
+    )
+
+    author: Mapped[User | None] = relationship(foreign_keys=[author_id])
+
+
+class ArchitectureSnapshot(Base):
+    """Public read-only snapshots of architectures for instant sharing."""
+    __tablename__ = "architecture_snapshots"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    project_id: Mapped[str] = mapped_column(ForeignKey("projects.id"), index=True)
+    slug: Mapped[str] = mapped_column(String(120), unique=True, index=True)
+    title: Mapped[str] = mapped_column(String(255))
+    description: Mapped[str] = mapped_column(Text, default="")
+    architecture_json: Mapped[dict] = mapped_column(JSON, default=dict)
+    cost_breakdown: Mapped[dict] = mapped_column(JSON, default=dict)
+    cost_monthly: Mapped[float | None] = mapped_column(Float, nullable=True)
+    metis_score: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    risk_score: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(UTC))
+
+    project: Mapped[Project] = relationship(foreign_keys=[project_id])
+
+
+
+# ------------------ Telemetry Events ------------------
+
+class TelemetryEvent(Base):
+    """Platform-level usage events for the admin analytics dashboard."""
+    __tablename__ = "telemetry_events"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    event_name: Mapped[str] = mapped_column(String(120), index=True)
+    user_id: Mapped[str | None] = mapped_column(ForeignKey("users.id"), nullable=True, index=True)
+    organization_id: Mapped[str | None] = mapped_column(ForeignKey("organizations.id"), nullable=True, index=True)
+    metadata_json: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(UTC), index=True)
+
+
+# ------------------ User Feedback ------------------
+
+class UserFeedback(Base):
+    """In-app feedback submissions from users."""
+    __tablename__ = "user_feedback"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    user_id: Mapped[str | None] = mapped_column(ForeignKey("users.id"), nullable=True, index=True)
+    type: Mapped[str] = mapped_column(String(80))       # e.g. "bug", "feature_request", "general"
+    description: Mapped[str] = mapped_column(Text)
+    status: Mapped[str] = mapped_column(String(40), default="open")  # open, in_progress, resolved
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(UTC))

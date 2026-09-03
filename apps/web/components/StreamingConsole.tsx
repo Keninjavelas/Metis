@@ -1,32 +1,35 @@
 'use client';
 
-import { useEffect, useState, useRef } from 'react';
-import { cn } from '@/lib/utils'; // Assuming you have cn from shadcn
+import { useEffect, useRef, useState } from 'react';
+
+import { API_BASE_URL } from '@/lib/api/client';
+import { cn } from '@/lib/utils';
+
+type LogLineType = 'stage' | 'thought' | 'token' | 'complete' | 'error' | 'result' | 'thinking' | 'stage_summary';
 
 interface LogLine {
-  type: 'stage' | 'thought' | 'token' | 'complete' | 'error' | 'result' | 'thinking';
+  type: LogLineType;
   content: string;
   timestamp: number;
+  stage?: string;
 }
 
 interface StreamingConsoleProps {
   runId: string | null;
-  onComplete?: (result: any) => void;
+  onComplete?: (result: unknown) => void;
   onError?: (error: string) => void;
+  hackathonMode?: boolean;
 }
 
-export function StreamingConsole({ runId, onComplete, onError }: StreamingConsoleProps) {
+export function StreamingConsole({ runId, onComplete, onError, hackathonMode = false }: StreamingConsoleProps) {
   const [logs, setLogs] = useState<LogLine[]>([]);
   const [isConnected, setIsConnected] = useState(false);
   const [isComplete, setIsComplete] = useState(false);
   const consoleEndRef = useRef<HTMLDivElement>(null);
   const eventSourceRef = useRef<EventSource | null>(null);
 
-  // Auto-scroll to bottom whenever logs update
   useEffect(() => {
-    if (consoleEndRef.current) {
-      consoleEndRef.current.scrollIntoView({ behavior: 'smooth', block: 'end' });
-    }
+    consoleEndRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
   }, [logs]);
 
   useEffect(() => {
@@ -36,149 +39,159 @@ export function StreamingConsole({ runId, onComplete, onError }: StreamingConsol
       return;
     }
 
-    // Clear previous logs when new run starts
     setLogs([]);
     setIsComplete(false);
     setIsConnected(false);
 
-    // Construct the SSE URL
-    const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000';
-    const sseUrl = `${apiUrl}/stream/run/${runId}`;
+    const sseUrl = `${API_BASE_URL}/stream/run/${runId}${hackathonMode ? '?hackathon_mode=true' : ''}`;
     const eventSource = new EventSource(sseUrl);
     eventSourceRef.current = eventSource;
 
-    eventSource.onopen = () => {
-      setIsConnected(true);
-    };
-
-    // Listen for messages
+    eventSource.onopen = () => setIsConnected(true);
     eventSource.onmessage = (event) => {
       try {
         const data = JSON.parse(event.data);
-        const { type, content } = data;
+        const nextType = data.type as LogLineType;
+        const content = data.summary || data.content || '';
 
-        setLogs(prev => {
-          // If the last log is a token and this is a token, append to it instead of creating a new block
-          if (type === 'token' && prev.length > 0 && prev[prev.length - 1].type === 'token') {
-            const newLogs = [...prev];
-            newLogs[newLogs.length - 1].content += content;
-            newLogs[newLogs.length - 1].timestamp = Date.now();
-            return newLogs;
+        setLogs((current) => {
+          if (nextType === 'token' && current.length > 0 && current[current.length - 1].type === 'token') {
+            const merged = [...current];
+            merged[merged.length - 1] = {
+              ...merged[merged.length - 1],
+              content: `${merged[merged.length - 1].content}${content}`,
+              timestamp: Date.now(),
+            };
+            return merged;
           }
-          return [...prev, { type, content, timestamp: Date.now() }];
+          return [...current, { type: nextType, content, stage: data.stage, timestamp: Date.now() }];
         });
 
-        // Handle completion
-        if (type === 'complete') {
+        if (nextType === 'complete') {
           setIsComplete(true);
-          if (onComplete) onComplete(data.result);
+          onComplete?.(data.result);
         }
-        if (type === 'error') {
-          if (onError) onError(content);
+        if (nextType === 'error') {
+          onError?.(content);
         }
-      } catch (err) {
-        console.error('Failed to parse SSE message:', err);
+      } catch (error) {
+        console.error('Failed to parse SSE message:', error);
       }
     };
 
-    eventSource.onerror = (err) => {
-      console.error('SSE Connection Error:', err);
+    eventSource.onerror = () => {
       if (eventSource.readyState === EventSource.CLOSED) {
-        setLogs(prev => [...prev, {
-          type: 'error',
-          content: '⚠️ Connection lost.',
-          timestamp: Date.now()
-        }]);
+        setLogs((current) => [
+          ...current,
+          {
+            type: 'error',
+            content: 'Connection lost.',
+            timestamp: Date.now(),
+          },
+        ]);
       }
     };
 
-    // Cleanup on unmount or runId change
     return () => {
-      if (eventSourceRef.current) {
-        eventSourceRef.current.close();
-        eventSourceRef.current = null;
-      }
+      eventSourceRef.current?.close();
+      eventSourceRef.current = null;
     };
-  }, [runId, onComplete, onError]);
+  }, [hackathonMode, onComplete, onError, runId]);
 
-  const getLineColor = (type: LogLine['type']) => {
+  const getLineColor = (type: LogLineType) => {
     switch (type) {
-      case 'stage': return 'text-yellow-400 font-bold';
-      case 'thought': return 'text-cyan-400';
-      case 'token': return 'text-green-400 opacity-80';
-      case 'thinking': return 'text-fuchsia-400 font-bold';
-      case 'complete': return 'text-green-400 font-bold';
-      case 'error': return 'text-red-500 font-bold';
-      case 'result': return 'text-blue-400';
-      default: return 'text-gray-400';
+      case 'stage':
+        return 'text-yellow-400 font-bold';
+      case 'thought':
+        return 'text-cyan-400';
+      case 'token':
+        return 'text-green-400 opacity-80';
+      case 'thinking':
+        return 'text-fuchsia-400 font-bold';
+      case 'complete':
+        return 'text-green-400 font-bold';
+      case 'error':
+        return 'text-red-500 font-bold';
+      case 'result':
+        return 'text-blue-400';
+      default:
+        return 'text-gray-400';
     }
   };
 
-  const getPrefix = (type: LogLine['type']) => {
+  const getPrefix = (type: LogLineType) => {
     switch (type) {
-      case 'stage': return '▶';
-      case 'thought': return '💡';
-      case 'token': return '▸';
-      case 'thinking': return '●';
-      case 'complete': return '✔';
-      case 'error': return '✖';
-      default: return '';
+      case 'stage':
+        return '>';
+      case 'thought':
+        return '*';
+      case 'token':
+        return '-';
+      case 'thinking':
+        return 'o';
+      case 'complete':
+        return '+';
+      case 'error':
+        return 'x';
+      default:
+        return '';
     }
   };
+
+  const summaryCards = logs.filter((log) => log.type === 'stage_summary');
 
   return (
-    <div className="relative w-full rounded-lg border border-green-500/20 bg-black/95 backdrop-blur-sm shadow-2xl shadow-green-500/10 overflow-hidden font-mono">
-      {/* Header Bar */}
-      <div className="flex items-center justify-between border-b border-green-500/20 px-4 py-2 bg-black/80">
+    <div className="relative w-full overflow-hidden rounded-lg border border-green-500/20 bg-black/95 font-mono shadow-2xl shadow-green-500/10 backdrop-blur-sm">
+      <div className="flex items-center justify-between border-b border-green-500/20 bg-black/80 px-4 py-2">
         <div className="flex items-center gap-2">
-          <div className={cn("h-3 w-3 rounded-full", isConnected && !isComplete ? "bg-green-500 animate-pulse" : isComplete ? "bg-green-500" : "bg-gray-500")} />
-          <span className={cn("text-xs tracking-widest uppercase font-bold", isConnected ? "text-green-400" : "text-gray-500")}>
-            {isConnected && !isComplete ? 'LIVE STREAM' : isComplete ? 'COMPLETED' : 'OFFLINE'}
+          <div className={cn('h-3 w-3 rounded-full', isConnected && !isComplete ? 'animate-pulse bg-green-500' : isComplete ? 'bg-green-500' : 'bg-gray-500')} />
+          <span className={cn('text-xs font-bold uppercase tracking-widest', isConnected ? 'text-green-400' : 'text-gray-500')}>
+            {hackathonMode ? 'HACKATHON REPLAY' : isConnected && !isComplete ? 'LIVE STREAM' : isComplete ? 'COMPLETED' : 'OFFLINE'}
           </span>
-          <span className="text-xs text-gray-500 ml-2">
-            {runId ? `Run ID: ${runId.slice(0, 8)}` : 'Standby'}
-          </span>
-        </div>
-        <div className="flex items-center gap-2">
-          <span className="text-[10px] text-gray-600">
-            {logs.length > 0 && `${logs.length} events`}
-          </span>
+          <span className="ml-2 text-xs text-gray-500">{runId ? `Run ID: ${runId.slice(0, 8)}` : 'Standby'}</span>
         </div>
       </div>
 
-      {/* Console Output */}
-      <div className="h-[500px] overflow-y-auto p-4 text-sm leading-relaxed scrollbar-thin scrollbar-track-black scrollbar-thumb-green-500/30">
-        {logs.length === 0 && (
-          <div className="flex items-center justify-center h-full text-gray-600 select-none">
-            <span className="animate-pulse">
-              ┌───[ Metis AI Terminal ]───┐<br />
-              │ Awaiting execution...   │<br />
-              └─────────────────────────┘
-            </span>
-          </div>
-        )}
-        
-        {logs.map((log, idx) => (
-          <div key={idx} className={cn("flex items-start gap-3 hover:bg-white/5 px-2 py-1 rounded transition-colors group", getLineColor(log.type))}>
-            <span className="text-gray-600 select-none w-5 text-center mt-0.5 group-hover:text-green-500/40">
-              {getPrefix(log.type)}
-            </span>
-            <span className="whitespace-pre-wrap break-all tracking-wide">
-              {log.content}
-            </span>
-          </div>
-        ))}
-        
-        {/* Blinking Cursor */}
-        {!isComplete && logs.length > 0 && (
-          <div className="flex items-center gap-3 text-green-400 mt-2 px-2">
-            <span className="w-5 text-center text-gray-600 mt-0.5">▸</span>
-            <span className="animate-pulse shadow-green-500 glow">█</span>
-          </div>
-        )}
-        
-        <div ref={consoleEndRef} className="h-4" />
-      </div>
+      {hackathonMode ? (
+        <div className="grid gap-4 p-4 md:grid-cols-2">
+          {summaryCards.length === 0 ? (
+            <div className="col-span-full rounded-xl border border-white/10 bg-white/5 p-6 text-center text-sm text-gray-500">
+              Preparing condensed hackathon replay...
+            </div>
+          ) : (
+            summaryCards.map((log, index) => (
+              <div key={`${log.stage}-${index}`} className="rounded-xl border border-white/10 bg-white/5 p-4">
+                <p className="text-[10px] font-black uppercase tracking-[0.2em] text-green-400">{log.stage?.replace(/_/g, ' ')}</p>
+                <p className="mt-2 text-sm text-slate-100">{log.content}</p>
+              </div>
+            ))
+          )}
+        </div>
+      ) : (
+        <div className="h-[500px] overflow-y-auto p-4 text-sm leading-relaxed scrollbar-thin scrollbar-track-black scrollbar-thumb-green-500/30">
+          {logs.length === 0 && (
+            <div className="flex h-full items-center justify-center text-gray-600 select-none">
+              <span className="animate-pulse">Awaiting execution...</span>
+            </div>
+          )}
+
+          {logs.map((log, index) => (
+            <div key={index} className={cn('group flex items-start gap-3 rounded px-2 py-1 transition-colors hover:bg-white/5', getLineColor(log.type))}>
+              <span className="mt-0.5 w-5 select-none text-center text-gray-600 group-hover:text-green-500/40">{getPrefix(log.type)}</span>
+              <span className="break-all whitespace-pre-wrap tracking-wide">{log.content}</span>
+            </div>
+          ))}
+
+          {!isComplete && logs.length > 0 && (
+            <div className="mt-2 flex items-center gap-3 px-2 text-green-400">
+              <span className="mt-0.5 w-5 text-center text-gray-600">-</span>
+              <span className="animate-pulse">█</span>
+            </div>
+          )}
+
+          <div ref={consoleEndRef} className="h-4" />
+        </div>
+      )}
     </div>
   );
 }

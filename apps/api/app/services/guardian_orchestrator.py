@@ -1,0 +1,271 @@
+"""Guardian orchestrator: scheduled drift detection and remediation flow.
+
+Runs daily, fetches diffs, and triggers remediation flow only when diffs exist.
+This implementation is headless and intentionally conservative: it refuses to
+call the LLM when the diff is empty, and it respects token limits by truncating
+large diffs.
+"""
+
+from __future__ import annotations
+
+import json
+import logging
+import tempfile
+import asyncio
+from datetime import datetime, timedelta
+from typing import Any
+import hashlib
+
+try:
+    from apscheduler.schedulers.background import BackgroundScheduler
+except Exception:  # pragma: no cover - fallback for test environments without APScheduler
+    class BackgroundScheduler:  # minimal noop scheduler used during tests
+        def __init__(self, *args, **kwargs):
+            pass
+
+        def add_job(self, *args, **kwargs):
+            return None
+
+        def start(self):
+            return None
+from sqlalchemy.orm import Session
+
+from app.core.config import settings
+from app.services.cloud_scanner import get_cloud_diff
+from app.services.baseline_service import BaselineService
+from app.services.llm import generate_or_fallback
+from app.schemas.domain import GuideResponse
+from app.services import git_integration
+from app.services.structured_logging import log as s_log
+
+logger = logging.getLogger(__name__)
+
+def _approx_token_count(s: str) -> int:
+    return max(1, len(s) // 4)
+
+
+def _truncate_diff_for_llm(diff: dict[str, Any]) -> dict[str, Any]:
+    # Use configured token budget
+    budget = getattr(settings, "guardian_max_input_tokens", 1000)
+    payload = json.dumps(diff, default=str)
+    approx_tokens = _approx_token_count(payload)
+    if approx_tokens <= budget:
+        return diff
+
+    # Deterministic schema-aware summarization
+    def _is_sensitive_key(k: str) -> bool:
+        lowered = k.lower()
+        return any(s in lowered for s in ("secret", "password", "private", "key", "token", "credentials"))
+
+    def _compact_item(item: Any) -> Any:
+        # Keep primitives and shallow non-sensitive fields; flatten nested structures
+        if isinstance(item, dict):
+            compacted = {}
+            for k in sorted(item.keys()):
+                if _is_sensitive_key(k):
+                    continue
+                v = item[k]
+                if isinstance(v, (str, int, float, bool)):
+                    compacted[k] = v
+                else:
+                    compacted[k] = str(v)
+            return compacted
+        elif isinstance(item, (list, tuple)):
+            return [_compact_item(x) for x in item[:2]]
+        else:
+            return item
+
+    compact: dict[str, Any] = {k: {} for k in ("added", "removed", "modified")}
+    for section in ("added", "removed", "modified"):
+        sec = diff.get(section, {}) or {}
+        for rtype, items in sorted(sec.items()):
+            kept_raw = items[:2]
+            kept = [_compact_item(i) for i in kept_raw]
+            remainder = items[2:]
+            rem_hash = None
+            if remainder:
+                h = hashlib.sha256(json.dumps(remainder, sort_keys=True, default=str).encode("utf-8")).hexdigest()
+                rem_hash = h
+            # Determine schema keys observed in examples
+            schema_keys = set()
+            for ex in kept_raw:
+                if isinstance(ex, dict):
+                    schema_keys.update(k for k in ex.keys() if not _is_sensitive_key(k))
+            compact[section][rtype] = {
+                "count": len(items),
+                "examples": kept,
+                "remainder_hash": rem_hash,
+                "schema": sorted(schema_keys),
+            }
+    compact["truncated"] = True
+    compact["original_approx_tokens"] = approx_tokens
+    compact["token_budget"] = budget
+    return compact
+
+
+class GuardianOrchestrator:
+    def __init__(self, db: Session):
+        self.db = db
+        self.baseline_service = BaselineService(db)
+        self.scheduler = BackgroundScheduler()
+
+    def _run_for_project(self, project) -> None:
+        project_id = project.id
+        provider = project.frameworks[0] if project.frameworks else "aws"
+        # Load credentials from project/provider configuration (out of scope)
+        credentials = {}
+        guardian_run_id = f"guardian-{project_id}-{int(datetime.utcnow().timestamp())}"
+
+        # Per-run counters for LLM call and tokens
+        llm_calls = 0
+        tokens_used = {"input": 0, "output": 0}
+
+        baseline = self.baseline_service.get_latest_baseline(project_id, provider)
+        baseline_snapshot = baseline.state_snapshot if baseline else None
+
+        diff = get_cloud_diff(provider, credentials, project_id=project_id, baseline_snapshot=baseline_snapshot)
+
+        if not any(diff.get(k) for k in ("added", "removed", "modified")):
+            logger.info(json.dumps({"message": "No drift detected", "project_id": project_id}))
+            return
+
+        minimal = _truncate_diff_for_llm(diff)
+
+        prompt = (
+            "Here is the infrastructure drift. Generate safe Terraform HCL to revert these resources to their baseline state. "
+            "Follow exact naming conventions. Only output Terraform code files in JSON-wrapped format."
+        )
+
+        # Respect token budget by truncating payload
+        body = {"prompt": prompt, "diff": minimal}
+
+        # Call LLM to generate remediation Terraform
+        try:
+            # Use generate_or_fallback to produce a GuideResponse with terraform in `answer`
+            brief_text = prompt + "\nContext:\n" + json.dumps(minimal)
+            # generate_or_fallback is async; run it synchronously here
+            # Enforce per-run limits before calling
+            max_calls = getattr(settings, "max_llm_calls_per_run", 50)
+            token_budget = getattr(settings, "guardian_max_input_tokens", 1000)
+            if llm_calls >= max_calls:
+                s_log("warning", "LLM call limit reached", guardian_run_id=guardian_run_id, project_id=project_id)
+                return
+
+            result, metadata = asyncio.run(
+                generate_or_fallback(
+                    db=self.db,
+                    task_name="guardian_remediation",
+                    brief=brief_text,
+                    response_model=GuideResponse,
+                    context={"project_id": project_id, "diff_preview": minimal},
+                    is_demo=False,
+                )
+            )
+
+            # Update counters
+            llm_calls += 1
+            tok = metadata.get("token_count", {"input": 0, "output": 0})
+            tokens_used["input"] += tok.get("input", 0)
+            tokens_used["output"] += tok.get("output", 0)
+
+            # Enforce token budget (considering input+output)
+            if tokens_used["input"] + tokens_used["output"] > token_budget:
+                s_log(
+                    "error",
+                    "Token budget exceeded",
+                    guardian_run_id=guardian_run_id,
+                    project_id=project_id,
+                    tokens_used=tokens_used,
+                    token_budget=token_budget,
+                )
+                return
+
+            terraform_code = result.answer
+
+            # Validate via TerraformValidator
+            from app.services.terraform_validator import validator
+
+            validation = validator.validate(terraform_code, dry_run=True)
+            if not validation.get("valid"):
+                logger.error(json.dumps({"message": "Terraform validation failed", "details": validation, "project_id": project_id}))
+                # Single retry: feed back validation errors to the LLM
+                retry_brief = brief_text + "\nValidationErrors:\n" + json.dumps(validation)
+                # Retry once, but enforce call and token limits
+                if llm_calls + 1 > max_calls:
+                    s_log("warning", "LLM retry skipped due to max calls", guardian_run_id=guardian_run_id, project_id=project_id)
+                    return
+
+                retry_result, retry_meta = asyncio.run(
+                    generate_or_fallback(
+                        db=self.db,
+                        task_name="guardian_remediation",
+                        brief=retry_brief,
+                        response_model=GuideResponse,
+                        context={"project_id": project_id, "diff_preview": minimal, "validation": validation},
+                        is_demo=False,
+                    )
+                )
+
+                llm_calls += 1
+                rtok = retry_meta.get("token_count", {"input": 0, "output": 0})
+                tokens_used["input"] += rtok.get("input", 0)
+                tokens_used["output"] += rtok.get("output", 0)
+
+                if tokens_used["input"] + tokens_used["output"] > token_budget:
+                    s_log(
+                        "error",
+                        "Token budget exceeded after retry",
+                        guardian_run_id=guardian_run_id,
+                        project_id=project_id,
+                        tokens_used=tokens_used,
+                        token_budget=token_budget,
+                    )
+                    return
+
+                terraform_code = retry_result.answer
+                validation = validator.validate(terraform_code, dry_run=True)
+                if not validation.get("valid"):
+                    logger.error(json.dumps({"message": "Terraform validation retry failed", "details": validation, "project_id": project_id}))
+                    return
+
+            # Persist a new baseline after successful remediation (conservative placeholder)
+            new_snapshot = {}  # TODO: compute new snapshot from baseline + diff
+            self.baseline_service.save_snapshot(project_id, provider, new_snapshot)
+
+            # Create a PR with the proposed Terraform (git integration handles remote)
+            try:
+                pr = git_integration.create_pr(
+                    project_id=project_id,
+                    title=f"guardian/remediation/{project_id}",
+                    files={"main.tf": terraform_code, "README.md": "Proposed remediation by Guardian"},
+                    body=json.dumps({"guardian_run_id": guardian_run_id}),
+                )
+                s_log("info", "Guardian remediation PR created", pr=pr, project_id=project_id, guardian_run_id=guardian_run_id)
+            except Exception:
+                s_log("error", "Failed to create PR", project_id=project_id, guardian_run_id=guardian_run_id)
+
+        except Exception:
+            s_log("error", "Guardian run failed", project_id=project_id, guardian_run_id=guardian_run_id)
+
+    def schedule_daily(self):
+        interval = settings.guardian_interval_hours or 24
+        self.scheduler.add_job(self.run_all_projects, "interval", hours=interval, next_run_time=datetime.now())
+        self.scheduler.start()
+
+    def run_all_projects(self):
+        # Lazy import to avoid circular deps at module import time
+        from app.models.entities import Project
+
+        projects = self.db.scalars(__import__("sqlalchemy").select(Project)).all()
+        for project in projects:
+            try:
+                self._run_for_project(project)
+            except Exception:
+                logger.exception("Error running guardian for project %s", project.id)
+
+
+def build_orchestrator(db: Session) -> GuardianOrchestrator:
+    return GuardianOrchestrator(db)
+
+
+__all__ = ["GuardianOrchestrator", "build_orchestrator"]

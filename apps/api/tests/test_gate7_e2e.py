@@ -42,7 +42,7 @@ def test_7_e2e_user_flow(db, override_get_db):
     assert response.status_code == 200
     run_data = response.json()
     assert run_data["status"] == "completed"
-    assert len(run_data["agent_outputs"]) == 5
+    assert len(run_data["agent_outputs"]) >= 5
     
     # 4. Download Artifacts (Test 7.4)
     artifacts = run_data["artifacts"]

@@ -12,6 +12,7 @@ import {
 import { Button, Input, Badge } from "@/components/ui";
 import { motion } from "framer-motion";
 import { useTheme } from "@/lib/theme-context";
+import { fetchClient } from "@/lib/api/client";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -22,6 +23,7 @@ export default function LoginPage() {
   const [fullName, setFullName] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [hackathonMode, setHackathonMode] = useState(false);
 
   // Redirect if already logged in
   if (user) {
@@ -35,7 +37,14 @@ export default function LoginPage() {
     setLoading(true);
     try {
       await login(email, password);
-      router.push("/");
+      if (hackathonMode) {
+        const seeded = await fetchClient("/api/hackathon/seed", { method: "POST" });
+        localStorage.setItem("metis_hackathon_mode", "true");
+        router.push(`/projects/${seeded.project_id}?run=${seeded.run_id}&hackathon=1`);
+      } else {
+        localStorage.removeItem("metis_hackathon_mode");
+        router.push("/");
+      }
     } catch (err: any) {
       setError(err.message || "Login failed. Please check your credentials.");
     } finally {
@@ -248,42 +257,81 @@ export default function LoginPage() {
               </form>
             )}
 
-            <div className="relative pt-6">
-          <div className="absolute inset-0 flex items-center pt-6">
-            <div className="w-full border-t border-border/40" />
-          </div>
-          <div className="relative flex justify-center text-[10px] font-black uppercase tracking-[0.2em]">
-            <span className="bg-background px-4 text-secondary/40">🚀 Quick Test Access</span>
-          </div>
-        </div>
+            <div className="relative pt-4">
+              <div className="absolute inset-0 flex items-center pt-4">
+                <div className="w-full border-t border-border/40" />
+              </div>
+              <div className="relative flex justify-center text-[10px] font-black uppercase tracking-[0.2em]">
+                <span className="bg-background px-4 text-amber-500 font-bold flex items-center gap-1.5">
+                  ⚡ Hackathon & Demo Mode
+                </span>
+              </div>
+            </div>
 
-        <div className="grid grid-cols-1 gap-4">
-          {/* Test User: a/a */}
-          <div className="grid grid-cols-2 gap-3">
-            <Button 
-              variant="outline" 
-              className="rounded-2xl h-12 font-bold border-border/40 hover:bg-secondary/5 text-xs text-foreground"
-              onClick={() => {
-                setEmail("a");
-                setPassword("a");
-                setTimeout(() => document.querySelector('form')?.dispatchEvent(new Event('submit', { cancelable: true, bubbles: true })), 100);
-              }}
-            >
-              Test User: <span className="font-mono text-primary">a/a</span>
-            </Button>
-            <Button 
-              variant="outline" 
-              className="rounded-2xl h-12 font-bold border-border/40 hover:bg-secondary/5 text-xs text-foreground"
-              onClick={() => {
-                setEmail("guest@metis.local");
-                setPassword("metis-guest");
-                setTimeout(() => document.querySelector('form')?.dispatchEvent(new Event('submit', { cancelable: true, bubbles: true })), 100);
-              }}
-            >
-              Demo Workspace
-            </Button>
-          </div>
-        </div>
+            <div className="space-y-3">
+              <div className="flex items-center justify-between rounded-2xl border border-amber-500/20 bg-amber-500/5 px-4 py-3">
+                <div>
+                  <p className="text-xs font-black uppercase tracking-[0.2em] text-amber-500">Hackathon Mode</p>
+                  <p className="text-xs text-secondary">Skip setup and jump into a pre-seeded FinTech architecture demo.</p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setHackathonMode((value) => !value)}
+                  className={`relative h-7 w-12 rounded-full transition-all ${hackathonMode ? "bg-amber-500" : "bg-secondary/20"}`}
+                >
+                  <span
+                    className={`absolute top-1 h-5 w-5 rounded-full bg-white transition-all ${hackathonMode ? "left-6" : "left-1"}`}
+                  />
+                </button>
+              </div>
+
+              <Button 
+                variant="primary" 
+                className="w-full rounded-2xl h-14 font-black text-sm bg-gradient-to-r from-amber-500 via-orange-500 to-red-500 text-white shadow-xl hover:opacity-95 flex items-center justify-center gap-2 uppercase tracking-wider"
+                onClick={async () => {
+                  try {
+                    setHackathonMode(true);
+                    await login("a", "a");
+                    const seeded = await fetchClient("/api/hackathon/seed", { method: "POST" });
+                    localStorage.setItem("metis_hackathon_mode", "true");
+                    router.push(`/projects/${seeded.project_id}?run=${seeded.run_id}&hackathon=1`);
+                  } catch (err) {
+                    await signup("hackathon@metis.ai", "Hackathon Architect", "hackathon123");
+                    const seeded = await fetchClient("/api/hackathon/seed", { method: "POST" });
+                    localStorage.setItem("metis_hackathon_mode", "true");
+                    router.push(`/projects/${seeded.project_id}?run=${seeded.run_id}&hackathon=1`);
+                  }
+                }}
+              >
+                <span>🚀 Enter Hackathon Mode (1-Click)</span>
+                <ArrowRight className="h-4 w-4" />
+              </Button>
+
+              <div className="grid grid-cols-2 gap-3">
+                <Button 
+                  variant="outline" 
+                  className="rounded-xl h-10 font-bold border-border/40 hover:bg-secondary/5 text-xs text-foreground"
+                  onClick={() => {
+                    setEmail("a");
+                    setPassword("a");
+                    setTimeout(() => document.querySelector('form')?.dispatchEvent(new Event('submit', { cancelable: true, bubbles: true })), 100);
+                  }}
+                >
+                  Test User: <span className="font-mono text-primary ml-1">a/a</span>
+                </Button>
+                <Button 
+                  variant="outline" 
+                  className="rounded-xl h-10 font-bold border-border/40 hover:bg-secondary/5 text-xs text-foreground"
+                  onClick={() => {
+                    setEmail("guest@metis.local");
+                    setPassword("metis-guest");
+                    setTimeout(() => document.querySelector('form')?.dispatchEvent(new Event('submit', { cancelable: true, bubbles: true })), 100);
+                  }}
+                >
+                  Demo Workspace
+                </Button>
+              </div>
+            </div>
           </div>
 
           <div className="text-center">

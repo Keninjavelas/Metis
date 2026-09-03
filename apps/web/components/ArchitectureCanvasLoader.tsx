@@ -7,9 +7,11 @@ import { Loader2 } from 'lucide-react';
 
 interface ArchitectureCanvasLoaderProps {
   artifactId: string;
+  projectId?: string;
+  readOnly?: boolean;
 }
 
-export function ArchitectureCanvasLoader({ artifactId }: ArchitectureCanvasLoaderProps) {
+export function ArchitectureCanvasLoader({ artifactId, projectId, readOnly = false }: ArchitectureCanvasLoaderProps) {
   const [architectureData, setArchitectureData] = useState<any>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -96,5 +98,5 @@ export function ArchitectureCanvasLoader({ artifactId }: ArchitectureCanvasLoade
     );
   }
 
-  return <ArchitectureCanvas architectureData={canvasData} />;
+  return <ArchitectureCanvas architectureData={canvasData} projectId={projectId} readOnly={readOnly} />;
 }

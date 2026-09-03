@@ -6,6 +6,7 @@ import { SystemTelemetry } from "@/components/system-telemetry";
 import { GuidedTour } from "@/components/guided-tour";
 import { FeedbackModal } from "@/components/feedback-modal";
 import { useTheme } from "@/lib/theme-context";
+import { useMetisStore } from "@/lib/store";
 import { usePathname } from "next/navigation";
 import { 
   Zap, 
@@ -15,24 +16,33 @@ import {
 } from "lucide-react";
 import "./globals.css";
 
+import { FreeTierUpgradeBanner } from "@/components/UpgradeBanner";
+import { PostCheckoutSuccessModal } from "@/components/PostCheckoutSuccessModal";
+
 function AppLayout({ children }: { children: React.ReactNode }) {
   const { user } = useTheme();
   const pathname = usePathname();
+  const isPresentationMode = useMetisStore((state) => state.isPresentationMode);
 
   // If not authenticated, we only show the children (which will be the login UI on home page)
   if (!user) {
     return <div className="flex min-h-screen bg-background">{children}</div>;
   }
 
+  const isFreeTier = user?.role !== "admin" && user?.role !== "architect";
+
   return (
-    <div className="flex h-screen overflow-hidden bg-background">
-      <Sidebar />
-      <main className="flex-1 flex flex-row overflow-hidden relative">
-        <div className="absolute inset-0 bg-gradient-to-tr from-primary/5 via-transparent to-primary/5 pointer-events-none" />
-        <div className="relative flex-1 flex flex-col overflow-hidden">
-          {children}
-        </div>
-        {user && pathname === "/" && (
+    <div className="flex h-screen overflow-hidden bg-background flex-col">
+      {isFreeTier && <FreeTierUpgradeBanner />}
+      <PostCheckoutSuccessModal />
+      <div className="flex flex-1 overflow-hidden">
+        {!isPresentationMode && <Sidebar />}
+        <main className="flex-1 flex flex-row overflow-hidden relative">
+          <div className="absolute inset-0 bg-gradient-to-tr from-primary/5 via-transparent to-primary/5 pointer-events-none" />
+          <div className="relative flex-1 flex flex-col overflow-hidden">
+            {children}
+          </div>
+        {user && pathname === "/" && !isPresentationMode && (
           <aside className="w-[380px] shrink-0 px-10 py-12 space-y-12 overflow-y-auto utility-paradigm z-20 border-l border-border/40 relative">
             {/* Background glass effect */}
             <div className="absolute inset-0 bg-white/40 dark:bg-white/[0.01] backdrop-blur-2xl -z-10" />
@@ -84,6 +94,7 @@ function AppLayout({ children }: { children: React.ReactNode }) {
           </aside>
         )}
       </main>
+    </div>
     </div>
   );
 }

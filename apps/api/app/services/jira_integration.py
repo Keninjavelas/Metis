@@ -193,12 +193,22 @@ h2. Expected Consequences
 
         # Add context-specific labels
         if context:
-            if "patterns" in context:
-                patterns = context.get("patterns", {}).get("patterns", [])
-                for pattern in patterns:
+            raw_patterns = context.get("patterns")
+            if isinstance(raw_patterns, dict):
+                patterns = raw_patterns.get("patterns", [])
+            elif isinstance(raw_patterns, list):
+                patterns = raw_patterns
+            else:
+                patterns = []
+            for pattern in patterns:
+                if isinstance(pattern, dict):
                     pattern_name = pattern.get("name", "").lower().replace(" ", "-")
-                    if pattern_name:
-                        labels.append(f"pattern:{pattern_name}")
+                elif isinstance(pattern, str):
+                    pattern_name = pattern.lower().replace(" ", "-")
+                else:
+                    pattern_name = ""
+                if pattern_name:
+                    labels.append(f"pattern:{pattern_name}")
 
         return labels
 

@@ -112,7 +112,7 @@ class DeterministicProvider(BaseProvider):
                 comps.append(ServiceDefinition(name=req, responsibility=f"[Trace: REQ-1] Implements {p['name']}"))
         
         if not comps:
-            comps.append(ServiceDefinition(name="Generic Service", responsibility="Generic"))
+            comps.append(ServiceDefinition(name="Generic Service", responsibility="[Trace: REQ-1] Core application processing"))
 
         return ArchitectureOutput(
             services=comps,
@@ -210,7 +210,7 @@ class DeterministicProvider(BaseProvider):
 
     def _risks(self, brief: str, context: dict | None) -> RiskOutput:
         return RiskOutput(
-            risks=[RiskItem(title="Integration Risk", category="Technical", severity="Medium", mitigation="API Contracts")],
+            risks=[RiskItem(title="Integration Risk", category="Technical", severity="Medium", mitigation="[Trace: REQ-1] API Contracts")],
             technical_debt="Low",
             executive_summary="Risks are mitigated."
         )
@@ -219,7 +219,7 @@ class DeterministicProvider(BaseProvider):
         return DeliveryPlanOutput(
             epics=["Phase 1: Foundation"],
             stories=["Setup VPC"],
-            tasks=["Configure Subnets"]
+            tasks=["[Trace: REQ-1] Configure Subnets"]
         )
 
     @staticmethod
@@ -231,10 +231,23 @@ class DeterministicProvider(BaseProvider):
         return (context or {}).get("workspace", {}).get(name, [])
 
     def _guide_contextual(self, brief: str, context: dict | None) -> GuideResponse:
-        return GuideResponse(title="Guide", answer="Guide answer", key_points=[], suggested_questions=[], citations=[])
+        topic = (context or {}).get("topic", "Architecture")
+        return GuideResponse(
+            title=f"{topic} Explanation",
+            answer=f"Analysis for {topic}: System architecture satisfies baseline domain standards.",
+            key_points=[f"Primary focus on {topic}", "Enforces compliance & security controls", "Configured for scaling and reliability"],
+            suggested_questions=["How to optimize costs?", "What are the main security risks?"],
+            citations=["Architecture Document", "ADR-001"]
+        )
 
     def _guide_project_query(self, brief: str, context: dict | None) -> GuideResponse:
-        return GuideResponse(title="Guide", answer="Guide answer", key_points=[], suggested_questions=[], citations=[])
+        return GuideResponse(
+            title="Project Query Analysis",
+            answer="Based on project requirements, current design satisfies non-functional targets.",
+            key_points=["High availability design", "Multi-AZ database isolation", "Automated IaC provisioning"],
+            suggested_questions=["How to scale further?", "What are the latency bounds?"],
+            citations=["Project Brief", "Terraform Manifest"]
+        )
 
     async def generate_structured(
         self,

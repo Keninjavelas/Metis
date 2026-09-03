@@ -7,6 +7,8 @@ This transforms Metis from a documentation generator to an infrastructure orches
 
 from typing import Any
 from app.schemas.domain import ArchitectureOutput, RequirementsExtraction
+from app.services.gitops_generator import GitOpsGenerator
+from app.services.rollback_engine import RollbackEngine
 
 
 class TerraformGenerator:
@@ -31,6 +33,26 @@ class TerraformGenerator:
         """
         generator = self.provider_templates.get(provider, self._generate_aws_terraform)
         return generator(architecture, requirements, context)
+
+    def generate_package(
+        self,
+        architecture: ArchitectureOutput,
+        requirements: RequirementsExtraction,
+        provider: str = "aws",
+        project_name: str = "metis-project",
+        context: dict[str, Any] | None = None,
+    ) -> dict[str, str]:
+        """
+        Generates full infrastructure package: main.tf, rollback.tf, and argocd-app.yaml.
+        """
+        main_tf = self.generate(architecture, requirements, provider, context)
+        rollback_tf = RollbackEngine.generate_rollback_tf(main_tf)
+        argocd_manifest = GitOpsGenerator.generate_argocd_app(project_name)
+        return {
+            "main.tf": main_tf,
+            "rollback.tf": rollback_tf,
+            "argocd-app.yaml": argocd_manifest,
+        }
 
     def _generate_aws_terraform(
         self,
@@ -244,10 +266,14 @@ resource "aws_cloudwatch_log_group" "{service_name}" {{
   }}
 }}"""
 
-    def _aws_datastore_block(self, datastore: str) -> str:
-        datastore_name = datastore.lower().replace(" ", "-")
-        if "postgres" in datastore.lower() or "sql" in datastore.lower():
-            return f"""# Datastore: {datastore}
+    def _aws_datastore_block(self, datastore: Any) -> str:
+        if isinstance(datastore, dict):
+            datastore_str = datastore.get("name", str(datastore))
+        else:
+            datastore_str = str(datastore)
+        datastore_name = datastore_str.lower().replace(" ", "-")
+        if "postgres" in datastore_str.lower() or "sql" in datastore_str.lower():
+            return f"""# Datastore: {datastore_str}
 resource "aws_rds_cluster" "{datastore_name}" {{
   engine                = "aurora-postgresql"
   engine_version        = "15.4"
@@ -275,8 +301,8 @@ resource "random_password" "db_password" {{
   special          = true
   override_special = "!#$%&*()-_=+[]{{}}<>?"
 }}"""
-        elif "redis" in datastore.lower():
-            return f"""# Datastore: {datastore}
+        elif "redis" in datastore_str.lower():
+            return f"""# Datastore: {datastore_str}
 resource "aws_elasticache_cluster" "{datastore_name}" {{
   cluster_id           = "${{var.project_name}}-{datastore_name}"
   engine               = "redis"
@@ -293,8 +319,8 @@ resource "aws_elasticache_cluster" "{datastore_name}" {{
   }}
 }}"""
         else:
-            return f"""# Datastore: {datastore}
-# Custom datastore configuration needed for {datastore}"""
+            return f"""# Datastore: {datastore_str}
+# Custom datastore configuration needed for {datastore_str}"""
 
     def _aws_load_balancer_block(self, architecture: ArchitectureOutput) -> str:
         return """# Load Balancer

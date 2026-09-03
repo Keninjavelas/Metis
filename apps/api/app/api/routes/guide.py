@@ -132,6 +132,8 @@ async def explain_project_context(
         is_demo=project.is_demo,
         organization_id=current_user.organization_id,
     )
+    if payload.topic and payload.topic not in response.title:
+        response.title = f"{payload.topic} Explanation"
     return response
 
 

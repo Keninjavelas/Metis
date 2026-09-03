@@ -21,16 +21,19 @@ import { motion } from "framer-motion";
 import { useTheme } from "@/lib/theme-context";
 import { DeployPanel } from "./DeployPanel";
 import { ArchitectureCanvasLoader } from "./ArchitectureCanvasLoader";
+import { EmbedBadgeModal } from "./EmbedBadgeModal";
 
 interface ArtifactCenterProps {
   run: WorkflowRun;
+  presentationMode?: boolean;
 }
 
-export function ArtifactCenter({ run }: ArtifactCenterProps) {
+export function ArtifactCenter({ run, presentationMode = false }: ArtifactCenterProps) {
   const { paradigm } = useTheme();
   const [selectedArtifact, setSelectedArtifact] = useState<Artifact | null>(
     run.artifacts?.find(a => a.file_name === 'architecture.json') || run.artifacts?.[0] || null
   );
+  const [isBadgeModalOpen, setIsBadgeModalOpen] = useState(false);
 
   if (!run.artifacts || run.artifacts.length === 0) {
     return (
@@ -63,6 +66,34 @@ export function ArtifactCenter({ run }: ArtifactCenterProps) {
           </p>
         </div>
       </motion.div>
+    );
+  }
+
+  if (presentationMode) {
+    return (
+      <div className="relative h-[calc(100vh-180px)] min-h-[620px] overflow-hidden rounded-[2rem] border border-border/40 bg-white dark:bg-white/[0.02]">
+        <div className="absolute left-6 top-6 z-20">
+          <Button variant="secondary" size="sm" className="h-10 gap-2 px-4" onClick={() => setIsBadgeModalOpen(true)}>
+            <Hash className="h-4 w-4" /> Embed Badge
+          </Button>
+        </div>
+        <div className="h-full bg-[#0B1020] p-4">
+          {selectedArtifact?.file_name === 'architecture.json' ? (
+            <ArchitectureCanvasLoader artifactId={selectedArtifact.id} projectId={run.project_id} />
+          ) : (
+            <div className="flex h-full items-center justify-center">
+              <Button variant="outline" className="rounded-2xl h-14 px-8 border-white/10 text-white hover:bg-white/5" onClick={() => window.open(getArtifactDownloadUrl(selectedArtifact!.id), '_blank')}>
+                Open in Browser
+              </Button>
+            </div>
+          )}
+        </div>
+        <EmbedBadgeModal
+          isOpen={isBadgeModalOpen}
+          onClose={() => setIsBadgeModalOpen(false)}
+          projectId={run.project_id}
+        />
+      </div>
     );
   }
 
@@ -131,6 +162,9 @@ export function ArtifactCenter({ run }: ArtifactCenterProps) {
             )}>Solution Preview</span>
           </div>
           <div className="flex items-center gap-3">
+            <Button variant="secondary" size="sm" className="h-10 gap-2 px-4" onClick={() => setIsBadgeModalOpen(true)}>
+              <Hash className="h-4 w-4" /> Embed Badge
+            </Button>
             <Button variant="secondary" size="sm" className="h-10 gap-2 px-4" onClick={() => window.open(getArtifactDownloadUrl(selectedArtifact!.id), '_blank')}>
               <ExternalLink className="h-4 w-4" /> View Full
             </Button>
@@ -144,7 +178,7 @@ export function ArtifactCenter({ run }: ArtifactCenterProps) {
 
         <div className="flex-1 p-4 sm:p-10 bg-[#0B1020] relative overflow-hidden flex items-center justify-center">
           {selectedArtifact?.file_name === 'architecture.json' ? (
-            <ArchitectureCanvasLoader artifactId={selectedArtifact.id} />
+            <ArchitectureCanvasLoader artifactId={selectedArtifact.id} projectId={run.project_id} />
           ) : selectedArtifact?.content_type.startsWith('image/') ? (
             <img 
               src={getArtifactDownloadUrl(selectedArtifact.id)} 
@@ -205,6 +239,12 @@ export function ArtifactCenter({ run }: ArtifactCenterProps) {
         {/* Deploy Panel integration */}
         <DeployPanel projectId={run.project_id} />
       </div>
+
+      <EmbedBadgeModal
+        isOpen={isBadgeModalOpen}
+        onClose={() => setIsBadgeModalOpen(false)}
+        projectId={run.project_id}
+      />
     </div>
   );
 }

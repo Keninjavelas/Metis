@@ -41,6 +41,8 @@ import { createProject } from "@/lib/api/projects";
 import { startWorkflow } from "@/lib/api/workflows";
 import { getDemoScenarios, createDemoProject, askAboutDemoScenario } from "@/lib/api/demo";
 import type { GuideResponse } from "@/lib/api/guide";
+import { PresentationMode } from "@/components/PresentationMode";
+import { EmbedBadgeModal } from "@/components/EmbedBadgeModal";
 
 const TEMPLATES = [
   { id: "fintech", label: "FinTech Platform", icon: Database, color: "blue", desc: "PCI-compliant ledgering & fraud detection." },
@@ -121,6 +123,8 @@ export default function Home() {
   const [selectedScenarioId, setSelectedScenarioId] = useState<string | null>(null);
   const [scenarioQuestion, setScenarioQuestion] = useState("");
   const [scenarioGuideResponse, setScenarioGuideResponse] = useState<GuideResponse | null>(null);
+  const [isPresentationOpen, setIsPresentationOpen] = useState(false);
+  const [isEmbedBadgeOpen, setIsEmbedBadgeOpen] = useState(false);
   
   const { data: demoScenarios = [], isLoading: isLoadingScenarios } = useQuery({
     queryKey: ["demo-scenarios"],
@@ -190,14 +194,15 @@ export default function Home() {
             </div>
           </div>
 
-          <div className="flex items-center gap-6 pt-4">
-            <Button size="xl" className="rounded-2xl font-black uppercase tracking-widest px-10 h-16 text-sm shadow-2xl shadow-primary/20" onClick={() => setShowIntake(true)}>
-              <PlusCircle className="h-5 w-5 mr-3" /> Create Project
+          <div className="flex flex-wrap items-center justify-center gap-4 pt-4">
+            <Button size="xl" className="rounded-2xl font-black uppercase tracking-widest px-8 h-16 text-sm shadow-2xl shadow-primary/20" onClick={() => setShowIntake(true)}>
+              <PlusCircle className="h-5 w-5 mr-2" /> Create Project
             </Button>
-            <Button variant="outline" size="xl" className="rounded-2xl font-black uppercase tracking-widest px-10 h-16 text-sm border-border/40 hover:bg-secondary/5" onClick={() => {
-              document.getElementById('demos')?.scrollIntoView({ behavior: 'smooth' });
-            }}>
-              <Search className="h-5 w-5 mr-3" /> Explore Demos
+            <Button variant="outline" size="xl" className="rounded-2xl font-black uppercase tracking-widest px-8 h-16 text-sm border-border/40 hover:bg-secondary/5" onClick={() => setIsPresentationOpen(true)}>
+              <Activity className="h-5 w-5 mr-2 text-primary" /> Live Presentation
+            </Button>
+            <Button variant="outline" size="xl" className="rounded-2xl font-black uppercase tracking-widest px-8 h-16 text-sm border-border/40 hover:bg-secondary/5" onClick={() => setIsEmbedBadgeOpen(true)}>
+              <Sparkles className="h-5 w-5 mr-2 text-amber-500" /> Embed Badges
             </Button>
           </div>
         </section>
@@ -463,6 +468,18 @@ export default function Home() {
           {showIntake && <IntakeWizard onClose={() => setShowIntake(false)} />}
         </AnimatePresence>
       </div>
+
+      {/* Presentation Mode Overlay */}
+      <PresentationMode
+        isOpen={isPresentationOpen}
+        onClose={() => setIsPresentationOpen(false)}
+      />
+
+      {/* Embed Badge Modal */}
+      <EmbedBadgeModal
+        isOpen={isEmbedBadgeOpen}
+        onClose={() => setIsEmbedBadgeOpen(false)}
+      />
     </div>
   );
 }

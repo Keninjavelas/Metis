@@ -5,7 +5,7 @@ Tests that the Jira integration can create tickets and epics.
 """
 
 import pytest
-from unittest.mock import AsyncMock, patch
+from unittest.mock import AsyncMock, MagicMock, patch
 from app.services.jira_integration import create_jira_client
 from app.schemas.domain import ADROutput
 
@@ -50,11 +50,15 @@ async def test_jira_ticket_creation():
         
         with patch('httpx.AsyncClient') as mock_client_class:
             mock_client = AsyncMock()
-            mock_client.post.return_value.json.return_value = {
+            mock_resp = MagicMock()
+            mock_resp.json.return_value = {
                 "key": "TEST-123",
                 "id": "12345",
                 "self": "https://test.atlassian.net/browse/TEST-123",
             }
+            mock_resp.status_code = 201
+            mock_resp.raise_for_status = MagicMock()
+            mock_client.post = AsyncMock(return_value=mock_resp)
             mock_client_class.return_value.__aenter__.return_value = mock_client
             
             result = await client.create_adr_ticket(

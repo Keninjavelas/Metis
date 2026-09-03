@@ -289,3 +289,31 @@ def get_plan_comparison() -> list[dict]:
             }
         )
     return plans
+
+
+class EntitlementError(Exception):
+    """Exception raised when an organization exceeds its tier limits."""
+    pass
+
+
+def check_project_limit(db_or_org, org_or_count=None) -> None:
+    """Check if org project count has reached its subscription limit."""
+    if hasattr(db_or_org, "subscription_tier"):
+        org = db_or_org
+        current_project_count = org_or_count if isinstance(org_or_count, int) else 0
+    else:
+        db = db_or_org
+        org = org_or_count
+        if not org:
+            return
+        from sqlalchemy import func
+        current_project_count = db.scalar(
+            select(func.count(Project.id)).where(Project.organization_id == org.id)
+        ) or 0
+
+    limits = _limits_for(org)
+    max_projects = limits.get("max_projects", 0)
+    if max_projects > 0 and current_project_count >= max_projects:
+        raise EntitlementError(f"Project count {current_project_count} reaches/exceeds limit {max_projects} for tier {org.subscription_tier}")
+
+

@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useParams, useSearchParams, useRouter, usePathname } from "next/navigation";
 import { 
@@ -25,6 +25,7 @@ import {
   Lock,
   Workflow,
   PlusCircle,
+  Play,
   Globe,
   Search,
   ChevronRight,
@@ -40,6 +41,7 @@ import { ArtifactCenter } from "@/components/artifact-center";
 import { MetisGuidePanel, type GuideQuickAction, type GuideRequest } from "@/components/metis-guide-panel";
 import { StreamingConsole } from "@/components/StreamingConsole";
 import { useTheme } from "@/lib/theme-context";
+import { useMetisStore } from "@/lib/store";
 import { cn } from "@/lib/utils";
 
 const TABS = [
@@ -60,14 +62,21 @@ export default function ProjectWorkspace() {
   const pathname = usePathname();
   const router = useRouter();
   const { user } = useTheme();
+  const isPresentationMode = useMetisStore((state) => state.isPresentationMode);
+  const setPresentationMode = useMetisStore((state) => state.setPresentationMode);
   
   const activeTab = searchParams.get("tab") || "overview";
   const runId = searchParams.get("run");
+  const hackathonMode = searchParams.get("hackathon") === "1";
   const projectId = params.id as string;
   const [guideRequest, setGuideRequest] = useState<GuideRequest | null>(null);
   
   const [currentRunId, setCurrentRunId] = useState<string | null>(null);
   const [isRunning, setIsRunning] = useState(false);
+
+  useEffect(() => {
+    return () => setPresentationMode(false);
+  }, [setPresentationMode]);
 
   // Dynamic Tier Filtering
   const visibleTabs = useMemo(() => {
@@ -139,10 +148,17 @@ export default function ProjectWorkspace() {
     setActiveTab("delivery");
   };
 
+  const handleReplayPresentation = () => {
+    const replayRunId = effectiveRunId || currentRunId;
+    if (!replayRunId) return;
+    setCurrentRunId(replayRunId);
+    setIsRunning(true);
+  };
+
   return (
     <div className="flex-1 flex flex-col overflow-hidden">
       {/* Premium Workspace Header */}
-      <header className="px-8 py-6 bg-white/30 dark:bg-white/[0.01] border-b border-border/40 backdrop-blur-xl shrink-0">
+      <header className={cn("px-8 py-6 bg-white/30 dark:bg-white/[0.01] border-b border-border/40 backdrop-blur-xl shrink-0", isPresentationMode && "px-6 py-4")}>
         <div className="max-w-[1800px] mx-auto space-y-5">
           <div className="flex items-start justify-between">
             <div className="space-y-1">
@@ -170,23 +186,37 @@ export default function ProjectWorkspace() {
                 <ScoreItem label="Security" value={riskScore} color="amber" />
               </div>
               <div className="flex gap-4">
-                <Button size="xl" variant="outline" className="rounded-2xl gap-3 font-black uppercase tracking-widest text-xs border-border/40 h-16 px-8">
-                  <History className="h-5 w-5" />
-                  Run History
-                </Button>
-                <Button 
-                  onClick={handleRunPipeline}
-                  disabled={isRunning}
-                  className="rounded-2xl gap-3 font-black uppercase tracking-widest text-xs h-16 px-8 bg-gradient-to-r from-indigo-500 to-violet-600 text-white shadow-xl hover:scale-[1.02] active:scale-[0.98] transition-all"
+                {!isPresentationMode && (
+                  <>
+                    <Button size="xl" variant="outline" className="rounded-2xl gap-3 font-black uppercase tracking-widest text-xs border-border/40 h-16 px-8">
+                      <History className="h-5 w-5" />
+                      Run History
+                    </Button>
+                    <Button 
+                      onClick={handleRunPipeline}
+                      disabled={isRunning}
+                      className="rounded-2xl gap-3 font-black uppercase tracking-widest text-xs h-16 px-8 bg-gradient-to-r from-indigo-500 to-violet-600 text-white shadow-xl hover:scale-[1.02] active:scale-[0.98] transition-all"
+                    >
+                      <Zap className={cn("h-5 w-5", isRunning && "animate-pulse")} />
+                      {isRunning ? 'Running...' : 'Run Pipeline'}
+                    </Button>
+                  </>
+                )}
+                <Button
+                  size="xl"
+                  variant={isPresentationMode ? "primary" : "outline"}
+                  onClick={() => setPresentationMode(!isPresentationMode)}
+                  className="rounded-2xl gap-3 font-black uppercase tracking-widest text-xs h-16 px-8"
                 >
-                  <Zap className={cn("h-5 w-5", isRunning && "animate-pulse")} />
-                  {isRunning ? 'Running...' : 'Run Pipeline'}
+                  <Activity className="h-5 w-5" />
+                  {isPresentationMode ? "Exit Presentation" : "Presentation Mode"}
                 </Button>
               </div>
             </div>
           </div>
 
           {/* Workflow Sequence */}
+          {!isPresentationMode && (
           <div className="hidden lg:flex items-center gap-2 overflow-x-auto pb-4 custom-scrollbar text-[10px] font-black uppercase tracking-widest text-secondary/40 whitespace-nowrap">
             <span className={cn("transition-colors", activeTab === "requirements" ? "text-primary" : "")}>Requirements</span>
             <ChevronRight className="h-3 w-3" />
@@ -210,8 +240,10 @@ export default function ProjectWorkspace() {
             <ChevronRight className="h-3 w-3" />
             <span className={cn("transition-colors", activeTab === "overview" ? "text-primary" : "")}>Traceability</span>
           </div>
+          )}
 
           {/* Navigation Tabs */}
+          {!isPresentationMode && (
           <nav className="flex items-center gap-2 p-1 bg-secondary/5 border border-border/40 rounded-[2rem] w-fit">
             {visibleTabs.map((tab) => (
               <button
@@ -229,38 +261,71 @@ export default function ProjectWorkspace() {
               </button>
             ))}
           </nav>
+          )}
+
+          {isPresentationMode && (
+            <div className="flex items-center justify-between rounded-[2rem] border border-border/40 bg-secondary/5 px-5 py-3">
+              <div className="space-y-1">
+                <p className="text-[10px] font-black uppercase tracking-[0.25em] text-secondary/50">Judge View</p>
+                <p className="text-sm font-bold text-foreground">Canvas-only presentation mode with replay overlay.</p>
+              </div>
+              <Button onClick={handleReplayPresentation} className="gap-2 rounded-2xl">
+                <Play className="h-4 w-4" />
+                Replay Debate
+              </Button>
+            </div>
+          )}
         </div>
       </header>
 
       {/* Workspace Content */}
       <main className="flex-1 overflow-y-auto custom-scrollbar bg-white/50 dark:bg-transparent">
         <div className="max-w-[1800px] mx-auto py-8 px-8">
-          <MetisGuidePanel
-            projectId={projectId}
-            runId={runId ?? undefined}
-            request={guideRequest}
-            quickActions={guideQuickActions}
-            onRunRequest={setGuideRequest}
-          />
+          {!isPresentationMode && (
+            <MetisGuidePanel
+              projectId={projectId}
+              runId={runId ?? undefined}
+              request={guideRequest}
+              quickActions={guideQuickActions}
+              onRunRequest={setGuideRequest}
+            />
+          )}
           
-          {currentRunId && (
+          {currentRunId && !isPresentationMode && (
             <div className="mb-12">
               <StreamingConsole 
                 runId={currentRunId}
                 onComplete={handleStreamComplete}
                 onError={() => setIsRunning(false)}
+                hackathonMode={hackathonMode}
               />
+            </div>
+          )}
+
+          {isPresentationMode && currentRunId && (
+            <div className="pointer-events-none fixed right-6 top-32 z-40 w-[420px]">
+              <div className="pointer-events-auto">
+                <StreamingConsole
+                  runId={currentRunId}
+                  onComplete={handleStreamComplete}
+                  onError={() => setIsRunning(false)}
+                  hackathonMode={hackathonMode}
+                />
+              </div>
             </div>
           )}
 
           <AnimatePresence mode="wait">
             <motion.div
-              key={activeTab}
+              key={isPresentationMode ? "presentation" : activeTab}
               initial={{ opacity: 0, y: 10 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -10 }}
               transition={{ duration: 0.2 }}
             >
+              {isPresentationMode && <ArtifactCenter run={run || { artifacts: [] } as any} presentationMode />}
+              {!isPresentationMode && (
+                <>
               {activeTab === "overview" && <OverviewTab project={project} run={run} onExplain={triggerGuideExplain} />}
               {activeTab === "requirements" && <RequirementsTab project={project} run={run} onExplain={triggerGuideExplain} />}
               {activeTab === "patterns" && <PatternsTab project={project} run={run} onExplain={triggerGuideExplain} />}
@@ -270,6 +335,8 @@ export default function ProjectWorkspace() {
               {activeTab === "cost" && <CostAnalysisTab project={project} run={run} onExplain={triggerGuideExplain} />}
               {activeTab === "decisions" && <DecisionsTab project={project} run={run} onExplain={triggerGuideExplain} />}
               {activeTab === "delivery" && <ArtifactCenter run={run || { artifacts: [] } as any} />}
+                </>
+              )}
             </motion.div>
           </AnimatePresence>
         </div>

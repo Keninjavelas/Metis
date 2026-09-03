@@ -1,0 +1,88 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  # ─────────────────────────────────────────────────────────────────────────────
+  # Backend: lint + test
+  # ─────────────────────────────────────────────────────────────────────────────
+  api:
+    name: API — Lint & Test
+    runs-on: ubuntu-latest
+
+    env:
+      DATABASE_URL: sqlite:///./data/metis.db
+      APP_ENV: test
+      LLM_PROVIDER: deterministic
+      SIMULATION_MODE_ENABLED: "true"
+      JWT_SECRET: ci-test-secret-do-not-use-in-prod
+      ARTIFACT_STORAGE_MODE: local
+      ARTIFACT_DIR: /tmp/metis-artifacts
+      BACKUP_DIR: /tmp/metis-backups
+      WORKFLOW_EXECUTION_MODE: inline
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: apps/api/requirements.txt
+
+      - name: Install dependencies
+        run: pip install -r apps/api/requirements.txt
+        working-directory: .
+
+      - name: Ruff lint
+        run: |
+          pip install ruff
+          ruff check apps/api/app
+        working-directory: .
+
+      - name: Run migrations (SQLite)
+        run: alembic upgrade head
+        working-directory: apps/api
+
+      - name: Run test suite
+        run: python -m pytest tests -x -q --tb=short
+        working-directory: apps/api
+
+  # ─────────────────────────────────────────────────────────────────────────────
+  # Frontend: type-check + lint + build
+  # ─────────────────────────────────────────────────────────────────────────────
+  web:
+    name: Web — Lint & Build
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+          cache-dependency-path: apps/web/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+        working-directory: apps/web
+
+      - name: Lint
+        run: npm run lint
+        working-directory: apps/web
+
+      - name: Production build
+        run: npm run build
+        working-directory: apps/web
+        env:
+          NEXT_PUBLIC_API_BASE_URL: http://localhost:8000
+          NEXT_PUBLIC_APP_URL: http://localhost:3000

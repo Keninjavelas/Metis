@@ -1,0 +1,20 @@
+{
+  "status": "SUCCESS",
+  "brief": "Build a payment processing system on AWS with PCI-DSS",
+  "architecture": {
+    "deployment_model": "container",
+    "scaling_strategy": "Horizontal auto-scaling",
+    "provider": "aws",
+    "services": [
+      "API Gateway",
+      "Payment Service",
+      "Auth Service"
+    ],
+    "datastores": [
+      "PostgreSQL Aurora",
+      "Redis Cache"
+    ]
+  },
+  "terraform_generated": true,
+  "gitops_manifest_generated": true
+}

@@ -1,9 +1,9 @@
-import { test, expect } from '@playwright/test';
+import { test, expect, type Page } from '@playwright/test';
 import path from 'path';
 import fs from 'fs';
 
 // Helper to save screenshot
-const saveAsset = async (page, name) => {
+const saveAsset = async (page: Page, name: string) => {
   const dir = path.resolve(__dirname, '../../../assets');
   if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
   await page.screenshot({ path: path.join(dir, `${name}.png`), fullPage: true });

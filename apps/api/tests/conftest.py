@@ -1,5 +1,13 @@
 import pytest
 import asyncio
+import sys
+from pathlib import Path
+
+# Ensure repository root is on sys.path so `app` package imports work during tests
+# Add the apps/api directory to sys.path so `import app` resolves to apps/api/app
+apps_api_dir = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(apps_api_dir))
+
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 from app.db.session import Base
@@ -17,6 +25,7 @@ def event_loop():
 
 @pytest.fixture(scope="session")
 def engine():
+    Path("./data").mkdir(parents=True, exist_ok=True)
     engine = create_engine(TEST_DATABASE_URL, connect_args={"check_same_thread": False})
     Base.metadata.create_all(bind=engine)
     yield engine

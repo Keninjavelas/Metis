@@ -1,3 +1,4 @@
+from typing import Any
 from pydantic import BaseModel, Field
 
 
@@ -26,11 +27,12 @@ class ServiceDefinition(BaseModel):
 
 
 class ArchitectureOutput(BaseModel):
-    services: list[ServiceDefinition] = Field(default_factory=list)
-    datastores: list[str] = Field(default_factory=list)
-    apis: list[str] = Field(default_factory=list)
-    deployment_model: str
-    scaling_strategy: str
+    services: list[Any] = Field(default_factory=list)
+    datastores: list[Any] = Field(default_factory=list)
+    apis: list[Any] = Field(default_factory=list)
+    deployment_model: str = "container"
+    scaling_strategy: str = "Horizontal scaling with auto-scaling"
+    infrastructure_provider: str = "aws"
 
 
 class RiskItem(BaseModel):

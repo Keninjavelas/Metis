@@ -7,22 +7,33 @@ from app.api.routes import (
     artifacts,
     auth,
     benchmarks,
+    badges,
+    collab,
     cost_estimator,
     dashboard,
     demo,
     deploy,
+    feedback,
+    guardian,
     guide,
+    hackathon,
     health,
     integrations,
     oauth,
     organizations,
     patterns,
+    plugins,
+    pricing,
     projects,
     providers,
+    snapshots,
     reviews,
     search,
+    sessions,
     stream,
     subscriptions,
+    team,
+    telemetry,
     workflow_runs,
 )
 
@@ -82,6 +93,12 @@ app.include_router(projects.router)
 app.include_router(workflow_runs.router)
 app.include_router(reviews.router)
 app.include_router(subscriptions.router)
+app.include_router(team.router)
+app.include_router(team.legacy_router)
+app.include_router(pricing.router)
+app.include_router(guardian.router)
+app.include_router(guardian.legacy_router)
+app.include_router(collab.router)
 app.include_router(guide.router)
 app.include_router(artifacts.router)
 app.include_router(providers.router)
@@ -92,3 +109,10 @@ app.include_router(patterns.router)
 app.include_router(cost_estimator.router)
 app.include_router(stream.router)
 app.include_router(deploy.router)
+app.include_router(plugins.router)
+app.include_router(snapshots.router)
+app.include_router(badges.router)
+app.include_router(hackathon.router)
+app.include_router(sessions.router)
+app.include_router(telemetry.router)
+app.include_router(feedback.router)

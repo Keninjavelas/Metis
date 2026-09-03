@@ -58,6 +58,15 @@ class Settings(BaseSettings):
         default_factory=lambda: [".pdf", ".docx", ".txt", ".md"]
     )
 
+    # ---- Lemon Squeezy Payments ----
+    lemonsqueezy_api_key: str | None = None
+    lemonsqueezy_webhook_secret: str | None = None
+    lemonsqueezy_store_id: str | None = None
+    lemonsqueezy_pro_product_id: str | None = None
+    lemonsqueezy_team_product_id: str | None = None
+    lemonsqueezy_pro_variant_id: str | None = None
+    lemonsqueezy_team_variant_id: str | None = None
+
     # ---- Trust proxy for X-Forwarded-For (Phase A) ----
     trust_proxy_headers: bool = False
 
@@ -77,6 +86,10 @@ class Settings(BaseSettings):
         env_file_encoding="utf-8",
         extra="ignore",
     )
+
+    # Guardian settings
+    guardian_interval_hours: int = 24
+    guardian_max_input_tokens: int = 1000
 
     @property
     def artifact_directory(self) -> Path:

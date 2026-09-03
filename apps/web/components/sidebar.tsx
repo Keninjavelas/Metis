@@ -14,14 +14,15 @@ import {
   Building2,
   Settings, 
   BookOpen, 
-  HelpCircle,
   Boxes,
+  Puzzle,
   ChevronDown,
   ChevronRight,
   Clock,
   ClipboardCheck,
   TrendingUp,
-  LogOut
+  LogOut,
+  HelpCircle
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { fetchProjects } from "@/lib/api";
@@ -40,6 +41,11 @@ const ADVANCED_ITEMS = [
   { label: "Threat Modeling", icon: ShieldCheck, href: "/threat-models" },
   { label: "Cost & Efficiency", icon: TrendingUp, href: "/cost-analysis" },
   { label: "Organization Hub", icon: Building2, href: "/organizations" },
+  { label: "Team Settings", icon: Users, href: "/settings/team" },
+  { label: "Guardian Settings", icon: ShieldCheck, href: "/settings/guardian" },
+  { label: "Plugin Marketplace", icon: Puzzle, href: "/plugins" },
+  { label: "Billing & Subscriptions", icon: Settings, href: "/settings/billing" },
+  { label: "Pricing & Plans", icon: TrendingUp, href: "/pricing" },
   { label: "Quality Center", icon: ShieldCheck, href: "/benchmarks" },
   { label: "Knowledge Base", icon: BookOpen, href: "/organizations/knowledge" },
   { label: "Compliance Center", icon: ShieldCheck, href: "/compliance" },
@@ -52,13 +58,19 @@ const BOTTOM_ITEMS = [
 function UserInfo() {
   const { user, logout } = useTheme();
   if (!user) return null;
+  const roleBadge = user.role ? user.role.toUpperCase() : "PRO";
   return (
-    <div className="flex items-center gap-3 px-3 py-3 mt-2">
-      <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary/10 text-primary text-xs font-black">
+    <div className="flex items-center gap-3 px-3 py-3 mt-2 border-t border-border/40 pt-4">
+      <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary/10 text-primary text-xs font-black shrink-0">
         {user.full_name.charAt(0).toUpperCase()}
       </div>
       <div className="flex-1 min-w-0">
-        <p className="text-sm font-bold text-foreground truncate">{user.full_name}</p>
+        <div className="flex items-center gap-1.5">
+          <p className="text-sm font-bold text-foreground truncate">{user.full_name}</p>
+          <span className="text-[9px] font-extrabold px-1.5 py-0.5 rounded bg-primary/10 text-primary border border-primary/20">
+            {roleBadge}
+          </span>
+        </div>
         <p className="text-[10px] text-secondary/60 truncate">{user.email}</p>
       </div>
       <button

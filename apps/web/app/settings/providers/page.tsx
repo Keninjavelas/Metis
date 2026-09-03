@@ -1,13 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { 
   Server, 
-  Key, 
   BrainCircuit, 
-  CheckCircle2, 
-  AlertCircle, 
   Trash2, 
   Save, 
   Activity,
@@ -22,6 +19,11 @@ import { cn } from "@/lib/utils";
 
 export default function ProvidersSettings() {
   const queryClient = useQueryClient();
+  const [formData, setFormData] = useState({
+    endpoint_url: "",
+    model_name: "",
+    api_key: "",
+  });
   
   const { data: providers = [], isLoading } = useQuery({
     queryKey: ["providers"],
@@ -35,11 +37,29 @@ export default function ProvidersSettings() {
   });
 
   const [activeForm, setActiveForm] = useState<string | null>(null);
-  const [formData, setFormData] = useState({ endpoint_url: "", model_name: "", api_key: "" });
+  const [localStorageKeys, setLocalStorageKeys] = useState<Record<string, string>>({});
+
+  useEffect(() => {
+    if (typeof window !== "undefined") {
+      const savedKeys = {
+        openai: localStorage.getItem("metis_byok_openai") || "",
+        anthropic: localStorage.getItem("metis_byok_anthropic") || "",
+        gemini: localStorage.getItem("metis_byok_gemini") || "",
+      };
+      setLocalStorageKeys(savedKeys);
+    }
+  }, []);
 
   const saveMutation = useMutation({
     mutationFn: saveProvider,
-    onSuccess: () => {
+    onSuccess: (_, variables) => {
+      if (typeof window !== "undefined" && variables.api_key) {
+        localStorage.setItem(`metis_byok_${variables.provider_name}`, variables.api_key);
+        setLocalStorageKeys((prev) => ({
+          ...prev,
+          [variables.provider_name]: variables.api_key ?? "",
+        }));
+      }
       queryClient.invalidateQueries({ queryKey: ["providers"] });
       setActiveForm(null);
       runTest();

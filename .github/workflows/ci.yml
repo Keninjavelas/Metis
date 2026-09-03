@@ -41,10 +41,12 @@ jobs:
         working-directory: .
 
       - name: Ruff lint
-        run: |
-          pip install ruff
-          ruff check apps/api/app
-        working-directory: .
+        run: ruff check app
+        working-directory: apps/api
+
+      - name: Create data directory for SQLite
+        run: mkdir -p data
+        working-directory: apps/api
 
       - name: Run migrations (SQLite)
         run: alembic upgrade head

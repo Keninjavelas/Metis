@@ -72,17 +72,16 @@ jobs:
         with:
           node-version: "20"
 
+      # The repo uses npm workspaces — install and run commands from the root
+      # so the root package-lock.json is used by npm ci.
       - name: Install dependencies
         run: npm ci
-        working-directory: apps/web
 
       - name: Lint
-        run: npm run lint
-        working-directory: apps/web
+        run: npm run lint --workspace web
 
       - name: Production build
-        run: npm run build
-        working-directory: apps/web
+        run: npm run build --workspace web
         env:
           NEXT_PUBLIC_API_BASE_URL: http://localhost:8000
           NEXT_PUBLIC_APP_URL: http://localhost:3000

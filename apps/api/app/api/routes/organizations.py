@@ -5,7 +5,7 @@ from sqlalchemy.orm import selectinload
 
 from app.api.deps import get_current_user
 from app.db.session import get_db
-from app.models.entities import Organization, User, UserRole, SubscriptionTier
+from app.models.entities import Organization, SubscriptionTier, User, UserRole
 from app.schemas.api import OrganizationRead, UserRead
 from app.services import audit, entitlements
 from app.services.auth import hash_password

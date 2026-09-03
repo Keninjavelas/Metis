@@ -5,8 +5,10 @@ Turns Architecture Decision Records into Jira tickets with one click.
 This makes Metis artifacts actionable in existing workflows.
 """
 
-import httpx
 from typing import Any
+
+import httpx
+
 from app.schemas.domain import ADROutput
 
 
@@ -100,7 +102,7 @@ class JiraIntegration:
             response.raise_for_status()
             epic_data = response.json()
             epic_key = epic_data["key"]
-            epic_id = epic_data["id"]
+            epic_data["id"]
 
         # Create child tickets for each ADR
         child_tickets = []

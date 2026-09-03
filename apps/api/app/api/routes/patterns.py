@@ -14,8 +14,8 @@ from app.db.session import get_db
 from app.models.entities import ArchitecturePattern, User, UserRole
 from app.schemas.api import ArchitecturePatternCreate, ArchitecturePatternRead
 from app.services import audit
-from app.services.pattern_engine import engine as pattern_engine
 from app.services.feedback_moderator import get_moderator
+from app.services.pattern_engine import engine as pattern_engine
 
 router = APIRouter(prefix="/patterns", tags=["patterns"])
 
@@ -188,7 +188,6 @@ async def record_pattern_feedback(
     - Global adjustments are made weekly via batch processing (statistically significant)
     - Outliers are rejected to prevent gaming
     """
-    from app.schemas.domain import RequirementsExtraction
     
     # Get the feedback moderator
     moderator = get_moderator(db)

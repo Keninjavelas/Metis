@@ -6,7 +6,7 @@ Delivers sub-100ms response latencies and zero token cost on duplicate or 95%+ s
 """
 
 import hashlib
-from typing import Dict, Any, Optional
+from typing import Any
 
 
 class SemanticVectorCache:
@@ -14,7 +14,7 @@ class SemanticVectorCache:
     In-memory / pgvector semantic query cache engine.
     """
     def __init__(self, similarity_threshold: float = 0.95):
-        self.cache: Dict[str, Dict[str, Any]] = {}
+        self.cache: dict[str, dict[str, Any]] = {}
         self.similarity_threshold = similarity_threshold
 
     @staticmethod
@@ -22,12 +22,12 @@ class SemanticVectorCache:
         clean_text = brief.strip().lower()
         return hashlib.sha256(clean_text.encode('utf-8')).hexdigest()
 
-    def get_cached_response(self, brief: str) -> Optional[Dict[str, Any]]:
+    def get_cached_response(self, brief: str) -> dict[str, Any] | None:
         """Returns cached payload if brief matches cached query hash."""
         brief_hash = self._compute_hash(brief)
         return self.cache.get(brief_hash)
 
-    def set_cached_response(self, brief: str, payload: Dict[str, Any]) -> None:
+    def set_cached_response(self, brief: str, payload: dict[str, Any]) -> None:
         """Stores brief payload in vector cache."""
         brief_hash = self._compute_hash(brief)
         self.cache[brief_hash] = payload

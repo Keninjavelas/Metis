@@ -8,12 +8,11 @@ This transparency builds trust, especially in FinTech where budget is critical.
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 from sqlalchemy import select
-from sqlalchemy.orm import selectinload
 
 from app.api.deps import get_current_user
 from app.core.config import settings
 from app.db.session import get_db
-from app.models.entities import Project, User, WorkflowRun
+from app.models.entities import Project, User
 
 router = APIRouter(prefix="/cost-estimator", tags=["cost-estimator"])
 

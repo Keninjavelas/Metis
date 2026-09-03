@@ -65,7 +65,7 @@ async def stream_pipeline_run(
             )
             await stream_queue.put({"type": "complete", "content": "Pipeline execution finished successfully."})
         except Exception as exc:
-            await stream_queue.put({"type": "error", "content": f"Pipeline crashed: {str(exc)}"})
+            await stream_queue.put({"type": "error", "content": f"Pipeline crashed: {exc!s}"})
 
     asyncio.create_task(run_pipeline())
 

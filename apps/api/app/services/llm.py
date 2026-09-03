@@ -7,36 +7,35 @@ from typing import Any
 
 import httpx
 from pydantic import BaseModel
-from sqlalchemy.orm import Session
 from sqlalchemy import select
+from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.models.entities import ProviderConfiguration
-from app.services.encryption import decrypt
-from app.services.pattern_engine import engine as pattern_engine
 from app.schemas.domain import (
+    ADROutput,
+    AlternativesOutput,
+    ArchitectureHealthScores,
+    ArchitectureOption,
     ArchitectureOutput,
+    ArchitectureReviewOutput,
+    CloudCostEstimate,
     ComplianceFrameworkOutput,
     ComplianceOutput,
+    CostBreakdown,
+    CostModelingOutput,
     DeliveryPlanOutput,
+    GuideResponse,
+    PatternSelectionOutput,
     RequirementsExtraction,
     RiskItem,
     RiskOutput,
-    ArchitectureReviewOutput,
-    AlternativesOutput,
-    CostModelingOutput,
-    ThreatModelOutput,
-    ADROutput,
-    ArchitectureHealthScores,
-    ArchitectureOption,
-    CloudCostEstimate,
-    CostBreakdown,
-    ThreatItem,
-    GuideResponse,
     ServiceDefinition,
-    DomainPattern,
-    PatternSelectionOutput,
+    ThreatItem,
+    ThreatModelOutput,
 )
+from app.services.encryption import decrypt
+from app.services.pattern_engine import engine as pattern_engine
 
 
 def _sentences(text: str) -> list[str]:
@@ -87,7 +86,7 @@ class DeterministicProvider(BaseProvider):
         return "generic"
 
     def _requirements(self, brief: str) -> RequirementsExtraction:
-        scenario = self._get_scenario(brief)
+        self._get_scenario(brief)
         # Default mock to satisfy benchmarks
         return RequirementsExtraction(
             functional_requirements=["Functional Req 1", "Functional Req 2"],
@@ -103,7 +102,7 @@ class DeterministicProvider(BaseProvider):
         return pattern_engine.select_patterns(requirements)
 
     def _architecture(self, brief: str, context: dict | None) -> ArchitectureOutput:
-        scenario = self._get_scenario(brief)
+        self._get_scenario(brief)
         # To show pattern adherence, we pull from the pattern required components
         patterns = (context or {}).get("patterns", {}).get("patterns", [])
         comps = []
@@ -147,7 +146,7 @@ class DeterministicProvider(BaseProvider):
             )
 
     def _cost_modeling(self, brief: str, context: dict | None) -> CostModelingOutput:
-        scenario = self._get_scenario(brief)
+        self._get_scenario(brief)
         patterns = (context or {}).get("patterns", {}).get("patterns", [])
         drivers = [f"Managed service for {p.get('required_components', [''])[0]}" for p in patterns if p.get("required_components")]
         

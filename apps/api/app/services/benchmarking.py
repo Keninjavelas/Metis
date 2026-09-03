@@ -1,14 +1,14 @@
 import json
+import re
 from datetime import UTC, datetime
 
 from sqlalchemy.orm import Session
 
-from app.models.entities import BenchmarkRun, Organization, Project, WorkflowRun
+from app.core.config import settings
+from app.models.entities import BenchmarkRun, Project
 from app.services.demo_scenarios import get_demo_scenario_by_id
 from app.workflows.orchestrator import execute_workflow
-from app.core.config import settings
 
-import re
 
 def evaluate_quality(agent_outputs: dict, mock_score_override: float | None = None) -> dict:
     """

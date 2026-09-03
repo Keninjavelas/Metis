@@ -1,9 +1,7 @@
 """FastAPI dependencies: authentication, org scoping, audit context."""
 from __future__ import annotations
 
-from datetime import UTC, datetime
-
-from fastapi import Depends, Header, HTTPException, Request, status
+from fastapi import Depends, HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
@@ -53,7 +51,7 @@ def get_current_user(
     user = db.scalar(
         select(User)
         .options(selectinload(User.organization))
-        .where(User.role == UserRole.ADMIN, User.is_active == True)  # noqa: E712
+        .where(User.role == UserRole.ADMIN, User.is_active == True)
         .order_by(User.created_at)
     )
     if user:

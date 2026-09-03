@@ -6,7 +6,7 @@ missing ADRs, requirements briefs, and Mermaid architecture diagrams from legacy
 """
 
 import re
-from typing import Dict, Any, List
+from typing import Any
 
 
 class ReverseIaCIngestionEngine:
@@ -15,7 +15,7 @@ class ReverseIaCIngestionEngine:
     """
 
     @staticmethod
-    def parse_hcl_resources(terraform_code: str) -> List[Dict[str, str]]:
+    def parse_hcl_resources(terraform_code: str) -> list[dict[str, str]]:
         """Parses resource blocks from raw Terraform HCL."""
         pattern = r'resource\s+"([^"]+)"\s+"([^"]+)"'
         matches = re.findall(pattern, terraform_code)
@@ -25,7 +25,7 @@ class ReverseIaCIngestionEngine:
         return resources
 
     @classmethod
-    def reverse_engineer_architecture(cls, terraform_code: str) -> Dict[str, Any]:
+    def reverse_engineer_architecture(cls, terraform_code: str) -> dict[str, Any]:
         """
         Reverse-engineers project brief, ADRs, and diagram definitions from Terraform code.
         """

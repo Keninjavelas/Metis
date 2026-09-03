@@ -5,7 +5,7 @@ Ingests PagerDuty/Sentry post-mortems, maps outages to affected architecture
 components, and automatically generates ADR "Lessons Learned" updates.
 """
 
-from typing import Dict, Any, List
+from typing import Any
 
 
 class IncidentCorrelationEngine:
@@ -17,9 +17,9 @@ class IncidentCorrelationEngine:
     def correlate_incident(
         incident_id: str,
         title: str,
-        affected_services: List[str],
+        affected_services: list[str],
         root_cause: str
-    ) -> Dict[str, Any]:
+    ) -> dict[str, Any]:
         """
         Processes an incident report and synthesizes an ADR update snippet.
         """

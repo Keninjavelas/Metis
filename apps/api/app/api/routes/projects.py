@@ -2,7 +2,7 @@ from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, Uplo
 from sqlalchemy import select
 from sqlalchemy.orm import selectinload
 
-from app.api.deps import get_current_user, get_user_organization
+from app.api.deps import get_current_user
 from app.db.session import get_db
 from app.models.entities import Organization, Project, User, UserRole, WorkflowRun
 from app.schemas.api import ProjectRead

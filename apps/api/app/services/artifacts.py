@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import json
-import math
 import zipfile
 from pathlib import Path
 from textwrap import wrap
@@ -10,18 +9,21 @@ from typing import Any
 from docx import Document
 from PIL import Image, ImageDraw, ImageFont
 from pptx import Presentation
-from pptx.util import Inches, Pt
 from reportlab.lib.pagesizes import letter
 from reportlab.pdfgen import canvas
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.models.entities import Artifact, WorkflowRun
-from app.schemas.domain import ArchitectureOutput, ComplianceOutput, DeliveryPlanOutput, RequirementsExtraction, RiskOutput
+from app.schemas.domain import (
+    ArchitectureOutput,
+    ComplianceOutput,
+    DeliveryPlanOutput,
+    RequirementsExtraction,
+    RiskOutput,
+)
 from app.services.storage import StorageService
 from app.services.terraform_generator import generator as terraform_generator
-from app.services.terraform_validator import validator as terraform_validator
-from app.services.terraform_remediation import remediation_engine
 
 
 class ArtifactService:
@@ -153,7 +155,7 @@ class ArtifactService:
     def _write_pdf(self, run_dir: Path, workflow_run: WorkflowRun, project_name: str, payload: dict[str, Any]) -> Artifact:
         path = run_dir / "metis-report.pdf"
         pdf = canvas.Canvas(str(path), pagesize=letter)
-        width, height = letter
+        _width, height = letter
         y = height - 50
 
         def write_line(text: str, *, size: int = 11, gap: int = 18) -> None:
@@ -317,7 +319,7 @@ variable "project_name" {{
 """
 
     def _generate_terraform_readme(self, project_name: str, validation_warnings: str | None = None, remediation_suggestions: dict | None = None) -> str:
-        return f"""# Terraform Deployment for {project_name}
+        readme_tf = f"""# Terraform Deployment for {project_name}
 
 This directory contains Terraform configuration to deploy the architecture designed by Metis.
 
@@ -403,7 +405,7 @@ Metis identified {len(remediation_suggestions['remediations'])} issue(s) that ca
 """
             for remediation in remediation_suggestions["remediations"]:
                 readme_tf += f"- **{remediation['issue']}**: {remediation['suggestion']}\n"
-            
+
             readme_tf += """
 To apply these fixes, use the remediation API endpoint or manually update the Terraform code.
 """

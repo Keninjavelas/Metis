@@ -1,6 +1,7 @@
 import json
 import logging
-from typing import Dict, Any, List
+from typing import Any
+
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 
 from app.services.collab_hub import collab_hub_instance
@@ -11,7 +12,7 @@ router = APIRouter(prefix="", tags=["collaboration"])
 
 # Store connected user presences per project
 # project_id -> { connection_id: { user_id, user_name, color, cursor } }
-_PRESENCE_STORE: Dict[str, Dict[WebSocket, Dict[str, Any]]] = {}
+_PRESENCE_STORE: dict[str, dict[WebSocket, dict[str, Any]]] = {}
 
 
 @router.websocket("/ws/collab/{project_id}")

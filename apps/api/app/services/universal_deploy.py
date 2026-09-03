@@ -2,10 +2,13 @@ import asyncio
 import json
 import os
 import tempfile
-from typing import Dict, AsyncGenerator
+from typing import AsyncGenerator
+
 from sqlalchemy import select
 from sqlalchemy.orm import Session
-from app.models.entities import WorkflowRun, Artifact
+
+from app.models.entities import Artifact, WorkflowRun
+
 
 class UniversalDeployService:
     PROVIDER_TEMPLATES = {
@@ -72,10 +75,10 @@ provider "docker" {
             raise ValueError(f"No main.tf artifact found in workflow run {workflow_run.id}")
 
         # Read the file
-        with open(artifact.file_path, 'r', encoding='utf-8') as f:
+        with open(artifact.file_path, encoding='utf-8') as f:
             return f.read()
 
-    def _build_variables(self, cloud: str, user_creds: Dict[str, str] | None) -> Dict[str, str]:
+    def _build_variables(self, cloud: str, user_creds: dict[str, str] | None) -> dict[str, str]:
         user_creds = user_creds or {}
         if cloud == "aws":
             return {
@@ -94,7 +97,7 @@ provider "docker" {
             "Terraform has been successfully initialized!",
             "Acquiring state lock. This may take a few moments...",
             "Refreshing Terraform state in-memory...",
-            f"Plan: 4 to add, 0 to change, 0 to destroy.",
+            "Plan: 4 to add, 0 to change, 0 to destroy.",
             f"{target_cloud}_instance.app: Creating...",
             f"{target_cloud}_instance.app: Still creating... [10s elapsed]",
             f"{target_cloud}_network.vpc: Creation complete after 12s",
@@ -110,7 +113,7 @@ provider "docker" {
         await asyncio.sleep(1.0)
         yield json.dumps({"type": "complete", "content": "Deploy complete. App is live.", "url": "/success"})
 
-    async def deploy(self, project_id: str, target_cloud: str, db: Session, user_creds: Dict[str, str] = None) -> AsyncGenerator[str, None]:
+    async def deploy(self, project_id: str, target_cloud: str, db: Session, user_creds: dict[str, str] = None) -> AsyncGenerator[str, None]:
         try:
             base_tf = await self.get_terraform_code(project_id, db)
         except Exception as e:
@@ -141,11 +144,11 @@ provider "docker" {
                     stdout=asyncio.subprocess.PIPE,
                     stderr=asyncio.subprocess.PIPE
                 )
-                stdout, stderr = await init_proc.communicate()
+                _stdout, _stderr = await init_proc.communicate()
                 
                 if init_proc.returncode != 0:
                     # Terraform failed or not found, fallback to simulation for demo purposes
-                    yield json.dumps({"message": f"⚠️ Terraform init failed or missing. Falling back to simulated deployment sequence for demo."})
+                    yield json.dumps({"message": "⚠️ Terraform init failed or missing. Falling back to simulated deployment sequence for demo."})
                     async for msg in self._simulate_deploy(target_cloud):
                         yield msg
                     return
@@ -182,4 +185,4 @@ provider "docker" {
                 async for msg in self._simulate_deploy(target_cloud):
                     yield msg
             except Exception as e:
-                yield json.dumps({"message": f"❌ Unexpected error during deployment: {str(e)}"})
+                yield json.dumps({"message": f"❌ Unexpected error during deployment: {e!s}"})

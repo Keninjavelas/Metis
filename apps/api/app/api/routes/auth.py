@@ -166,7 +166,7 @@ def signup(
     )
     db.add(user)
     db.flush()
-    raw, hashed = generate_opaque_token()
+    _raw, hashed = generate_opaque_token()
     user.email_verification_token_hash = hashed
     user.email_verification_expires_at = datetime.now(UTC) + timedelta(
         minutes=settings.email_verification_token_minutes
@@ -253,7 +253,7 @@ def request_password_reset(
     """
     user = db.scalar(select(User).where(User.email == payload.email))
     if user:
-        raw, hashed = generate_opaque_token()
+        _raw, hashed = generate_opaque_token()
         user.password_reset_token_hash = hashed
         user.password_reset_expires_at = datetime.now(UTC) + timedelta(
             minutes=settings.password_reset_token_minutes

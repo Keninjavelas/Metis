@@ -1,14 +1,15 @@
-from sqlalchemy.orm import Session
-from sqlalchemy import select
-from typing import List, Dict, Any
 import math
+from typing import Any
 
-from app.models.entities import KnowledgeChunk, Project, WorkflowRun
-from app.services.encryption import decrypt
-from app.core.config import settings
 import httpx
+from sqlalchemy import select
+from sqlalchemy.orm import Session
 
-def embed_text(text: str) -> List[float]:
+from app.core.config import settings
+from app.models.entities import KnowledgeChunk, WorkflowRun
+
+
+def embed_text(text: str) -> list[float]:
     """
     Generate embeddings for text.
     Uses OpenAI if configured, otherwise falls back to a deterministic dummy embedding.
@@ -40,7 +41,7 @@ def embed_text(text: str) -> List[float]:
     return embedding
 
 
-def cosine_similarity(v1: List[float], v2: List[float]) -> float:
+def cosine_similarity(v1: list[float], v2: list[float]) -> float:
     if not v1 or not v2 or len(v1) != len(v2):
         return 0.0
     dot_product = sum(a * b for a, b in zip(v1, v2))
@@ -112,7 +113,7 @@ def ingest_project_artifacts(db: Session, organization_id: str, project_id: str)
     db.commit()
 
 
-def search_knowledge(db: Session, organization_id: str, query: str, top_k: int = 5) -> List[Dict[str, Any]]:
+def search_knowledge(db: Session, organization_id: str, query: str, top_k: int = 5) -> list[dict[str, Any]]:
     """
     Performs semantic search across the organization's knowledge chunks.
     Simulates pgvector locally using in-memory cosine similarity.

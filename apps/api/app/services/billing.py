@@ -5,7 +5,8 @@ Provides Stripe checkout session creation, customer portal session redirects,
 and webhook processing to handle tier upgrades (Free -> Pro -> Enterprise).
 """
 
-from typing import Dict, Any, Optional
+from typing import Any
+
 from app.models.entities import SubscriptionTier
 
 
@@ -21,7 +22,7 @@ class StripeBillingService:
         target_tier: str,
         success_url: str = "http://localhost:3000/success",
         cancel_url: str = "http://localhost:3000/pricing"
-    ) -> Dict[str, Any]:
+    ) -> dict[str, Any]:
         """
         Creates a mock/real Stripe checkout session URL.
         """
@@ -34,7 +35,7 @@ class StripeBillingService:
         }
 
     @staticmethod
-    def create_portal_session(customer_id: str, return_url: str = "http://localhost:3000/settings/billing") -> Dict[str, Any]:
+    def create_portal_session(customer_id: str, return_url: str = "http://localhost:3000/settings/billing") -> dict[str, Any]:
         """
         Creates Stripe Customer Portal session URL.
         """
@@ -43,7 +44,7 @@ class StripeBillingService:
         }
 
     @classmethod
-    def handle_webhook_event(cls, event_type: str, payload: Dict[str, Any]) -> Dict[str, Any]:
+    def handle_webhook_event(cls, event_type: str, payload: dict[str, Any]) -> dict[str, Any]:
         """
         Processes Stripe webhooks (e.g. checkout.session.completed).
         """

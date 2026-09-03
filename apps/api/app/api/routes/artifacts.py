@@ -3,13 +3,12 @@ from pathlib import Path
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from fastapi.responses import FileResponse
 from sqlalchemy import select
-from sqlalchemy.orm import selectinload
 
 from app.api.deps import get_current_user
 from app.db.session import get_db
-from app.models.entities import Artifact, Project, User, UserRole, WorkflowRun
+from app.models.entities import Artifact, Project, User, WorkflowRun
 from app.schemas.api import ArtifactRead
-from app.services import audit, entitlements
+from app.services import audit
 
 router = APIRouter(prefix="/artifacts", tags=["artifacts"])
 

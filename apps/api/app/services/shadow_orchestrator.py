@@ -8,7 +8,7 @@ Logs comparative diffs for quality evaluation and dark launching.
 
 import asyncio
 import logging
-from typing import Dict, Any, Optional
+from typing import Any
 
 logger = logging.getLogger("metis.shadow_orchestrator")
 
@@ -21,7 +21,7 @@ class ShadowOrchestrator:
     @staticmethod
     async def run_shadow_evaluation(
         project_id: str,
-        primary_output: Dict[str, Any],
+        primary_output: dict[str, Any],
         experimental_prompt_version: str = "v2_candidate"
     ) -> None:
         """

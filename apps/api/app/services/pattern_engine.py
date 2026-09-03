@@ -10,6 +10,7 @@ Includes a feedback loop for learning from successful architectures.
 
 from dataclasses import dataclass
 from typing import Any
+
 from app.schemas.domain import (
     DomainPattern,
     PatternSelectionOutput,

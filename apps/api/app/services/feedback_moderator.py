@@ -7,12 +7,10 @@ and ensure statistically significant weight adjustments.
 Implements tenant-aware feedback and outlier rejection.
 """
 
-from datetime import datetime, timedelta
+from datetime import datetime
 from typing import Any
-from sqlalchemy.orm import Session
-from sqlalchemy import select, func
 
-from app.models.entities import User, Organization
+from sqlalchemy.orm import Session
 
 
 class FeedbackModerator:

@@ -5,7 +5,7 @@ Ingests observability metrics (Prometheus/Datadog/CloudWatch) and maps real-time
 application telemetry onto the architecture graph (e.g., detecting low cache hit ratios).
 """
 
-from typing import Dict, Any, List
+from typing import Any
 
 
 class UnifiedStateGraph:
@@ -14,7 +14,7 @@ class UnifiedStateGraph:
     """
 
     @staticmethod
-    def ingest_metrics(raw_metrics: List[Dict[str, Any]]) -> Dict[str, Any]:
+    def ingest_metrics(raw_metrics: list[dict[str, Any]]) -> dict[str, Any]:
         """
         Maps metric records to architecture node health and optimization flags.
         """

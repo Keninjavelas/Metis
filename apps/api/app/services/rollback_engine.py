@@ -5,7 +5,6 @@ Generates matching `rollback.tf` infrastructure definition files alongside
 every Terraform PR to enable instant 1-click cloud state reversion if outages occur.
 """
 
-from typing import Dict, Any
 
 
 class RollbackEngine:

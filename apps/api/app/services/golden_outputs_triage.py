@@ -10,7 +10,6 @@ This allows the benchmark to evolve and improve without human babysitting.
 
 import json
 from typing import Any
-from app.services.llm import generate_or_fallback
 
 
 class GoldenOutputsTriage:
@@ -46,7 +45,7 @@ class GoldenOutputsTriage:
             Dict with triage decision and reasoning
         """
         # Build evaluation prompt for judge LLM
-        evaluation_prompt = self._build_evaluation_prompt(
+        self._build_evaluation_prompt(
             scenario_id, golden_output, new_output, divergence_metrics
         )
 

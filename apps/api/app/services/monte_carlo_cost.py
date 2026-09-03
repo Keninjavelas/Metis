@@ -6,7 +6,7 @@ workload models to predict p50, p90, and p99 monthly bill probability distributi
 """
 
 import random
-from typing import Dict, Any, List
+from typing import Any
 
 
 class MonteCarloCostSimulator:
@@ -19,7 +19,7 @@ class MonteCarloCostSimulator:
         base_monthly_cost: float,
         num_simulations: int = 10000,
         variance_factor: float = 0.30
-    ) -> Dict[str, Any]:
+    ) -> dict[str, Any]:
         """
         Executes stochastic runs with random traffic spikes and data egress variations.
         """

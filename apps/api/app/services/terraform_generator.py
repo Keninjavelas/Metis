@@ -6,6 +6,7 @@ This transforms Metis from a documentation generator to an infrastructure orches
 """
 
 from typing import Any
+
 from app.schemas.domain import ArchitectureOutput, RequirementsExtraction
 from app.services.gitops_generator import GitOpsGenerator
 from app.services.rollback_engine import RollbackEngine

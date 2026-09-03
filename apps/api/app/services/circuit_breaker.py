@@ -6,9 +6,9 @@ If OpenAI returns 429 (Rate Limit) or times out, the circuit breaker instantly
 switches traffic to Anthropic Claude or Google Gemini without failing the user pipeline.
 """
 
-import time
 import logging
-from typing import Callable, Any, List, Optional, Dict
+import time
+from typing import Any, Callable
 
 logger = logging.getLogger("metis.circuit_breaker")
 
@@ -26,9 +26,9 @@ class SmartCircuitBreaker:
     def __init__(self, failure_threshold: int = 3, recovery_time_seconds: float = 30.0):
         self.failure_threshold = failure_threshold
         self.recovery_time_seconds = recovery_time_seconds
-        self.provider_failures: Dict[str, int] = {}
-        self.provider_states: Dict[str, str] = {}
-        self.last_failure_time: Dict[str, float] = {}
+        self.provider_failures: dict[str, int] = {}
+        self.provider_states: dict[str, str] = {}
+        self.last_failure_time: dict[str, float] = {}
 
     def get_state(self, provider: str) -> str:
         state = self.provider_states.get(provider, ProviderState.CLOSED)
@@ -54,7 +54,7 @@ class SmartCircuitBreaker:
 
     def execute_with_fallback(
         self,
-        providers: List[str],
+        providers: list[str],
         call_fn: Callable[[str], Any]
     ) -> tuple[Any, str]:
         """

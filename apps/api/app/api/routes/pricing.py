@@ -1,17 +1,17 @@
-import hmac
 import hashlib
+import hmac
 import json
 import logging
 import urllib.request
-from typing import Optional
-from fastapi import APIRouter, Depends, HTTPException, Request, Header, status
+
+from fastapi import APIRouter, Depends, Header, HTTPException, Request, status
 from sqlalchemy import select
 
 from app.api.deps import get_current_user
 from app.core.config import settings
 from app.db.session import get_db
-from app.models.entities import Organization, User, UserRole, SubscriptionTier
-from app.services import audit, entitlements
+from app.models.entities import Organization, SubscriptionTier, User
+from app.services import audit
 
 logger = logging.getLogger(__name__)
 
@@ -111,7 +111,7 @@ def create_checkout_session(
 @router.post("/webhooks/lemonsqueezy")
 async def lemonsqueezy_webhook(
     request: Request,
-    x_signature: Optional[str] = Header(None, alias="X-Signature"),
+    x_signature: str | None = Header(None, alias="X-Signature"),
     db=Depends(get_db),
 ):
     """Handle Lemon Squeezy payment webhooks (order_created, subscription_created)."""

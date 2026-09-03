@@ -5,7 +5,6 @@ Generates ArgoCD Application manifests (`argocd-app.yaml`) and Kubernetes
 deployment manifests alongside generated Terraform modules.
 """
 
-from typing import Dict, Any, List
 
 
 class GitOpsGenerator:

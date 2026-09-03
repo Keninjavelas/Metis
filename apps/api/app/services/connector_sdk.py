@@ -5,7 +5,8 @@ Provides a declarative YAML connector loader allowing engineers to define custom
 API integrations (e.g. ServiceNow, internal corporate billing) in 10 lines of YAML.
 """
 
-from typing import Dict, Any
+from typing import Any
+
 import yaml
 
 
@@ -15,7 +16,7 @@ class NoCodeConnectorSDK:
     """
 
     @staticmethod
-    def parse_connector_yaml(yaml_content: str) -> Dict[str, Any]:
+    def parse_connector_yaml(yaml_content: str) -> dict[str, Any]:
         """Parses connector YAML specification."""
         try:
             data = yaml.safe_load(yaml_content)

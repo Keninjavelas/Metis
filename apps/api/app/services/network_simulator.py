@@ -5,9 +5,7 @@ Simulates network latency, hop bounds, and cross-region bandwidth overhead
 for generated architecture configurations before IaC provisioning.
 """
 
-import math
-from typing import Dict, Any, List, Optional
-
+from typing import Any
 
 REGION_LATENCY_MATRIX = {
     ("us-east-1", "us-east-1"): 2.0,
@@ -32,10 +30,10 @@ class NetworkTopologySimulator:
     @classmethod
     def simulate_topology(
         cls,
-        services: List[Dict[str, Any]],
+        services: list[dict[str, Any]],
         primary_region: str = "us-east-1",
-        failover_region: Optional[str] = None
-    ) -> Dict[str, Any]:
+        failover_region: str | None = None
+    ) -> dict[str, Any]:
         """
         Simulates network graph execution and flags high-latency hops (>150ms).
         """

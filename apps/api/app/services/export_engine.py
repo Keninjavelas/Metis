@@ -5,10 +5,10 @@ Allows exporting full project context (brief, prompts, generated ADRs, Terraform
 and history) into a portable .metis archive or JSON manifest for repository versioning.
 """
 
+import io
 import json
 import zipfile
-import io
-from typing import Dict, Any, List
+from typing import Any
 
 
 class MetisExportEngine:
@@ -21,9 +21,9 @@ class MetisExportEngine:
         project_id: str,
         project_name: str,
         brief: str,
-        artifacts: List[Dict[str, Any]],
-        adrs: List[Dict[str, Any]]
-    ) -> Dict[str, Any]:
+        artifacts: list[dict[str, Any]],
+        adrs: list[dict[str, Any]]
+    ) -> dict[str, Any]:
         """Generates structured .metis JSON manifest."""
         return {
             "metis_version": "2.0.0",
@@ -44,8 +44,8 @@ class MetisExportEngine:
         project_id: str,
         project_name: str,
         brief: str,
-        artifacts: List[Dict[str, Any]],
-        adrs: List[Dict[str, Any]]
+        artifacts: list[dict[str, Any]],
+        adrs: list[dict[str, Any]]
     ) -> bytes:
         """Packages project files into an in-memory ZIP buffer."""
         buffer = io.BytesIO()

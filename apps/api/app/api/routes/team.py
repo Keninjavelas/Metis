@@ -1,14 +1,13 @@
 from datetime import UTC, datetime
-from typing import Optional
+
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, EmailStr
 from sqlalchemy import select
 
 from app.api.deps import get_current_user
 from app.db.session import get_db
-from app.models.entities import Organization, User, UserRole, TIER_LIMITS
+from app.models.entities import TIER_LIMITS, Organization, User, UserRole
 from app.services import audit, entitlements
-from app.services.auth import hash_password
 
 router = APIRouter(prefix="/api/team", tags=["team"])
 legacy_router = APIRouter(prefix="/team", tags=["team"])
@@ -18,7 +17,7 @@ legacy_router = APIRouter(prefix="/team", tags=["team"])
 class InviteUserRequest(BaseModel):
     email: EmailStr
     role: str = "member"
-    full_name: Optional[str] = None
+    full_name: str | None = None
 
 
 def map_role(role_str: str) -> UserRole:

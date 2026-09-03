@@ -1,14 +1,14 @@
-from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
-from fastapi.responses import RedirectResponse
-import httpx
 import urllib.parse
+
+import httpx
+from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi.responses import RedirectResponse
 from sqlalchemy import select
 
 from app.core.config import settings
 from app.db.session import get_db
-from app.models.entities import User, UserRole, Identity, Organization
+from app.models.entities import Identity, Organization, User, UserRole
 from app.services.auth import create_access_token
-from app.schemas.api import TokenResponse, UserRead
 
 router = APIRouter(prefix="/auth/oauth", tags=["oauth"])
 

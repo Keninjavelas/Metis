@@ -8,12 +8,7 @@ Includes cache invalidation based on project requirement state.
 """
 
 import hashlib
-import json
 from datetime import datetime, timedelta
-from typing import Any, Optional
-from sqlalchemy.orm import Session
-
-from app.models.entities import Project, WorkflowRun
 
 
 class WhatIfCache:
@@ -74,7 +69,7 @@ class WhatIfCache:
         affected_artifacts: list[str],
         project_source_text: str | None = None,
         project_updated_at: datetime | None = None,
-    ) -> Optional[dict]:
+    ) -> dict | None:
         """
         Retrieve cached what-if result if available and not expired.
         
@@ -85,7 +80,7 @@ class WhatIfCache:
         if project_source_text:
             requirement_hash = self._generate_requirement_hash(project_source_text)
         
-        cache_key = self._generate_cache_key(
+        self._generate_cache_key(
             project_id, run_id, change_description, affected_artifacts, requirement_hash
         )
         
@@ -138,7 +133,7 @@ class WhatIfCache:
         if project_source_text:
             requirement_hash = self._generate_requirement_hash(project_source_text)
         
-        cache_key = self._generate_cache_key(
+        self._generate_cache_key(
             project_id, run_id, change_description, affected_artifacts, requirement_hash
         )
         # Store with timestamp for TTL checking

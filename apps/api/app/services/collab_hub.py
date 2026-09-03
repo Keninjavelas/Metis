@@ -5,8 +5,9 @@ WebSocket connection manager syncing React Flow canvas state (nodes, edges, node
 across multiple concurrent users (Architect, Security, FinOps) in real-time.
 """
 
-from typing import Dict, Any, List
-from fastapi import WebSocket, WebSocketDisconnect
+from typing import Any
+
+from fastapi import WebSocket
 
 
 class CollabCanvasHub:
@@ -14,7 +15,7 @@ class CollabCanvasHub:
     Real-time collaborative canvas session manager.
     """
     def __init__(self):
-        self.active_connections: Dict[str, List[WebSocket]] = {}
+        self.active_connections: dict[str, list[WebSocket]] = {}
 
     async def connect(self, project_id: str, websocket: WebSocket):
         await websocket.accept()
@@ -27,7 +28,7 @@ class CollabCanvasHub:
             if websocket in self.active_connections[project_id]:
                 self.active_connections[project_id].remove(websocket)
 
-    async def broadcast(self, project_id: str, message: Dict[str, Any], sender: WebSocket):
+    async def broadcast(self, project_id: str, message: dict[str, Any], sender: WebSocket):
         if project_id in self.active_connections:
             for connection in self.active_connections[project_id]:
                 if connection != sender:

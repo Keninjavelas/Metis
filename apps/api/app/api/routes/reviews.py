@@ -243,6 +243,7 @@ def assign_reviewer(
 
 from fastapi import BackgroundTasks
 
+
 @router.post("/{review_id}/decide", response_model=ArchitectureReviewRead)
 def decide_review(
     review_id: str,
@@ -281,8 +282,8 @@ def decide_review(
         review.decision_notes = payload.body
         
         # Trigger RAG Ingestion into Organizational Knowledge Base
+
         from app.services.knowledge import ingest_project_artifacts
-        from fastapi import BackgroundTasks
         background_tasks.add_task(ingest_project_artifacts, db, current_user.organization_id, review.project_id)
         
     elif decision == ReviewDecision.REJECT:

@@ -1,5 +1,7 @@
 import os
+
 from cryptography.fernet import Fernet
+
 
 def get_encryption_key() -> bytes:
     key = os.environ.get("METIS_ENCRYPTION_KEY")

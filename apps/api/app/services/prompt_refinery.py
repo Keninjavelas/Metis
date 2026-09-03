@@ -7,7 +7,7 @@ Reduces initial prompt token overhead by up to 75%.
 """
 
 import re
-from typing import Dict, Any, List
+from typing import Any
 
 
 class Tier0PromptRefinery:
@@ -17,7 +17,7 @@ class Tier0PromptRefinery:
     """
 
     @staticmethod
-    def extract_key_constraints(raw_text: str) -> List[str]:
+    def extract_key_constraints(raw_text: str) -> list[str]:
         """Extract compliance and performance markers from raw brief."""
         constraints = []
         patterns = {
@@ -33,7 +33,7 @@ class Tier0PromptRefinery:
         return constraints
 
     @classmethod
-    def refine_brief(cls, raw_brief: str) -> Dict[str, Any]:
+    def refine_brief(cls, raw_brief: str) -> dict[str, Any]:
         """
         Compresses and structures raw input brief.
         

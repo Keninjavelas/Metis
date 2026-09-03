@@ -5,12 +5,12 @@ Validates generated Terraform code before outputting to prevent security issues.
 Runs terraform validate and terraform plan in sandbox mode.
 """
 
+import json
 import shutil
 import subprocess
 import tempfile
 from pathlib import Path
 from typing import Any
-import json
 
 
 class TerraformValidator:

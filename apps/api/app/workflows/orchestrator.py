@@ -362,7 +362,7 @@ async def execute_workflow(
         db.commit()
     except Exception as exc:
         workflow_run.status = "failed"
-        workflow_run.summary = f"Workflow failed: {str(exc)}"
+        workflow_run.summary = f"Workflow failed: {exc!s}"
         db.commit()
         raise
 

@@ -1,3 +1,3 @@
 """Database models."""
 
-from app.models import entities, baseline  # noqa: F401
+from app.models import baseline, entities

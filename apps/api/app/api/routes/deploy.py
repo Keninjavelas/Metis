@@ -1,7 +1,9 @@
 import json
-from fastapi import APIRouter, Request, Depends
+
+from fastapi import APIRouter, Depends, Request
 from fastapi.responses import StreamingResponse
 from sqlalchemy.orm import Session
+
 from app.db.session import get_db
 from app.services.universal_deploy import UniversalDeployService
 
@@ -24,7 +26,7 @@ async def deploy_project(request: Request, db: Session = Depends(get_db)):
             async for log_msg in deploy_service.deploy(project_id, target_cloud, db, credentials):
                 yield f"data: {log_msg}\n\n"
         except Exception as e:
-            yield f"data: {json.dumps({'message': f'❌ Deployment error: {str(e)}'})}\n\n"
+            yield f"data: {json.dumps({'message': f'❌ Deployment error: {e!s}'})}\n\n"
 
     return StreamingResponse(
         event_generator(), 

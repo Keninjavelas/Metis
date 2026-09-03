@@ -1,19 +1,19 @@
 import json
-from fastapi import APIRouter, Depends, BackgroundTasks
-from sqlalchemy import select, func
-from typing import List, Dict, Any, Optional
+from typing import Any
+
+from fastapi import APIRouter, BackgroundTasks, Depends
 from pydantic import BaseModel
-from datetime import datetime, UTC
+from sqlalchemy import func, select
 
 from app.api.deps import get_current_user
 from app.db.session import get_db
-from app.models.entities import User, TelemetryEvent
+from app.models.entities import TelemetryEvent, User
 
 router = APIRouter(prefix="/telemetry", tags=["telemetry"])
 
 class TelemetryCreate(BaseModel):
     event_name: str
-    metadata: Optional[Dict[str, Any]] = None
+    metadata: dict[str, Any] | None = None
 
 @router.post("")
 def record_event(

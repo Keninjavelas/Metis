@@ -19,7 +19,6 @@ from sqlalchemy.orm import Session
 from app.core.config import settings
 from app.models.entities import User
 
-
 # ------------------ JWT secret (dev-stable) ------------------
 
 _JWT_SECRET_FILE = ".metis_jwt_secret"
@@ -29,7 +28,7 @@ def _load_or_create_jwt_secret() -> str:
     if settings.jwt_secret:
         return settings.jwt_secret
     try:
-        with open(_JWT_SECRET_FILE, "r", encoding="utf-8") as fh:
+        with open(_JWT_SECRET_FILE, encoding="utf-8") as fh:
             secret = fh.read().strip()
             if secret:
                 return secret

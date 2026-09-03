@@ -1,14 +1,14 @@
+from datetime import UTC, datetime
+
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field
-from sqlalchemy import select
 from sqlalchemy.orm import Session
-from datetime import UTC, datetime
 
 from app.api.deps import get_current_user, require_role
 from app.db.session import get_db
-from app.models.entities import Organization, Project, User, WorkflowRun, UserRole
-from app.schemas.domain import DemoScenario, GuideResponse
+from app.models.entities import Organization, Project, User, UserRole
 from app.schemas.api import ProjectRead
+from app.schemas.domain import DemoScenario, GuideResponse
 from app.services import audit, entitlements
 from app.services.demo_scenarios import DEMO_SCENARIOS, get_demo_scenario_by_id
 from app.services.llm import generate_or_fallback
@@ -146,5 +146,5 @@ async def create_demo_project(
         return ProjectRead.model_validate(project)
     except Exception as e:
         raise HTTPException(
-            status_code=500, detail=f"Demo workflow failed: {str(e)}"
+            status_code=500, detail=f"Demo workflow failed: {e!s}"
         )

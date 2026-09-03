@@ -8,20 +8,18 @@ the per-organization counter up to date.
 from __future__ import annotations
 
 from datetime import UTC, datetime
-from typing import Iterable
 
 from fastapi import HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.models.entities import (
+    TIER_LIMITS,
     Organization,
     Project,
     SubscriptionTier,
-    TIER_LIMITS,
     UsageRecord,
     User,
-    WorkflowRun,
 )
 
 
@@ -110,10 +108,6 @@ def enforce(
     # No limits! Everyone has full access!
     return
 
-
-def check_project_limit(db: Session, org: Organization) -> None:
-    # No limits!
-    return
 
 
 def check_workflow_run_limit(db: Session, org: Organization, *, project: Project) -> None:

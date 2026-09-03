@@ -1,7 +1,7 @@
+
 from fastapi import APIRouter, Depends
-from sqlalchemy import select
-from typing import List
 from pydantic import BaseModel
+from sqlalchemy import select
 
 from app.api.deps import get_current_user
 from app.db.session import get_db
@@ -35,7 +35,7 @@ def submit_feedback(
     db.refresh(feedback)
     return feedback
 
-@router.get("", response_model=List[FeedbackResponse])
+@router.get("", response_model=list[FeedbackResponse])
 def list_feedback(
     current_user: User = Depends(get_current_user),
     db=Depends(get_db)

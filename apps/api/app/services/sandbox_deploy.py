@@ -6,7 +6,7 @@ perform synthetic health ping validation, and then execute `terraform destroy`.
 """
 
 import time
-from typing import Dict, Any
+from typing import Any
 
 
 class SandboxDeployExecutor:
@@ -15,7 +15,7 @@ class SandboxDeployExecutor:
     """
 
     @staticmethod
-    def execute_sandbox_run(terraform_code: str, provider: str = "aws") -> Dict[str, Any]:
+    def execute_sandbox_run(terraform_code: str, provider: str = "aws") -> dict[str, Any]:
         """
         Simulates disposable sandbox apply -> ping -> destroy sequence.
         """

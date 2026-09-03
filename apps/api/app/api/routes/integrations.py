@@ -6,6 +6,7 @@ Provides endpoints for integrating Metis artifacts with external tools like Jira
 
 from datetime import datetime
 from typing import Any
+
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
@@ -132,7 +133,7 @@ async def create_jira_ticket(
     except Exception as e:
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to create Jira ticket: {str(e)}",
+            detail=f"Failed to create Jira ticket: {e!s}",
         )
 
 
@@ -202,5 +203,5 @@ async def create_jira_epic(
     except Exception as e:
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to create Jira epic: {str(e)}",
+            detail=f"Failed to create Jira epic: {e!s}",
         )

@@ -8,13 +8,12 @@ large diffs.
 
 from __future__ import annotations
 
+import asyncio
+import hashlib
 import json
 import logging
-import tempfile
-import asyncio
-from datetime import datetime, timedelta
+from datetime import datetime
 from typing import Any
-import hashlib
 
 try:
     from apscheduler.schedulers.background import BackgroundScheduler
@@ -31,11 +30,11 @@ except Exception:  # pragma: no cover - fallback for test environments without A
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
-from app.services.cloud_scanner import get_cloud_diff
-from app.services.baseline_service import BaselineService
-from app.services.llm import generate_or_fallback
 from app.schemas.domain import GuideResponse
 from app.services import git_integration
+from app.services.baseline_service import BaselineService
+from app.services.cloud_scanner import get_cloud_diff
+from app.services.llm import generate_or_fallback
 from app.services.structured_logging import log as s_log
 
 logger = logging.getLogger(__name__)
@@ -137,7 +136,6 @@ class GuardianOrchestrator:
         )
 
         # Respect token budget by truncating payload
-        body = {"prompt": prompt, "diff": minimal}
 
         # Call LLM to generate remediation Terraform
         try:

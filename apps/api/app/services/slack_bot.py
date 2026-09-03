@@ -5,7 +5,7 @@ Handles Slack slash command webhooks (`/metis`) and thread questions to reply
 with architectural summaries, cost impact estimates, and direct dashboard links.
 """
 
-from typing import Dict, Any
+from typing import Any
 
 
 class SlackBotService:
@@ -14,7 +14,7 @@ class SlackBotService:
     """
 
     @staticmethod
-    def handle_slash_command(command: str, text: str, user_name: str) -> Dict[str, Any]:
+    def handle_slash_command(command: str, text: str, user_name: str) -> dict[str, Any]:
         """
         Handles incoming `/metis` slash commands.
         """

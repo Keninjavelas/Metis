@@ -6,8 +6,7 @@ When the validator flags security issues, the engine suggests fixes
 and prompts the user to accept or reject them.
 """
 
-import re
-from typing import Any, Optional
+from typing import Any
 
 
 class TerraformRemediationEngine:
@@ -43,7 +42,6 @@ class TerraformRemediationEngine:
             Dict with suggested fixes and diffs
         """
         remediations = []
-        modified_code = terraform_code
 
         for warning in validation_warnings:
             remediation = self._analyze_warning(warning, terraform_code)
@@ -81,7 +79,7 @@ class TerraformRemediationEngine:
             "applied": True,
         }
 
-    def _analyze_warning(self, warning: str, terraform_code: str) -> Optional[dict[str, Any]]:
+    def _analyze_warning(self, warning: str, terraform_code: str) -> dict[str, Any] | None:
         """Analyze a warning and determine if it can be auto-remediated."""
         warning_lower = warning.lower()
 

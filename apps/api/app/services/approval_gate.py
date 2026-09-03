@@ -6,9 +6,9 @@ Dispatches Slack/Discord approval webhooks and enforces pending approval states
 before applying Terraform changes to cloud accounts.
 """
 
-from typing import Dict, Any, Optional
-import urllib.request
 import json
+import urllib.request
+from typing import Any
 
 
 class ApprovalStatus:
@@ -22,15 +22,15 @@ class ManualApprovalGate:
     Manages Guardian execution approval workflows and webhook notifications.
     """
     def __init__(self):
-        self.approvals: Dict[str, str] = {}
+        self.approvals: dict[str, str] = {}
 
     def create_approval_request(
         self,
         run_id: str,
         project_name: str,
         changes_summary: str,
-        webhook_url: Optional[str] = None
-    ) -> Dict[str, Any]:
+        webhook_url: str | None = None
+    ) -> dict[str, Any]:
         """Creates a pending approval request and fires webhook notification."""
         self.approvals[run_id] = ApprovalStatus.PENDING
 
@@ -55,7 +55,7 @@ class ManualApprovalGate:
                     headers={"Content-Type": "application/json"},
                     method="POST"
                 )
-                with urllib.request.urlopen(req) as resp:
+                with urllib.request.urlopen(req):
                     pass
             except Exception:
                 pass

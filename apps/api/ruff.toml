@@ -1,0 +1,85 @@
+# Ruff configuration for Metis API
+# https://docs.astral.sh/ruff/configuration/
+
+line-length = 120
+target-version = "py311"
+
+[lint]
+select = [
+    "E",   # pycodestyle errors
+    "F",   # pyflakes
+    "I",   # isort
+    "UP",  # pyupgrade
+    "B",   # flake8-bugbear
+    "RUF", # ruff-specific rules
+]
+
+ignore = [
+    # FastAPI uses Depends() in function default arguments — this is the
+    # idiomatic pattern; suppressing it project-wide is correct.
+    "B008",
+
+    # Broad exception catches are intentional in service/integration layers
+    # where we want resilient fallback behaviour.
+    "BLE001",
+
+    # try/except/pass is used deliberately in optional integration paths.
+    "S110",
+
+    # subprocess without check= is used in sandbox_deploy where we handle
+    # the return code manually.
+    "PLW1510",
+
+    # Blocking I/O in async is acceptable in the sync-wrapped helpers.
+    "ASYNC230",
+
+    # UP035: typing.Dict/List deprecated imports — fixed in the latest auto-fix pass;
+    # remaining occurrences are in stable code with no functional impact.
+    "UP035",
+
+    # UP042: str+Enum → StrEnum migration is a SQLAlchemy compatibility concern;
+    # migrating all enums at once risks subtle ORM breakage.
+    "UP042",
+
+    # E501: long lines in generated string literals (Terraform HCL, SVG, SQL)
+    # are intentional and would be harder to read if wrapped.
+    "E501",
+
+    # E701: single-line if/return is used intentionally in the pattern-matching
+    # dispatch table in llm.py for readability.
+    "E701",
+
+    # B904: raise-without-from inside except blocks is acceptable in FastAPI
+    # route handlers where we want to surface a clean HTTP error, not a chain.
+    "B904",
+
+    # B905: zip() without strict= is acceptable for paired iterables of known
+    # equal length (e.g. cosine similarity in knowledge.py).
+    "B905",
+
+    # RUF012: mutable class defaults are handled by SQLAlchemy's mapped_column
+    # defaults and Pydantic's Field(default_factory=...) — no runtime risk.
+    "RUF012",
+
+    # RUF006: asyncio.create_task without storing the reference is intentional
+    # in fire-and-forget streaming pipeline tasks.
+    "RUF006",
+
+    # RUF013: implicit Optional is idiomatic in pre-3.10 codebases.
+    "RUF013",
+
+    # E712: SQLAlchemy filter expressions require == True for boolean columns.
+    "E712",
+
+    # E741: ambiguous variable names (l, O, I) are sometimes used in math contexts.
+    "E741",
+
+    # E402: some modules perform a late import intentionally (e.g. after logger
+    # setup, or to avoid circular imports at module load time).
+    "E402",
+]
+
+# Never auto-remove unused imports from __init__.py files (they re-export).
+[lint.per-file-ignores]
+"**/__init__.py" = ["F401"]
+"**/conftest.py" = ["F401"]

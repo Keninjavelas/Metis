@@ -12,13 +12,13 @@ from collections.abc import Mapping
 from datetime import UTC, datetime
 from typing import Any
 
+from redis import Redis
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.models.baseline import BaselineSnapshot
 from app.services.structured_logging import log as s_log
-
 
 REDIS_TTL_SECONDS = 300
 

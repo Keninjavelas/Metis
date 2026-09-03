@@ -5,8 +5,7 @@ Per-project preset configuration adjusting routing weights and validation rigor
 (e.g., Cost-Saver vs. Security-First vs. Balanced).
 """
 
-from typing import Dict, Any
-
+from typing import Any
 
 PERSONALITY_PRESETS = {
     "cost_saver": {
@@ -42,7 +41,7 @@ class PersonalityMatrixService:
     """
 
     @staticmethod
-    def get_preset(preset_key: str) -> Dict[str, Any]:
+    def get_preset(preset_key: str) -> dict[str, Any]:
         """Returns personality configuration for project."""
         return PERSONALITY_PRESETS.get(preset_key.lower(), PERSONALITY_PRESETS["balanced"])
 

@@ -21,8 +21,8 @@ from app.schemas.api import (
     WorkflowRunRead,
 )
 from app.services import audit, entitlements
-from app.workflows.orchestrator import execute_workflow
 from app.worker import run_workflow_task
+from app.workflows.orchestrator import execute_workflow
 
 router = APIRouter(prefix="/workflow-runs", tags=["workflow-runs"])
 

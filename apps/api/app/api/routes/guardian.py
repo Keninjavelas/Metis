@@ -1,11 +1,10 @@
 import json
 import logging
-from datetime import UTC, datetime
-from typing import Optional
 import urllib.request
+from datetime import UTC, datetime
+
 from fastapi import APIRouter, Depends, HTTPException, status
-from pydantic import BaseModel, HttpUrl
-from sqlalchemy import select
+from pydantic import BaseModel
 
 from app.api.deps import get_current_user
 from app.db.session import get_db
@@ -25,7 +24,7 @@ class GuardianSettingsPayload(BaseModel):
     frequency: str = "daily"  # daily, weekly, monthly, manual
     run_time: str = "02:00"
     require_approval: bool = True
-    slack_webhook_url: Optional[str] = ""
+    slack_webhook_url: str | None = ""
 
 
 def get_org_guardian_settings(org_id: str) -> dict:
@@ -118,7 +117,7 @@ def trigger_guardian_scan(
     try:
         orchestrator = build_orchestrator(db)
         orchestrator.run_all_projects()
-    except Exception as e:
+    except Exception:
         logger.exception("Error executing manual Guardian run")
 
     settings_dict["is_scanning"] = False

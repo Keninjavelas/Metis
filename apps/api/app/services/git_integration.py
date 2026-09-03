@@ -8,12 +8,12 @@ from __future__ import annotations
 
 import json
 import logging
-from typing import Dict, Any
+from typing import Any
 
 logger = logging.getLogger(__name__)
 
 
-def create_pr(*, project_id: str, title: str, files: Dict[str, str], body: str | None = None) -> Dict[str, Any]:
+def create_pr(*, project_id: str, title: str, files: dict[str, str], body: str | None = None) -> dict[str, Any]:
     # For now, write proposed files into a local artifacts directory and return a stubbed PR object
     from pathlib import Path
     artifacts_dir = Path("./data/artifacts/guardian_prs")

@@ -41,7 +41,7 @@ jobs:
         working-directory: .
 
       - name: Ruff lint
-        run: ruff check app
+        run: python -m ruff check app
         working-directory: apps/api
 
       - name: Create data directory for SQLite

@@ -40,10 +40,13 @@ def upgrade() -> None:
     op.add_column("artifacts", sa.Column("size_bytes", sa.Integer(), nullable=True))
 
     # --- ProviderConfiguration organization_id for per-tenant BYOK ---
-    op.add_column("provider_configurations", sa.Column("organization_id", sa.String(length=36), sa.ForeignKey("organizations.id"), nullable=True))
-    op.add_column("provider_configurations", sa.Column("last_used_at", sa.DateTime(timezone=True), nullable=True))
-    op.add_column("provider_configurations", sa.Column("last_rotated_at", sa.DateTime(timezone=True), nullable=True))
-    op.create_index("ix_provider_configurations_organization_id", "provider_configurations", ["organization_id"])
+    # ForeignKey constraints cannot be added via ALTER TABLE in SQLite; use
+    # batch mode to copy-and-recreate the table with the constraint attached.
+    with op.batch_alter_table("provider_configurations") as batch_op:
+        batch_op.add_column(sa.Column("organization_id", sa.String(length=36), nullable=True))
+        batch_op.add_column(sa.Column("last_used_at", sa.DateTime(timezone=True), nullable=True))
+        batch_op.add_column(sa.Column("last_rotated_at", sa.DateTime(timezone=True), nullable=True))
+        batch_op.create_index("ix_provider_configurations_organization_id", ["organization_id"])
 
     # --- Audit events ---
     op.create_table(

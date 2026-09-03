@@ -7,12 +7,18 @@ import Link from "next/link";
 import Script from "next/script";
 import { fetchClient } from "@/lib/api/client";
 
+// Billing is enabled by default. Set NEXT_PUBLIC_ENABLE_BILLING=false in
+// Vercel / .env.local to hide paid checkout flows before Lemon Squeezy is
+// configured. All other features (pipelines, snapshots, badges, etc.) work
+// regardless of this flag.
+const BILLING_ENABLED = process.env.NEXT_PUBLIC_ENABLE_BILLING !== "false";
+
 export default function PricingPage() {
   const [isAnnual, setIsAnnual] = useState(false);
   const [loadingTier, setLoadingTier] = useState<string | null>(null);
 
   useEffect(() => {
-    if (typeof window !== "undefined" && (window as any).createLemonSqueezy) {
+    if (BILLING_ENABLED && typeof window !== "undefined" && (window as any).createLemonSqueezy) {
       (window as any).createLemonSqueezy();
     }
   }, []);
@@ -20,6 +26,11 @@ export default function PricingPage() {
   const handleCheckout = async (tierName: string) => {
     const normalized = tierName.toLowerCase().trim();
     if (normalized === "free") {
+      window.location.href = "/login";
+      return;
+    }
+
+    if (!BILLING_ENABLED) {
       window.location.href = "/login";
       return;
     }
@@ -185,8 +196,10 @@ export default function PricingPage() {
 
   return (
     <div className="flex-1 overflow-y-auto bg-background p-6 sm:p-12 custom-scrollbar">
-      {/* Lemon Squeezy Embed Script */}
-      <Script src="https://assets.lemonsqueezy.com/lemon.js" strategy="lazyOnload" />
+      {/* Lemon Squeezy Embed Script — only loaded when billing is active */}
+      {BILLING_ENABLED && (
+        <Script src="https://assets.lemonsqueezy.com/lemon.js" strategy="lazyOnload" />
+      )}
 
       <div className="max-w-7xl mx-auto space-y-16">
         
@@ -277,6 +290,8 @@ export default function PricingPage() {
                 >
                   {loadingTier === tier.name ? (
                     <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : !BILLING_ENABLED && tier.name !== "Free" ? (
+                    "Get Started →"
                   ) : (
                     tier.cta
                   )}

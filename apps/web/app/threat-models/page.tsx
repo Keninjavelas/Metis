@@ -1,162 +1,288 @@
 "use client";
 
-import { useState } from "react";
-import { 
-  ShieldCheck, 
-  PlusCircle, 
-  Search, 
-  ArrowRight, 
-  Target,
-  FileText,
-  AlertTriangle,
-  CheckCircle2,
-  Lock,
-  Globe,
-  Zap,
-  ArrowUpRight
-} from "lucide-react";
-import { Button, Input, Badge } from "@/components/ui";
-import { motion } from "framer-motion";
+import { useMemo, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import Link from "next/link";
+import { ShieldCheck, Search, Loader2, Target, Lock, AlertTriangle, ArrowUpRight } from "lucide-react";
+import { Badge } from "@/components/ui";
+import { fetchProjects } from "@/lib/api";
 import { cn } from "@/lib/utils";
 
-const THREATS = [
-  { id: "T-001", title: "Unauthorized Access to API Gateway", severity: "Critical", mapping: "STRIDE: Spoofing", status: "Mitigated", project: "Digital Banking" },
-  { id: "T-002", title: "SQL Injection in Order Search", severity: "High", mapping: "OWASP A1", status: "Open", project: "E-Commerce" },
-  { id: "T-003", title: "DDoS on Public Endpoints", severity: "Medium", mapping: "STRIDE: DoS", status: "Review", project: "Wealth Mgmt" },
-  { id: "T-004", title: "Insecure Direct Object Reference (IDOR)", severity: "High", mapping: "OWASP A4", status: "Mitigated", project: "Payments Core" },
-  { id: "T-005", title: "Exfiltration of PII Data via Egress", severity: "Critical", mapping: "STRIDE: Information Disclosure", status: "Open", project: "Healthcare Portal" },
-];
+type ThreatEntry = {
+  key: string;
+  projectId: string;
+  projectName: string;
+  runId: string;
+  title: string;
+  description: string;
+  likelihood: string;
+  impact: string;
+  severity: string;
+  detection: string;
+  mitigation: string;
+  ownership: string;
+  mapping: string[];
+};
+
+const LEVELS = ["low", "medium", "high"];
+
+function severityClass(severity: string) {
+  const normalized = severity.toLowerCase();
+  if (normalized === "critical") return "bg-red-500/10 text-red-500 border-red-500/20";
+  if (normalized === "high") return "bg-orange-500/10 text-orange-500 border-orange-500/20";
+  if (normalized === "medium") return "bg-amber-500/10 text-amber-500 border-amber-500/20";
+  return "bg-secondary/10 text-secondary border-border";
+}
+
+function cellTone(count: number) {
+  if (count === 0) return "bg-secondary/5 text-secondary/40";
+  if (count >= 3) return "bg-red-500/30 text-red-200";
+  if (count === 2) return "bg-orange-500/25 text-orange-200";
+  return "bg-amber-500/20 text-amber-200";
+}
 
 export default function ThreatModelsPage() {
+  const { data: projects = [], isLoading } = useQuery({
+    queryKey: ["projects"],
+    queryFn: fetchProjects,
+  });
+  const [search, setSearch] = useState("");
+
+  const threats = useMemo<ThreatEntry[]>(() => {
+    return projects.flatMap((project) =>
+      (project.workflow_runs ?? []).flatMap((run) => {
+        const inventory = run.threat_model?.threat_inventory;
+        if (!Array.isArray(inventory)) return [];
+        return inventory.map((threat: any, index: number) => ({
+          key: `${run.id}-${index}`,
+          projectId: project.id,
+          projectName: project.name,
+          runId: run.id,
+          title: threat.title ?? `Threat ${index + 1}`,
+          description: threat.description ?? "",
+          likelihood: (threat.likelihood ?? "unknown").toLowerCase(),
+          impact: (threat.impact ?? "unknown").toLowerCase(),
+          severity: (threat.severity ?? "unknown").toLowerCase(),
+          detection: threat.detection_strategy ?? "",
+          mitigation: threat.mitigation_strategy ?? "",
+          ownership: threat.ownership ?? "",
+          mapping: Array.isArray(threat.mapping) ? threat.mapping : [],
+        }));
+      })
+    );
+  }, [projects]);
+
+  const filtered = threats.filter((threat) => {
+    const haystack = `${threat.title} ${threat.description} ${threat.projectName} ${threat.mapping.join(" ")}`.toLowerCase();
+    return haystack.includes(search.toLowerCase());
+  });
+
+  const highOrCritical = threats.filter((threat) => threat.severity === "high" || threat.severity === "critical").length;
+  const withMitigation = threats.filter((threat) => threat.mitigation).length;
+  const coveredProjects = new Set(threats.map((threat) => threat.projectId)).size;
+
+  const matrix = useMemo(() => {
+    const counts: Record<string, number> = {};
+    for (const threat of threats) {
+      if (!LEVELS.includes(threat.likelihood) || !LEVELS.includes(threat.impact)) continue;
+      const key = `${threat.likelihood}:${threat.impact}`;
+      counts[key] = (counts[key] ?? 0) + 1;
+    }
+    return counts;
+  }, [threats]);
+
+  if (isLoading) {
+    return (
+      <div className="flex flex-1 items-center justify-center">
+        <Loader2 className="h-6 w-6 animate-spin text-primary" />
+      </div>
+    );
+  }
+
   return (
-    <div className="flex-1 overflow-y-auto custom-scrollbar bg-background">
-      <div className="max-w-[1600px] mx-auto py-12 px-12 space-y-16">
-        <header className="flex items-center justify-between border-b border-border/40 pb-8">
-          <div className="space-y-1">
-            <h1 className="text-4xl font-black tracking-tight text-foreground uppercase italic">
-              Threat <span className="text-primary">Modeling</span> Center
-            </h1>
-            <p className="text-sm text-secondary font-medium italic">Strategic vulnerability management using STRIDE, OWASP, and enterprise compliance mapping.</p>
-          </div>
-          <div className="flex items-center gap-4">
-            <Button variant="outline" className="rounded-2xl gap-3 font-bold px-8 h-14 border-border/40">
-              <ShieldCheck className="h-5 w-5" />
-              Security Audit
-            </Button>
-            <Button className="rounded-2xl gap-3 font-bold px-8 h-14 shadow-xl shadow-primary/20">
-              <PlusCircle className="h-5 w-5" />
-              Analyze Solution
-            </Button>
-          </div>
+    <div className="flex-1 overflow-y-auto bg-background custom-scrollbar">
+      <div className="mx-auto max-w-6xl space-y-6 px-5 py-8 lg:px-8">
+        <header>
+          <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-secondary">
+            <ShieldCheck className="h-3.5 w-3.5" />
+            Security
+          </p>
+          <h1 className="mt-1 text-2xl font-semibold tracking-tight text-foreground">Threat models</h1>
+          <p className="mt-1 text-sm text-secondary">
+            {threats.length} threat{threats.length === 1 ? "" : "s"} across {coveredProjects} project
+            {coveredProjects === 1 ? "" : "s"}.
+          </p>
         </header>
 
-        <section className="grid grid-cols-12 gap-12">
-          {/* Main List */}
-          <div className="col-span-8 space-y-8">
-            <div className="grid grid-cols-3 gap-6">
-              <StatsCard label="Critical Threats" value="12" color="red" trend="+2" />
-              <StatsCard label="Mitigation Rate" value="84%" color="green" trend="+5.2%" />
-              <StatsCard label="Compliance Score" value="91" color="blue" trend="Stable" />
+        <section className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          <Stat label="Threats" value={threats.length} />
+          <Stat label="High / critical" value={highOrCritical} tone="text-red-500" />
+          <Stat label="With mitigation" value={withMitigation} tone="text-green-500" />
+          <Stat label="Projects covered" value={coveredProjects} />
+        </section>
+
+        <div className="grid gap-5 lg:grid-cols-3">
+          <div className="space-y-3 lg:col-span-2">
+            <div className="relative max-w-sm">
+              <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-secondary/50" />
+              <input
+                value={search}
+                onChange={(event) => setSearch(event.target.value)}
+                placeholder="Search threats…"
+                className="h-9 w-full rounded-lg border border-border bg-surface pl-9 pr-3 text-sm text-foreground outline-none focus:border-primary focus:ring-2 focus:ring-primary/10"
+              />
             </div>
 
-            <div className="flex items-center justify-between border-b border-border/40 pb-6">
-              <h2 className="text-xl font-black uppercase tracking-tight italic">Active <span className="text-primary">Threat</span> Inventory</h2>
-              <div className="flex gap-2">
-                <Badge className="px-4 py-2 rounded-xl border-border/40 uppercase text-[9px] font-black tracking-widest">All</Badge>
-                <Badge tone="primary" className="px-4 py-2 rounded-xl uppercase text-[9px] font-black tracking-widest">Critical</Badge>
-                <Badge className="px-4 py-2 rounded-xl border-border/40 uppercase text-[9px] font-black tracking-widest">High</Badge>
+            {filtered.length === 0 ? (
+              <div className="rounded-xl border border-dashed border-border px-6 py-16 text-center">
+                <ShieldCheck className="mx-auto h-6 w-6 text-secondary/40" />
+                <h2 className="mt-3 text-sm font-semibold text-foreground">
+                  {search ? "No matching threats" : "No threat models yet"}
+                </h2>
+                <p className="mt-1 text-sm text-secondary">
+                  {search ? "Try a different search term." : "Run a project pipeline to generate the threat inventory."}
+                </p>
               </div>
-            </div>
-
-            <div className="grid gap-4">
-              {THREATS.map((threat) => (
-                <div 
-                  key={threat.id}
-                  className="panel p-10 flex items-center justify-between group hover:border-primary/40 transition-all cursor-pointer"
-                >
-                  <div className="flex items-center gap-10">
-                    <div className={cn(
-                      "h-4 w-4 rounded-full",
-                      threat.severity === "Critical" ? "bg-red-500 shadow-[0_0_12px_rgba(239,68,68,0.4)]" : 
-                      threat.severity === "High" ? "bg-orange-500 shadow-[0_0_12px_rgba(249,115,22,0.4)]" : 
-                      "bg-amber-500 shadow-[0_0_12px_rgba(245,158,11,0.4)]"
-                    )} />
-                    <div className="space-y-2">
-                      <div className="flex items-center gap-3">
-                        <span className="text-xs font-black text-secondary/40 italic uppercase tracking-widest">{threat.id}</span>
-                        <h3 className="text-xl font-black text-foreground group-hover:text-primary transition-colors uppercase italic">{threat.title}</h3>
+            ) : (
+              <div className="space-y-2">
+                {filtered.map((threat) => (
+                  <article key={threat.key} className="rounded-xl border border-border bg-surface p-4">
+                    <div className="flex flex-wrap items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <h2 className="text-sm font-semibold text-foreground">{threat.title}</h2>
+                          <span
+                            className={cn(
+                              "rounded border px-1.5 py-0.5 text-[10px] font-semibold uppercase",
+                              severityClass(threat.severity)
+                            )}
+                          >
+                            {threat.severity}
+                          </span>
+                        </div>
+                        {threat.description && (
+                          <p className="mt-1 text-sm text-secondary">{threat.description}</p>
+                        )}
                       </div>
-                      <div className="flex items-center gap-6 text-[10px] font-bold text-secondary/40 uppercase tracking-widest">
-                        <span className="flex items-center gap-1.5 text-primary"><Target className="h-3 w-3" /> {threat.project}</span>
-                        <span className="flex items-center gap-1.5"><Lock className="h-3 w-3" /> {threat.mapping}</span>
-                        <Badge className="px-2 py-0.5 rounded-sm border-border/40 text-[8px]">{threat.status}</Badge>
-                      </div>
+                      <Link
+                        href={`/projects/${threat.projectId}?run=${threat.runId}&tab=risks`}
+                        className="flex shrink-0 items-center gap-1 text-xs font-medium text-primary hover:underline"
+                      >
+                        {threat.projectName}
+                        <ArrowUpRight className="h-3 w-3" />
+                      </Link>
                     </div>
-                  </div>
-                  <ArrowRight className="h-6 w-6 text-secondary/20 group-hover:text-primary transition-all group-hover:translate-x-2" />
-                </div>
-              ))}
-            </div>
+
+                    <div className="mt-3 grid gap-2 text-xs text-secondary sm:grid-cols-2">
+                      <div className="flex items-start gap-1.5">
+                        <Target className="mt-0.5 h-3.5 w-3.5 shrink-0 text-secondary/50" />
+                        <span>
+                          <span className="font-medium text-foreground">Likelihood:</span> {threat.likelihood} ·{" "}
+                          <span className="font-medium text-foreground">Impact:</span> {threat.impact}
+                        </span>
+                      </div>
+                      {threat.ownership && (
+                        <div className="flex items-start gap-1.5">
+                          <Lock className="mt-0.5 h-3.5 w-3.5 shrink-0 text-secondary/50" />
+                          <span>
+                            <span className="font-medium text-foreground">Owner:</span> {threat.ownership}
+                          </span>
+                        </div>
+                      )}
+                      {threat.detection && (
+                        <div className="flex items-start gap-1.5 sm:col-span-2">
+                          <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-secondary/50" />
+                          <span>
+                            <span className="font-medium text-foreground">Detection:</span> {threat.detection}
+                          </span>
+                        </div>
+                      )}
+                      {threat.mitigation && (
+                        <div className="flex items-start gap-1.5 sm:col-span-2">
+                          <ShieldCheck className="mt-0.5 h-3.5 w-3.5 shrink-0 text-green-500/70" />
+                          <span>
+                            <span className="font-medium text-foreground">Mitigation:</span> {threat.mitigation}
+                          </span>
+                        </div>
+                      )}
+                    </div>
+
+                    {threat.mapping.length > 0 && (
+                      <div className="mt-3 flex flex-wrap gap-1.5">
+                        {threat.mapping.map((tag) => (
+                          <span
+                            key={tag}
+                            className="rounded border border-border px-1.5 py-0.5 text-[10px] font-medium text-secondary"
+                          >
+                            {tag}
+                          </span>
+                        ))}
+                      </div>
+                    )}
+                  </article>
+                ))}
+              </div>
+            )}
           </div>
 
-          {/* Sidebar Insights */}
-          <aside className="col-span-4 space-y-10">
-            <section className="panel p-10 space-y-8 bg-secondary/5 border-border/40">
-              <h4 className="text-xs font-black uppercase tracking-[0.2em] text-secondary/40 italic text-center">Enterprise Risk Matrix</h4>
-              <div className="aspect-square bg-white dark:bg-white/[0.02] border border-border/40 rounded-3xl p-6 relative">
-                {/* Visual Matrix Mockup */}
-                <div className="w-full h-full grid grid-cols-3 grid-rows-3 gap-2">
-                  {[...Array(9)].map((_, i) => (
-                    <div key={i} className={cn(
-                      "rounded-lg transition-all",
-                      i === 0 && "bg-red-500/40 border border-red-500/60 animate-pulse",
-                      i === 1 && "bg-orange-500/20",
-                      i === 2 && "bg-amber-500/10",
-                      i > 2 && "bg-secondary/5"
-                    )} />
-                  ))}
-                </div>
-                <div className="absolute -left-6 top-1/2 -rotate-90 text-[8px] font-black uppercase tracking-widest text-secondary/40">Impact</div>
-                <div className="absolute -bottom-6 left-1/2 -translate-x-1/2 text-[8px] font-black uppercase tracking-widest text-secondary/40">Likelihood</div>
+          <aside className="space-y-5">
+            <section className="rounded-xl border border-border bg-surface p-4">
+              <div className="mb-3 flex items-center justify-between">
+                <h2 className="text-sm font-semibold text-foreground">Risk matrix</h2>
+                <span className="text-[10px] uppercase tracking-wider text-secondary/60">Impact ↓</span>
               </div>
+              <div className="grid grid-cols-3 gap-1.5">
+                {["high", "medium", "low"].map((impact) =>
+                  ["low", "medium", "high"].map((likelihood) => {
+                    const count = matrix[`${likelihood}:${impact}`] ?? 0;
+                    return (
+                      <div
+                        key={`${likelihood}:${impact}`}
+                        className={cn(
+                          "flex aspect-square flex-col items-center justify-center rounded-lg text-center",
+                          cellTone(count)
+                        )}
+                        title={`Likelihood ${likelihood}, impact ${impact}`}
+                      >
+                        <span className="text-lg font-semibold tabular-nums">{count}</span>
+                        <span className="text-[9px] uppercase tracking-wide opacity-70">{likelihood}</span>
+                      </div>
+                    );
+                  })
+                )}
+              </div>
+              <p className="mt-2 text-[10px] uppercase tracking-wider text-secondary/60">Likelihood →</p>
             </section>
 
-            <section className="p-10 rounded-[3rem] bg-primary/[0.03] border border-primary/20 space-y-6 relative overflow-hidden group">
-              <div className="flex items-center gap-4 text-primary relative z-10">
-                <Zap className="h-5 w-5" />
-                <h4 className="text-xs font-black uppercase tracking-[0.2em]">Metis Security AI</h4>
+            <section className="rounded-xl border border-border bg-surface p-4">
+              <h2 className="mb-3 text-sm font-semibold text-foreground">Coverage by project</h2>
+              <div className="space-y-2">
+                {Array.from(new Set(threats.map((threat) => threat.projectId))).map((projectId) => {
+                  const projectThreats = threats.filter((threat) => threat.projectId === projectId);
+                  return (
+                    <div key={projectId} className="flex items-center justify-between gap-3 text-sm">
+                      <span className="truncate text-secondary">{projectThreats[0].projectName}</span>
+                      <span className="shrink-0 font-semibold tabular-nums text-foreground">
+                        {projectThreats.length}
+                      </span>
+                    </div>
+                  );
+                })}
+                {threats.length === 0 && <p className="text-sm text-secondary">No covered projects yet.</p>}
               </div>
-              <p className="text-sm text-secondary font-medium leading-relaxed relative z-10 italic">
-                "I've detected a recurring pattern of IDOR vulnerabilities in the Payments Core. I recommend enforcing a global AuthZ middleware across all Node.js services."
-              </p>
-              <Button variant="outline" className="w-full rounded-2xl gap-3 font-bold h-14 border-primary/20 hover:bg-primary/5 hover:text-primary transition-all relative z-10">
-                Generate Policy <ArrowUpRight className="h-4 w-4" />
-              </Button>
-              <div className="absolute -right-10 -bottom-10 w-40 h-40 bg-primary/10 blur-[60px] rounded-full group-hover:bg-primary/20 transition-all" />
             </section>
           </aside>
-        </section>
+        </div>
       </div>
     </div>
   );
 }
 
-function StatsCard({ label, value, color, trend }: any) {
+function Stat({ label, value, tone }: { label: string; value: number; tone?: string }) {
   return (
-    <div className="panel p-8 space-y-3 bg-white dark:bg-white/[0.02] border-border/40">
-      <div className="flex items-center justify-between">
-        <span className="text-[10px] font-black uppercase tracking-widest text-secondary/40">{label}</span>
-        <span className={cn(
-          "text-[9px] font-black px-2 py-1 rounded-full uppercase tracking-tighter",
-          trend.startsWith('+') ? "bg-red-500/10 text-red-500" : "bg-green-500/10 text-green-500"
-        )}>{trend}</span>
-      </div>
-      <p className={cn(
-        "text-4xl font-black tracking-tighter italic tabular-nums",
-        color === "red" && "text-red-500",
-        color === "green" && "text-green-500",
-        color === "blue" && "text-primary",
-      )}>{value}</p>
+    <div className="rounded-xl border border-border bg-surface p-4">
+      <p className="text-xs font-medium text-secondary">{label}</p>
+      <p className={cn("mt-2 text-2xl font-semibold tabular-nums text-foreground", tone)}>{value}</p>
     </div>
   );
 }

@@ -1,157 +1,229 @@
 "use client";
 
-import { useState } from "react";
-import { 
-  Boxes, 
-  PlusCircle, 
-  Search, 
-  ArrowRight, 
-  History,
-  FileText,
-  MessageSquare,
-  CheckCircle2,
-  Clock,
-  ArrowUpRight
-} from "lucide-react";
-import { Button, Input, Badge } from "@/components/ui";
-import { motion } from "framer-motion";
+import { useMemo, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import Link from "next/link";
+import { Boxes, Search, Loader2, ChevronDown, ChevronRight, AlertCircle, CheckCircle2, XCircle } from "lucide-react";
+import { Badge } from "@/components/ui";
+import { fetchProjects } from "@/lib/api";
 import { cn } from "@/lib/utils";
 
-const ADRS = [
-  { id: "ADR-001", title: "Selection of Aurora Serverless for Primary Datastore", status: "Accepted", date: "June 12, 2026", author: "AI Architect", tags: ["Database", "Scalability"] },
-  { id: "ADR-002", title: "Event-Driven Communication via Amazon EventBridge", status: "Accepted", date: "June 12, 2026", author: "AI Architect", tags: ["Integration", "Asynchronous"] },
-  { id: "ADR-003", title: "Migration to Next.js 16 for Frontend Core", status: "Proposed", date: "June 13, 2026", author: "System Admin", tags: ["Frontend", "UX"] },
-  { id: "ADR-004", title: "mTLS Enforcement for Internal Service Communication", status: "Accepted", date: "June 14, 2026", author: "Security Lead", tags: ["Security", "Zero Trust"] },
-  { id: "ADR-005", title: "Adoption of GraphQL for Public API Gateway", status: "Rejected", date: "June 15, 2026", author: "API Team", tags: ["API", "Gateway"] },
-];
+type DecisionEntry = {
+  key: string;
+  projectId: string;
+  projectName: string;
+  runId: string;
+  runVersion: number;
+  date: string | null;
+  decision: string;
+  context: string;
+  alternatives: string[];
+  pros: string[];
+  cons: string[];
+  rejected: string[];
+  recommendation: string;
+  consequences: string[];
+};
 
 export default function DecisionsPage() {
+  const { data: projects = [], isLoading } = useQuery({
+    queryKey: ["projects"],
+    queryFn: fetchProjects,
+  });
+  const [search, setSearch] = useState("");
+  const [expanded, setExpanded] = useState<string | null>(null);
+
+  const entries = useMemo<DecisionEntry[]>(() => {
+    return projects.flatMap((project) =>
+      (project.workflow_runs ?? []).flatMap((run) =>
+        (run.adrs ?? []).map((adr: any, index: number) => ({
+          key: `${run.id}-${index}`,
+          projectId: project.id,
+          projectName: project.name,
+          runId: run.id,
+          runVersion: (run as any).version ?? 1,
+          date: run.completed_at ?? run.started_at ?? null,
+          decision: adr.decision ?? adr.title ?? `Decision ${index + 1}`,
+          context: adr.context ?? "",
+          alternatives: adr.alternatives_considered ?? adr.alternatives ?? [],
+          pros: adr.pros ?? [],
+          cons: adr.cons ?? [],
+          rejected: adr.rejected_alternatives ?? [],
+          recommendation: adr.final_recommendation ?? adr.recommendation ?? "",
+          consequences: adr.expected_consequences ?? [],
+        }))
+      )
+    );
+  }, [projects]);
+
+  const filtered = entries.filter((entry) => {
+    const haystack = `${entry.decision} ${entry.context} ${entry.projectName}`.toLowerCase();
+    return haystack.includes(search.toLowerCase());
+  });
+
+  const projectsWithDecisions = new Set(entries.map((entry) => entry.projectId)).size;
+
+  if (isLoading) {
+    return (
+      <div className="flex flex-1 items-center justify-center">
+        <Loader2 className="h-6 w-6 animate-spin text-primary" />
+      </div>
+    );
+  }
+
   return (
-    <div className="flex-1 overflow-y-auto custom-scrollbar bg-background">
-      <div className="max-w-[1600px] mx-auto py-12 px-12 space-y-16">
-        <header className="flex items-center justify-between border-b border-border/40 pb-8">
-          <div className="space-y-1">
-            <h1 className="text-4xl font-black tracking-tight text-foreground uppercase italic">
-              Decision <span className="text-primary">Records</span> (ADR)
-            </h1>
-            <p className="text-sm text-secondary font-medium italic">Traceable architecture decision log with context, alternatives, and consequences.</p>
-          </div>
-          <div className="flex items-center gap-4">
-             <Button variant="outline" className="rounded-2xl gap-3 font-bold px-8 h-14 border-border/40">
-              <History className="h-5 w-5" />
-              Change Log
-            </Button>
-            <Button className="rounded-2xl gap-3 font-bold px-8 h-14 shadow-xl shadow-primary/20">
-              <PlusCircle className="h-5 w-5" />
-              New Record
-            </Button>
-          </div>
+    <div className="flex-1 overflow-y-auto bg-background custom-scrollbar">
+      <div className="mx-auto max-w-6xl space-y-6 px-5 py-8 lg:px-8">
+        <header>
+          <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-secondary">
+            <Boxes className="h-3.5 w-3.5" />
+            Architecture decisions
+          </p>
+          <h1 className="mt-1 text-2xl font-semibold tracking-tight text-foreground">Decision records</h1>
+          <p className="mt-1 text-sm text-secondary">
+            {entries.length} decision{entries.length === 1 ? "" : "s"} across {projectsWithDecisions} project
+            {projectsWithDecisions === 1 ? "" : "s"}.
+          </p>
         </header>
 
-        <section className="grid grid-cols-12 gap-12">
-          {/* Main List */}
-          <div className="col-span-8 space-y-8">
-            <div className="flex items-center justify-between">
-              <div className="relative flex-1 max-w-md">
-                <Search className="absolute left-4 top-1/2 -translate-y-1/2 h-4 w-4 text-secondary/40" />
-                <Input placeholder="Search decisions..." className="pl-12 h-14 rounded-2xl bg-secondary/5 border-transparent focus:bg-transparent" />
-              </div>
-              <div className="flex gap-2">
-                <Badge tone="primary" className="px-4 py-2 rounded-xl cursor-pointer">All</Badge>
-                <Badge className="px-4 py-2 rounded-xl cursor-pointer border-border/40">Accepted</Badge>
-                <Badge className="px-4 py-2 rounded-xl cursor-pointer border-border/40">Proposed</Badge>
-              </div>
-            </div>
-
-            <div className="grid gap-4">
-              {ADRS.map((adr) => (
-                <div 
-                  key={adr.id}
-                  className="panel p-10 flex items-center justify-between group hover:border-primary/40 transition-all cursor-pointer"
-                >
-                  <div className="flex items-center gap-10">
-                    <div className={cn(
-                      "px-5 py-2 rounded-full text-[10px] font-black uppercase tracking-[0.2em] italic",
-                      adr.status === "Accepted" ? "bg-green-500/10 text-green-500" : 
-                      adr.status === "Proposed" ? "bg-amber-500/10 text-amber-500" : 
-                      "bg-red-500/10 text-red-500"
-                    )}>
-                      {adr.status}
-                    </div>
-                    <div className="space-y-2">
-                      <div className="flex items-center gap-3">
-                        <span className="text-xs font-black text-primary italic uppercase tracking-widest">{adr.id}</span>
-                        <h3 className="text-xl font-black text-foreground group-hover:text-primary transition-colors uppercase italic">{adr.title}</h3>
-                      </div>
-                      <div className="flex items-center gap-6 text-[10px] font-bold text-secondary/40 uppercase tracking-widest">
-                        <span className="flex items-center gap-1.5"><Clock className="h-3 w-3" /> {adr.date}</span>
-                        <span className="flex items-center gap-1.5"><FileText className="h-3 w-3" /> {adr.author}</span>
-                        <div className="flex gap-2">
-                          {adr.tags.map(tag => (
-                            <span key={tag} className="px-2 py-0.5 bg-secondary/10 rounded-sm text-secondary/60">#{tag}</span>
-                          ))}
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                  <ArrowRight className="h-6 w-6 text-secondary/20 group-hover:text-primary transition-all group-hover:translate-x-2" />
-                </div>
-              ))}
-            </div>
+        <div className="flex flex-wrap items-center gap-3">
+          <div className="relative max-w-sm flex-1">
+            <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-secondary/50" />
+            <input
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+              placeholder="Search decisions…"
+              className="h-9 w-full rounded-lg border border-border bg-surface pl-9 pr-3 text-sm text-foreground outline-none focus:border-primary focus:ring-2 focus:ring-primary/10"
+            />
           </div>
+          <Badge tone="primary">{entries.length} recorded</Badge>
+        </div>
 
-          {/* Sidebar Insights */}
-          <aside className="col-span-4 space-y-10">
-            <section className="p-10 rounded-[3rem] bg-primary/[0.03] border border-primary/20 space-y-8 relative overflow-hidden group">
-              <div className="flex items-center gap-4 text-primary relative z-10">
-                <Boxes className="h-5 w-5" />
-                <h4 className="text-xs font-black uppercase tracking-[0.2em]">Decision Analytics</h4>
-              </div>
-              
-              <div className="grid grid-cols-2 gap-8 relative z-10">
-                <div className="space-y-1">
-                  <p className="text-4xl font-black text-foreground italic">14</p>
-                  <p className="text-[10px] font-black text-secondary/40 uppercase tracking-widest">Accepted</p>
-                </div>
-                <div className="space-y-1">
-                  <p className="text-4xl font-black text-foreground italic">3</p>
-                  <p className="text-[10px] font-black text-secondary/40 uppercase tracking-widest">Open</p>
-                </div>
-              </div>
+        {filtered.length === 0 ? (
+          <div className="rounded-xl border border-dashed border-border px-6 py-16 text-center">
+            <Boxes className="mx-auto h-6 w-6 text-secondary/40" />
+            <h2 className="mt-3 text-sm font-semibold text-foreground">
+              {search ? "No matching decisions" : "No decisions recorded yet"}
+            </h2>
+            <p className="mt-1 text-sm text-secondary">
+              {search
+                ? "Try a different search term."
+                : "Run a project pipeline to generate architecture decision records."}
+            </p>
+            {!search && (
+              <Link href="/" className="mt-4 inline-block text-sm font-medium text-primary hover:underline">
+                Go to projects
+              </Link>
+            )}
+          </div>
+        ) : (
+          <div className="space-y-2">
+            {filtered.map((entry) => {
+              const isOpen = expanded === entry.key;
+              return (
+                <section key={entry.key} className="overflow-hidden rounded-xl border border-border bg-surface">
+                  <button
+                    type="button"
+                    onClick={() => setExpanded(isOpen ? null : entry.key)}
+                    className="flex w-full items-start gap-3 px-4 py-3 text-left transition-colors hover:bg-secondary/5"
+                  >
+                    {isOpen ? (
+                      <ChevronDown className="mt-0.5 h-4 w-4 shrink-0 text-secondary" />
+                    ) : (
+                      <ChevronRight className="mt-0.5 h-4 w-4 shrink-0 text-secondary" />
+                    )}
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <h2 className="text-sm font-semibold text-foreground">{entry.decision}</h2>
+                        <span className="rounded border border-border px-1.5 py-0.5 text-[10px] font-semibold uppercase text-secondary">
+                          v{entry.runVersion}
+                        </span>
+                      </div>
+                      {entry.context && <p className="mt-1 line-clamp-2 text-sm text-secondary">{entry.context}</p>}
+                      <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-secondary/70">
+                        <span>{entry.projectName}</span>
+                        {entry.date && (
+                          <span>
+                            {new Date(entry.date).toLocaleDateString(undefined, {
+                              month: "short",
+                              day: "numeric",
+                              year: "numeric",
+                            })}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  </button>
 
-              <div className="space-y-4 relative z-10 pt-4">
-                <h5 className="text-[10px] font-black uppercase tracking-widest text-secondary/40">Recent Activity</h5>
-                <ActivityItem label="New Proposal" desc="GraphQL Gateway" time="2h ago" />
-                <ActivityItem label="Decision Accepted" desc="Aurora Serverless" time="1d ago" />
-              </div>
+                  {isOpen && (
+                    <div className="space-y-4 border-t border-border/60 px-4 py-4 pl-11">
+                      {entry.recommendation && (
+                        <div>
+                          <p className="text-[11px] font-semibold uppercase tracking-wider text-secondary">Recommendation</p>
+                          <p className="mt-1 text-sm text-foreground">{entry.recommendation}</p>
+                        </div>
+                      )}
 
-              <div className="absolute -right-10 -bottom-10 w-40 h-40 bg-primary/10 blur-[60px] rounded-full group-hover:bg-primary/20 transition-all" />
-            </section>
+                      <div className="grid gap-4 md:grid-cols-2">
+                        <DecisionList title="Pros" tone="green" items={entry.pros} />
+                        <DecisionList title="Cons" tone="red" items={entry.cons} />
+                      </div>
 
-            <section className="p-10 rounded-[3rem] bg-white dark:bg-white/[0.02] border border-border/40 space-y-8">
-               <div className="space-y-2">
-                <h4 className="text-lg font-black uppercase tracking-tight italic">Metis <span className="text-primary">Intelligence</span></h4>
-                <p className="text-sm text-secondary font-medium italic leading-relaxed">
-                  "I've analyzed the last 5 decisions. There is a strong trend toward serverless infrastructure. Should I update the organization's architecture principles to reflect this?"
-                </p>
-              </div>
-              <Button variant="outline" className="w-full rounded-2xl gap-3 font-bold h-14 border-border/40 hover:bg-primary/5 hover:text-primary transition-all">
-                Update Principles <ArrowUpRight className="h-4 w-4" />
-              </Button>
-            </section>
-          </aside>
-        </section>
+                      {entry.alternatives.length > 0 && (
+                        <DecisionList title="Alternatives considered" tone="neutral" items={entry.alternatives} />
+                      )}
+                      {entry.rejected.length > 0 && (
+                        <DecisionList title="Rejected alternatives" tone="neutral" items={entry.rejected} />
+                      )}
+                      {entry.consequences.length > 0 && (
+                        <DecisionList title="Expected consequences" tone="neutral" items={entry.consequences} />
+                      )}
+
+                      <Link
+                        href={`/projects/${entry.projectId}?run=${entry.runId}&tab=decisions`}
+                        className="inline-block text-xs font-medium text-primary hover:underline"
+                      >
+                        Open in project workspace
+                      </Link>
+                    </div>
+                  )}
+                </section>
+              );
+            })}
+          </div>
+        )}
       </div>
     </div>
   );
 }
 
-function ActivityItem({ label, desc, time }: { label: string, desc: string, time: string }) {
+function DecisionList({
+  title,
+  items,
+  tone,
+}: {
+  title: string;
+  items: string[];
+  tone: "green" | "red" | "neutral";
+}) {
+  if (items.length === 0) return null;
+  const Icon = tone === "green" ? CheckCircle2 : tone === "red" ? XCircle : AlertCircle;
   return (
-    <div className="flex flex-col gap-1 border-l-2 border-primary/20 pl-4 py-1">
-      <p className="text-[10px] font-black text-foreground uppercase tracking-tight">{label}</p>
-      <p className="text-xs text-secondary font-medium">{desc}</p>
-      <p className="text-[9px] text-secondary/40 font-bold uppercase">{time}</p>
+    <div>
+      <p className="text-[11px] font-semibold uppercase tracking-wider text-secondary">{title}</p>
+      <ul className="mt-1.5 space-y-1">
+        {items.map((item, index) => (
+          <li key={index} className="flex items-start gap-2 text-sm text-foreground">
+            <Icon
+              className={cn(
+                "mt-0.5 h-3.5 w-3.5 shrink-0",
+                tone === "green" ? "text-green-500" : tone === "red" ? "text-red-500" : "text-secondary/50"
+              )}
+            />
+            <span>{item}</span>
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }

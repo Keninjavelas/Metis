@@ -1,178 +1,267 @@
 "use client";
 
-import { useState } from "react";
-import { 
-  TrendingUp, 
-  PlusCircle, 
-  Search, 
-  ArrowRight, 
-  Target,
-  FileText,
-  DollarSign,
-  CheckCircle2,
-  Cloud,
-  Globe,
-  Zap,
-  ArrowUpRight,
-  BarChart3,
-  PieChart,
-  History
-} from "lucide-react";
-import { Button, Input, Badge } from "@/components/ui";
-import { motion } from "framer-motion";
+import { useMemo, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import Link from "next/link";
+import { TrendingUp, Loader2, Search, ArrowUpRight, DollarSign, Lightbulb } from "lucide-react";
+import { fetchProjects } from "@/lib/api";
 import { cn } from "@/lib/utils";
 
-const COST_DATA = [
-  { project: "Digital Banking", aws: 4200, azure: 4800, gcp: 3900, status: "Optimized", health: 94 },
-  { project: "Payments Core", aws: 8500, azure: 9200, gcp: 8100, status: "Warning", health: 78 },
-  { project: "Wealth Mgmt", aws: 2100, azure: 2400, gcp: 1950, status: "Optimized", health: 91 },
-  { project: "Healthcare Portal", aws: 12400, azure: 13800, gcp: 11900, status: "Critical", health: 64 },
-];
+type ProviderCost = {
+  provider: string;
+  monthly: number;
+  annual: number;
+  breakdown: Record<string, number>;
+  drivers: string[];
+  optimizations: string[];
+};
+
+type ProjectCost = {
+  projectId: string;
+  projectName: string;
+  runId: string;
+  monthly: number;
+  annual: number;
+  costEfficiency: number | null;
+  providers: ProviderCost[];
+};
 
 export default function CostAnalysisPage() {
+  const { data: projects = [], isLoading } = useQuery({
+    queryKey: ["projects"],
+    queryFn: fetchProjects,
+  });
+  const [search, setSearch] = useState("");
+
+  const projectCosts = useMemo<ProjectCost[]>(() => {
+    return projects
+      .map((project) => {
+        const run = project.workflow_runs?.[0];
+        if (!run) return null;
+
+        const breakdown = run.cost_breakdown;
+        const providers: ProviderCost[] = [];
+        if (breakdown && typeof breakdown === "object") {
+          for (const [key, value] of Object.entries(breakdown as Record<string, any>)) {
+            if (!value || typeof value !== "object") continue;
+            providers.push({
+              provider: value.provider ?? key,
+              monthly: Number(value.monthly_total ?? 0),
+              annual: Number(value.annual_total ?? 0),
+              breakdown: value.breakdown && typeof value.breakdown === "object" ? value.breakdown : {},
+              drivers: Array.isArray(value.cost_drivers) ? value.cost_drivers : [],
+              optimizations: Array.isArray(value.optimization_opportunities)
+                ? value.optimization_opportunities
+                : [],
+            });
+          }
+        }
+
+        const monthly = run.estimated_monthly_cost ?? providers.reduce((total, p) => total + p.monthly, 0);
+        const annual = run.estimated_annual_cost ?? providers.reduce((total, p) => total + p.annual, 0);
+        if (!monthly && !providers.length) return null;
+
+        return {
+          projectId: project.id,
+          projectName: project.name,
+          runId: run.id,
+          monthly,
+          annual,
+          costEfficiency: run.cost_efficiency_score ?? null,
+          providers,
+        };
+      })
+      .filter((entry): entry is ProjectCost => entry !== null);
+  }, [projects]);
+
+  const filtered = projectCosts.filter((entry) =>
+    entry.projectName.toLowerCase().includes(search.toLowerCase())
+  );
+
+  const totalMonthly = projectCosts.reduce((total, entry) => total + entry.monthly, 0);
+  const totalAnnual = projectCosts.reduce((total, entry) => total + entry.annual, 0);
+  const modeled = projectCosts.length;
+
+  const serviceBreakdown = useMemo(() => {
+    const totals: Record<string, number> = {};
+    for (const entry of projectCosts) {
+      for (const provider of entry.providers) {
+        for (const [key, value] of Object.entries(provider.breakdown)) {
+          totals[key] = (totals[key] ?? 0) + Number(value ?? 0);
+        }
+      }
+    }
+    const sum = Object.values(totals).reduce((total, value) => total + value, 0);
+    return Object.entries(totals)
+      .map(([label, value]) => ({
+        label,
+        value: sum > 0 ? Math.round((value / sum) * 100) : 0,
+        amount: value,
+      }))
+      .sort((a, b) => b.amount - a.amount);
+  }, [projectCosts]);
+
+  const optimizations = projectCosts.flatMap((entry) =>
+    entry.providers.flatMap((provider) =>
+      provider.optimizations.map((text) => ({ project: entry.projectName, text }))
+    )
+  );
+
+  if (isLoading) {
+    return (
+      <div className="flex flex-1 items-center justify-center">
+        <Loader2 className="h-6 w-6 animate-spin text-primary" />
+      </div>
+    );
+  }
+
   return (
-    <div className="flex-1 overflow-y-auto custom-scrollbar bg-background">
-      <div className="max-w-[1600px] mx-auto py-12 px-12 space-y-16">
-        <header className="flex items-center justify-between border-b border-border/40 pb-8">
-          <div className="space-y-1">
-            <h1 className="text-4xl font-black tracking-tight text-foreground uppercase italic">
-              Cost & <span className="text-primary">Efficiency</span> Center
-            </h1>
-            <p className="text-sm text-secondary font-medium italic">Multi-cloud infrastructure cost modeling, projection, and automated optimization insights.</p>
-          </div>
-          <div className="flex items-center gap-4">
-            <Button variant="outline" className="rounded-2xl gap-3 font-bold px-8 h-14 border-border/40">
-              <History className="h-5 w-5" />
-              History
-            </Button>
-            <Button className="rounded-2xl gap-3 font-bold px-8 h-14 shadow-xl shadow-primary/20">
-              <DollarSign className="h-5 w-5" />
-              Run Projection
-            </Button>
+    <div className="flex-1 overflow-y-auto bg-background custom-scrollbar">
+      <div className="mx-auto max-w-6xl space-y-6 px-5 py-8 lg:px-8">
+        <header className="flex flex-wrap items-end justify-between gap-4">
+          <div>
+            <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-secondary">
+              <TrendingUp className="h-3.5 w-3.5" />
+              Cost
+            </p>
+            <h1 className="mt-1 text-2xl font-semibold tracking-tight text-foreground">Cost analysis</h1>
+            <p className="mt-1 text-sm text-secondary">
+              Estimates from the latest completed run of each project.
+            </p>
           </div>
         </header>
 
-        <section className="grid grid-cols-12 gap-12">
-          {/* Main List */}
-          <div className="col-span-8 space-y-12">
-            <div className="grid grid-cols-3 gap-8">
-              <TotalStatsCard label="Monthly Burn" value="$27.2k" trend="+4.2%" />
-              <TotalStatsCard label="Annual Est." value="$326k" trend="+2.1%" />
-              <TotalStatsCard label="Opt. Potential" value="$4.8k" trend="-12%" color="green" />
+        <section className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          <Stat label="Monthly total" value={`$${Math.round(totalMonthly).toLocaleString()}`} />
+          <Stat label="Annual total" value={`$${Math.round(totalAnnual).toLocaleString()}`} />
+          <Stat label="Projects modeled" value={`${modeled}`} />
+          <Stat
+            label="Providers"
+            value={`${new Set(projectCosts.flatMap((entry) => entry.providers.map((p) => p.provider))).size}`}
+          />
+        </section>
+
+        <div className="grid gap-5 lg:grid-cols-3">
+          <div className="space-y-3 lg:col-span-2">
+            <div className="relative max-w-sm">
+              <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-secondary/50" />
+              <input
+                value={search}
+                onChange={(event) => setSearch(event.target.value)}
+                placeholder="Search projects…"
+                className="h-9 w-full rounded-lg border border-border bg-surface pl-9 pr-3 text-sm text-foreground outline-none focus:border-primary focus:ring-2 focus:ring-primary/10"
+              />
             </div>
 
-            <div className="space-y-8">
-              <div className="flex items-center justify-between border-b border-border/40 pb-6">
-                <h2 className="text-2xl font-black uppercase tracking-tight italic">Portfolio <span className="text-primary">Cost</span> Matrix</h2>
-                <div className="flex gap-4">
-                  <Badge tone="primary" className="px-4 py-2 rounded-xl cursor-pointer">AWS</Badge>
-                  <Badge className="px-4 py-2 rounded-xl cursor-pointer border-border/40">Azure</Badge>
-                  <Badge className="px-4 py-2 rounded-xl cursor-pointer border-border/40">GCP</Badge>
-                </div>
+            {filtered.length === 0 ? (
+              <div className="rounded-xl border border-dashed border-border px-6 py-16 text-center">
+                <DollarSign className="mx-auto h-6 w-6 text-secondary/40" />
+                <h2 className="mt-3 text-sm font-semibold text-foreground">
+                  {search ? "No matching projects" : "No cost models yet"}
+                </h2>
+                <p className="mt-1 text-sm text-secondary">
+                  {search ? "Try a different search term." : "Run a project pipeline to generate cost estimates."}
+                </p>
               </div>
-
-              <div className="grid gap-6">
-                {COST_DATA.map((item) => (
-                  <div 
-                    key={item.project}
-                    className="panel p-10 flex items-center justify-between group hover:border-primary/40 transition-all cursor-pointer"
+            ) : (
+              <div className="divide-y divide-border/60 overflow-hidden rounded-xl border border-border bg-surface">
+                {filtered.map((entry) => (
+                  <Link
+                    key={entry.projectId}
+                    href={`/projects/${entry.projectId}?run=${entry.runId}&tab=cost`}
+                    className="flex items-center gap-4 px-4 py-3 transition-colors hover:bg-secondary/5"
                   >
-                    <div className="flex items-center gap-12">
-                      <div className="space-y-1">
-                        <h3 className="text-xl font-black text-foreground group-hover:text-primary transition-colors uppercase italic">{item.project}</h3>
-                        <p className="text-[10px] font-black text-secondary/40 uppercase tracking-widest">Multi-Region Enterprise</p>
-                      </div>
-                      
-                      <div className="w-px h-12 bg-border/40" />
-
-                      <div className="space-y-1">
-                        <p className="text-2xl font-black text-foreground tabular-nums">${item.aws.toLocaleString()}<span className="text-xs text-secondary/40">/mo</span></p>
-                        <p className="text-[9px] font-black text-secondary/40 uppercase tracking-widest">Current Burn</p>
-                      </div>
-
-                      <div className="w-48 space-y-2">
-                         <div className="flex items-center justify-between text-[10px] font-black uppercase tracking-widest text-secondary/40">
-                          <span>Efficiency</span>
-                          <span className={cn(item.health > 80 ? "text-green-500" : "text-amber-500")}>{item.health}%</span>
-                        </div>
-                        <div className="h-1.5 bg-secondary/10 rounded-full overflow-hidden">
-                          <div className={cn("h-full transition-all duration-1000", item.health > 80 ? "bg-green-500" : "bg-amber-500")} style={{ width: `${item.health}%` }} />
-                        </div>
-                      </div>
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-sm font-semibold text-foreground">{entry.projectName}</p>
+                      <p className="truncate text-xs text-secondary">
+                        {entry.providers.map((provider) => provider.provider).join(", ") || "No provider breakdown"}
+                      </p>
                     </div>
-
-                    <div className="flex items-center gap-8">
-                       <Badge tone={item.status === "Optimized" ? "olive" : item.status === "Warning" ? "warm" : "primary"} className="px-4 py-1.5 rounded-full text-[10px] font-black uppercase tracking-widest">
-                        {item.status}
-                      </Badge>
-                      <ArrowRight className="h-6 w-6 text-secondary/20 group-hover:text-primary transition-all group-hover:translate-x-2" />
+                    <div className="text-right">
+                      <p className="text-sm font-semibold tabular-nums text-foreground">
+                        ${Math.round(entry.monthly).toLocaleString()}
+                        <span className="text-xs font-normal text-secondary">/mo</span>
+                      </p>
+                      <p className="text-[10px] text-secondary/60">
+                        ${Math.round(entry.annual).toLocaleString()}/yr
+                      </p>
                     </div>
-                  </div>
+                    <div className="hidden w-20 text-right sm:block">
+                      <p
+                        className={cn(
+                          "text-sm font-semibold tabular-nums",
+                          entry.costEfficiency == null
+                            ? "text-secondary"
+                            : entry.costEfficiency >= 80
+                              ? "text-green-500"
+                              : entry.costEfficiency >= 60
+                                ? "text-amber-500"
+                                : "text-red-500"
+                        )}
+                      >
+                        {entry.costEfficiency ?? "—"}
+                      </p>
+                      <p className="text-[10px] uppercase tracking-wider text-secondary/60">Efficiency</p>
+                    </div>
+                    <ArrowUpRight className="h-4 w-4 shrink-0 text-secondary/40" />
+                  </Link>
                 ))}
               </div>
-            </div>
+            )}
           </div>
 
-          {/* Sidebar Insights */}
-          <aside className="col-span-4 space-y-10">
-            <section className="p-10 rounded-[3rem] bg-white dark:bg-white/[0.02] border border-border/40 space-y-8 relative overflow-hidden">
-              <div className="space-y-1">
-                <h4 className="text-xs font-black uppercase tracking-[0.2em] text-secondary/40 italic">Cost Distribution</h4>
-                <p className="text-lg font-black text-foreground uppercase italic">Service Breakdown</p>
-              </div>
-              
-              <div className="space-y-6">
-                <DistributionItem label="Compute (Fargate/EKS)" value={45} color="bg-primary" />
-                <DistributionItem label="Databases (Aurora)" value={30} color="bg-blue-400" />
-                <DistributionItem label="Storage (S3/EBS)" value={15} color="bg-indigo-400" />
-                <DistributionItem label="Networking (NAT/Egress)" value={10} color="bg-secondary" />
-              </div>
+          <aside className="space-y-5">
+            <section className="rounded-xl border border-border bg-surface p-4">
+              <h2 className="mb-3 text-sm font-semibold text-foreground">Service breakdown</h2>
+              {serviceBreakdown.length === 0 ? (
+                <p className="text-sm text-secondary">No provider breakdown available.</p>
+              ) : (
+                <div className="space-y-3">
+                  {serviceBreakdown.map((item) => (
+                    <div key={item.label}>
+                      <div className="flex items-center justify-between text-xs">
+                        <span className="capitalize text-secondary">{item.label.replace(/_/g, " ")}</span>
+                        <span className="font-medium text-foreground">{item.value}%</span>
+                      </div>
+                      <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-secondary/10">
+                        <div className="h-full rounded-full bg-primary" style={{ width: `${item.value}%` }} />
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
             </section>
 
-            <section className="p-10 rounded-[3rem] bg-green-500/[0.03] border border-green-500/20 space-y-6 relative overflow-hidden group">
-              <div className="flex items-center gap-4 text-green-500 relative z-10">
-                <Zap className="h-5 w-5" />
-                <h4 className="text-xs font-black uppercase tracking-[0.2em]">Efficiency AI</h4>
+            <section className="rounded-xl border border-border bg-surface p-4">
+              <div className="mb-3 flex items-center gap-2">
+                <Lightbulb className="h-4 w-4 text-primary" />
+                <h2 className="text-sm font-semibold text-foreground">Optimizations</h2>
               </div>
-              <p className="text-sm text-secondary font-medium leading-relaxed relative z-10 italic">
-                "Healthcare Portal is currently over-provisioned in EU-CENTRAL-1. Moving to Graviton3 instances and enabling RDS Proxy could reduce monthly burn by $1.4k."
-              </p>
-              <Button variant="outline" className="w-full rounded-2xl gap-3 font-bold h-14 border-green-500/20 text-green-500 hover:bg-green-500/5 transition-all relative z-10">
-                Apply Optimization <ArrowUpRight className="h-4 w-4" />
-              </Button>
+              {optimizations.length === 0 ? (
+                <p className="text-sm text-secondary">No optimization opportunities recorded.</p>
+              ) : (
+                <ul className="space-y-2">
+                  {optimizations.slice(0, 8).map((item, index) => (
+                    <li key={index} className="text-sm text-secondary">
+                      <span className="text-foreground">{item.text}</span>
+                      <span className="block text-[11px] text-secondary/60">{item.project}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
             </section>
           </aside>
-        </section>
+        </div>
       </div>
     </div>
   );
 }
 
-function TotalStatsCard({ label, value, trend, color }: any) {
+function Stat({ label, value }: { label: string; value: string }) {
   return (
-    <div className="panel p-10 space-y-4 bg-white dark:bg-white/[0.02] border-border/40">
-      <div className="flex items-center justify-between">
-        <span className="text-[10px] font-black uppercase tracking-[0.2em] text-secondary/40 italic">{label}</span>
-        <span className={cn(
-          "text-[10px] font-black px-2 py-1 rounded-full uppercase tracking-tighter",
-          color === "green" ? "bg-green-500/10 text-green-500" : "bg-primary/10 text-primary"
-        )}>{trend}</span>
-      </div>
-      <p className="text-5xl font-black tracking-tighter italic tabular-nums text-foreground">{value}</p>
-    </div>
-  );
-}
-
-function DistributionItem({ label, value, color }: any) {
-  return (
-    <div className="space-y-2">
-      <div className="flex items-center justify-between text-[10px] font-black uppercase tracking-widest italic">
-        <span className="text-secondary/60">{label}</span>
-        <span className="text-foreground">{value}%</span>
-      </div>
-      <div className="h-2 bg-secondary/10 rounded-full overflow-hidden">
-        <div className={cn("h-full transition-all duration-1000", color)} style={{ width: `${value}%` }} />
-      </div>
+    <div className="rounded-xl border border-border bg-surface p-4">
+      <p className="text-xs font-medium text-secondary">{label}</p>
+      <p className="mt-2 text-2xl font-semibold tabular-nums text-foreground">{value}</p>
     </div>
   );
 }

@@ -1,185 +1,326 @@
 "use client";
 
-import { useState } from "react";
-import { 
-  ShieldCheck, 
-  Upload, 
-  FileText, 
-  Search, 
-  ArrowRight, 
+import { useRef, useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useRouter } from "next/navigation";
+import Link from "next/link";
+import {
+  ShieldCheck,
+  Upload,
+  FileText,
+  Search,
   ClipboardCheck,
-  PlusCircle,
-  FileSearch,
   CheckCircle2,
-  AlertTriangle,
-  Zap,
-  History
+  Loader2,
+  X,
+  Sparkles,
+  ArrowUpRight,
 } from "lucide-react";
-import { Button, Input, Badge } from "@/components/ui";
-import { motion, AnimatePresence } from "framer-motion";
+import { Button } from "@/components/ui";
+import { fetchProjects } from "@/lib/api";
+import { createProject } from "@/lib/api/projects";
+import { startWorkflow } from "@/lib/api/workflows";
 import { cn } from "@/lib/utils";
 
-export default function ArchitectureReviewPage() {
-  const [isUploading, setIsUploading] = useState(false);
-  const [selectedFile, setSelectedFile] = useState<File | null>(null);
+const SCOPES = [
+  "Security & compliance",
+  "Cost optimization",
+  "Scalability & performance",
+  "Technical debt assessment",
+];
 
-  const handleUpload = () => {
-    setIsUploading(true);
-    // Simulate upload and analysis
-    setTimeout(() => setIsUploading(false), 3000);
+const ACCEPTED_FILES = ".pdf,.png,.jpg,.jpeg,.docx,.md,.txt,.json";
+
+export default function ArchitectureReviewPage() {
+  const router = useRouter();
+  const queryClient = useQueryClient();
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const [name, setName] = useState("");
+  const [notes, setNotes] = useState("");
+  const [file, setFile] = useState<File | null>(null);
+  const [scopes, setScopes] = useState<string[]>(SCOPES);
+  const [error, setError] = useState<string | null>(null);
+  const [isDragging, setIsDragging] = useState(false);
+  const [search, setSearch] = useState("");
+
+  const { data: projects = [], isLoading: isHistoryLoading } = useQuery({
+    queryKey: ["projects"],
+    queryFn: fetchProjects,
+  });
+
+  const reviewMutation = useMutation({
+    mutationFn: async () => {
+      const scopeText = scopes.length ? scopes.join(", ") : "Full architecture review";
+      const requirements = [
+        `Architecture review request. Focus: ${scopeText}.`,
+        notes.trim(),
+        file ? `Uploaded artifact: ${file.name}` : "",
+      ]
+        .filter(Boolean)
+        .join("\n\n");
+
+      const form = new FormData();
+      form.append("name", name.trim());
+      form.append("description", `Review of ${file ? file.name : "existing architecture"}`);
+      form.append("requirements_text", requirements);
+      form.append("frameworks", "");
+      if (file) {
+        form.append("file", file);
+      }
+
+      const project = await createProject(form);
+      const run = await startWorkflow(project.id);
+      return { project, run };
+    },
+    onSuccess: ({ project, run }) => {
+      queryClient.invalidateQueries({ queryKey: ["projects"] });
+      queryClient.invalidateQueries({ queryKey: ["dashboard"] });
+      router.push(`/projects/${project.id}?run=${run.id}`);
+    },
+    onError: (mutationError: Error) => {
+      setError(mutationError.message || "Could not start the review.");
+    },
+  });
+
+  const handleFile = (nextFile: File | null) => {
+    setFile(nextFile);
+    if (nextFile && !name.trim()) {
+      setName(nextFile.name.replace(/\.[^.]+$/, ""));
+    }
   };
 
+  const toggleScope = (scope: string) => {
+    setScopes((current) =>
+      current.includes(scope) ? current.filter((item) => item !== scope) : [...current, scope]
+    );
+  };
+
+  const canSubmit = name.trim().length > 0 && (notes.trim().length > 0 || file !== null);
+
+  const recentReviews = projects
+    .filter((project) =>
+      `${project.name} ${project.description}`.toLowerCase().includes(search.toLowerCase())
+    )
+    .slice(0, 8);
+
   return (
-    <div className="flex-1 overflow-y-auto custom-scrollbar bg-background">
-      <div className="max-w-[1600px] mx-auto py-12 px-12 space-y-16">
-        <header className="flex items-center justify-between border-b border-border/40 pb-8">
-          <div className="space-y-1">
-            <h1 className="text-4xl font-black tracking-tight text-foreground uppercase italic">
-              Architecture <span className="text-primary">Review</span> Mode
-            </h1>
-            <p className="text-sm text-secondary font-medium italic">Upload existing architecture diagrams, design docs, or ADRs for deep analysis.</p>
-          </div>
-          <div className="flex items-center gap-4">
-             <Button variant="outline" className="rounded-2xl gap-3 font-bold px-8 h-14 border-border/40">
-              <History className="h-5 w-5" />
-              Review History
-            </Button>
-          </div>
+    <div className="flex-1 overflow-y-auto bg-background custom-scrollbar">
+      <div className="mx-auto max-w-6xl space-y-6 px-5 py-8 lg:px-8">
+        <header>
+          <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-secondary">
+            <ClipboardCheck className="h-3.5 w-3.5" />
+            Reviews
+          </p>
+          <h1 className="mt-1 text-2xl font-semibold tracking-tight text-foreground">Architecture review</h1>
+          <p className="mt-1 text-sm text-secondary">
+            Upload an existing design or describe your system. Metis runs the same review pipeline used for new projects.
+          </p>
         </header>
 
-        <section className="grid grid-cols-12 gap-12">
-          {/* Left: Upload Zone */}
-          <div className="col-span-7 space-y-10">
-            <div className={cn(
-              "aspect-[16/9] rounded-[3rem] border-2 border-dashed flex flex-col items-center justify-center p-12 transition-all relative overflow-hidden group",
-              isUploading ? "border-primary/40 bg-primary/5" : "border-border/40 hover:border-primary/40 hover:bg-secondary/5"
-            )}>
-              <AnimatePresence mode="wait">
-                {isUploading ? (
-                  <motion.div 
-                    key="uploading"
-                    initial={{ opacity: 0, scale: 0.9 }}
-                    animate={{ opacity: 1, scale: 1 }}
-                    exit={{ opacity: 0, scale: 0.9 }}
-                    className="flex flex-col items-center gap-6 text-center"
+        <div className="grid gap-5 lg:grid-cols-3">
+          <section className="space-y-4 lg:col-span-2">
+            <div
+              onDragOver={(event) => {
+                event.preventDefault();
+                setIsDragging(true);
+              }}
+              onDragLeave={() => setIsDragging(false)}
+              onDrop={(event) => {
+                event.preventDefault();
+                setIsDragging(false);
+                handleFile(event.dataTransfer.files?.[0] ?? null);
+              }}
+              className={cn(
+                "rounded-xl border-2 border-dashed p-8 text-center transition-colors",
+                isDragging ? "border-primary bg-primary/5" : "border-border bg-surface"
+              )}
+            >
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept={ACCEPTED_FILES}
+                className="hidden"
+                onChange={(event) => handleFile(event.target.files?.[0] ?? null)}
+              />
+              {file ? (
+                <div className="flex flex-col items-center gap-3">
+                  <div className="flex items-center gap-3 rounded-lg border border-border bg-background px-4 py-3">
+                    <FileText className="h-5 w-5 text-primary" />
+                    <div className="text-left">
+                      <p className="text-sm font-medium text-foreground">{file.name}</p>
+                      <p className="text-xs text-secondary">{(file.size / 1024).toFixed(1)} KB</p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        handleFile(null);
+                        if (fileInputRef.current) fileInputRef.current.value = "";
+                      }}
+                      className="rounded p-1 text-secondary hover:bg-secondary/10 hover:text-foreground"
+                      aria-label="Remove file"
+                    >
+                      <X className="h-4 w-4" />
+                    </button>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => fileInputRef.current?.click()}
+                    className="text-xs font-medium text-primary hover:underline"
                   >
-                    <div className="h-20 w-20 rounded-full border-4 border-primary border-t-transparent animate-spin" />
-                    <div className="space-y-2">
-                      <h3 className="text-2xl font-black text-foreground italic uppercase">Analyzing System...</h3>
-                      <p className="text-sm text-secondary font-medium">Metis is synthesizing your architecture and extracting strategic risks.</p>
-                    </div>
-                  </motion.div>
-                ) : (
-                  <motion.div 
-                    key="idle"
-                    initial={{ opacity: 0 }}
-                    animate={{ opacity: 1 }}
-                    className="flex flex-col items-center gap-8 text-center"
-                  >
-                    <div className="h-24 w-24 rounded-[2rem] bg-primary/10 flex items-center justify-center text-primary group-hover:scale-110 transition-transform">
-                      <Upload className="h-10 w-10" />
-                    </div>
-                    <div className="space-y-3">
-                      <h3 className="text-2xl font-black text-foreground italic uppercase">Drop Architecture Artifacts</h3>
-                      <p className="text-base text-secondary font-medium max-w-sm">
-                        Support for PDF, PNG, JPG, DOCX, and Mermaid diagrams.
-                      </p>
-                    </div>
-                    <Button size="xl" className="rounded-2xl font-black uppercase tracking-widest text-xs px-10 h-16 shadow-xl shadow-primary/20" onClick={handleUpload}>
-                      Initialize Review
-                    </Button>
-                  </motion.div>
-                )}
-              </AnimatePresence>
-              
-              {/* Background patterns */}
-              <div className="absolute inset-0 pointer-events-none opacity-5">
-                <div className="absolute inset-0 bg-[radial-gradient(circle_at_50%_50%,rgba(37,99,235,0.4)_0%,transparent_70%)]" />
-              </div>
+                    Choose a different file
+                  </button>
+                </div>
+              ) : (
+                <div className="flex flex-col items-center gap-3">
+                  <div className="rounded-full border border-border bg-secondary/5 p-4">
+                    <Upload className="h-6 w-6 text-secondary" />
+                  </div>
+                  <div>
+                    <p className="text-sm font-medium text-foreground">Drop an architecture artifact here</p>
+                    <p className="mt-0.5 text-xs text-secondary">PDF, PNG, JPG, DOCX, Markdown, text, or JSON</p>
+                  </div>
+                  <Button variant="secondary" size="sm" onClick={() => fileInputRef.current?.click()}>
+                    Browse files
+                  </Button>
+                </div>
+              )}
             </div>
 
-            <div className="grid grid-cols-2 gap-8">
-              <ReviewFeatureCard 
-                icon={FileSearch} 
-                title="Pattern Detection" 
-                desc="Automatic identification of microservices, serverless, and monolith patterns."
-              />
-              <ReviewFeatureCard 
-                icon={ShieldCheck} 
-                title="Security Scanning" 
-                desc="STRIDE-based threat assessment of your existing topology."
-              />
-            </div>
-          </div>
-
-          {/* Right: Requirements & Context */}
-          <div className="col-span-5 space-y-10">
-            <div className="panel p-10 space-y-8 bg-white dark:bg-white/[0.02]">
-              <div className="space-y-2">
-                <h4 className="text-xl font-black uppercase tracking-tight italic">Review <span className="text-primary">Scope</span></h4>
-                <p className="text-sm text-secondary font-medium italic">Define what you want Metis to focus on during the review.</p>
+            <div className="space-y-3 rounded-xl border border-border bg-surface p-4">
+              <div>
+                <label htmlFor="review-name" className="text-xs font-medium text-foreground">
+                  Review name
+                </label>
+                <input
+                  id="review-name"
+                  value={name}
+                  onChange={(event) => setName(event.target.value)}
+                  placeholder="e.g. Payments platform review"
+                  className="mt-1.5 h-9 w-full rounded-lg border border-border bg-background px-3 text-sm text-foreground outline-none focus:border-primary focus:ring-2 focus:ring-primary/10"
+                />
               </div>
-              
-              <div className="space-y-6">
-                <ScopeItem label="Security & Compliance" active />
-                <ScopeItem label="Cost Optimization" />
-                <ScopeItem label="Scalability & Performance" active />
-                <ScopeItem label="Technical Debt Assessment" active />
+              <div>
+                <label htmlFor="review-notes" className="text-xs font-medium text-foreground">
+                  Context and goals
+                </label>
+                <textarea
+                  id="review-notes"
+                  value={notes}
+                  onChange={(event) => setNotes(event.target.value)}
+                  placeholder="Describe the current architecture, known pain points, and what the review should prioritize."
+                  className="mt-1.5 min-h-28 w-full rounded-lg border border-border bg-background px-3 py-2 text-sm text-foreground outline-none focus:border-primary focus:ring-2 focus:ring-primary/10"
+                />
               </div>
-
-              <div className="pt-6 border-t border-border/40">
-                <p className="text-[10px] font-black uppercase tracking-[0.2em] text-secondary/40 mb-4">Enterprise Compliance Frameworks</p>
-                <div className="flex flex-wrap gap-2">
-                  <Badge className="rounded-full px-3 py-1 text-[9px] font-bold border-border/40">SOC2 TYPE II</Badge>
-                  <Badge className="rounded-full px-3 py-1 text-[9px] font-bold border-border/40">HIPAA</Badge>
-                  <Badge className="rounded-full px-3 py-1 text-[9px] font-bold border-border/40">PCI DSS v4.0</Badge>
-                  <Badge className="rounded-full px-3 py-1 text-[9px] font-bold border-border/40">GDPR</Badge>
+              <div>
+                <p className="text-xs font-medium text-foreground">Review scope</p>
+                <div className="mt-1.5 flex flex-wrap gap-2">
+                  {SCOPES.map((scope) => {
+                    const active = scopes.includes(scope);
+                    return (
+                      <button
+                        key={scope}
+                        type="button"
+                        onClick={() => toggleScope(scope)}
+                        className={cn(
+                          "flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium transition-colors",
+                          active
+                            ? "border-primary/40 bg-primary/10 text-primary"
+                            : "border-border text-secondary hover:text-foreground"
+                        )}
+                      >
+                        {active && <CheckCircle2 className="h-3.5 w-3.5" />}
+                        {scope}
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
-            </div>
 
-            <section className="p-10 rounded-[3rem] bg-primary/[0.03] border border-primary/20 space-y-6 relative overflow-hidden group">
-              <div className="flex items-center gap-4 text-primary relative z-10">
-                <Zap className="h-5 w-5" />
-                <h4 className="text-xs font-black uppercase tracking-[0.2em]">Live Intelligence</h4>
+              {error && (
+                <div className="rounded-lg border border-red-500/20 bg-red-500/10 px-3 py-2 text-sm text-red-500">
+                  {error}
+                </div>
+              )}
+
+              <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+                <p className="text-xs text-secondary">Runs the full pipeline: requirements, architecture, risks, compliance, cost, and delivery.</p>
+                <Button
+                  onClick={() => {
+                    setError(null);
+                    reviewMutation.mutate();
+                  }}
+                  disabled={!canSubmit || reviewMutation.isPending}
+                  className="gap-2"
+                >
+                  {reviewMutation.isPending ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <Sparkles className="h-4 w-4" />
+                  )}
+                  {reviewMutation.isPending ? "Starting review…" : "Run review"}
+                </Button>
               </div>
-              <p className="text-sm text-secondary font-medium leading-relaxed relative z-10 italic">
-                "For high-traffic payment systems, I typically look for single points of failure in the egress gateway and database replication lag."
-              </p>
+            </div>
+          </section>
+
+          <aside className="space-y-5">
+            <section className="rounded-xl border border-border bg-surface p-4">
+              <div className="mb-3 flex items-center gap-2">
+                <ShieldCheck className="h-4 w-4 text-primary" />
+                <h2 className="text-sm font-semibold text-foreground">What the review returns</h2>
+              </div>
+              <ul className="space-y-2 text-sm text-secondary">
+                <li>Pattern and architecture assessment</li>
+                <li>STRIDE threat inventory and risk register</li>
+                <li>Compliance control gaps and recommendations</li>
+                <li>Cost estimate and optimization opportunities</li>
+                <li>Decision records and delivery plan</li>
+              </ul>
             </section>
-          </div>
-        </section>
-      </div>
-    </div>
-  );
-}
 
-function ReviewFeatureCard({ icon: Icon, title, desc }: any) {
-  return (
-    <div className="p-8 rounded-[2.5rem] bg-white dark:bg-white/[0.02] border border-border/40 space-y-4 group hover:border-primary/40 transition-all">
-      <div className="h-12 w-12 rounded-2xl bg-secondary/5 flex items-center justify-center text-secondary/40 group-hover:bg-primary/10 group-hover:text-primary transition-all">
-        <Icon className="h-6 w-6" />
-      </div>
-      <div className="space-y-1">
-        <h4 className="text-base font-black text-foreground uppercase tracking-tight italic">{title}</h4>
-        <p className="text-xs text-secondary font-medium leading-relaxed">{desc}</p>
-      </div>
-    </div>
-  );
-}
-
-function ScopeItem({ label, active }: { label: string, active?: boolean }) {
-  return (
-    <div className="flex items-center justify-between p-5 rounded-2xl bg-secondary/5 border border-transparent hover:border-border/40 transition-all cursor-pointer group">
-      <span className={cn(
-        "text-sm font-bold transition-colors",
-        active ? "text-foreground" : "text-secondary/60 group-hover:text-foreground"
-      )}>{label}</span>
-      <div className={cn(
-        "h-5 w-5 rounded-md border-2 flex items-center justify-center transition-all",
-        active ? "bg-primary border-primary text-white" : "border-border/40 text-transparent"
-      )}>
-        <CheckCircle2 className="h-3.5 w-3.5" />
+            <section className="rounded-xl border border-border bg-surface p-4">
+              <h2 className="text-sm font-semibold text-foreground">Recent projects</h2>
+              <div className="relative mt-2">
+                <Search className="absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-secondary/50" />
+                <input
+                  value={search}
+                  onChange={(event) => setSearch(event.target.value)}
+                  placeholder="Filter…"
+                  className="h-8 w-full rounded-lg border border-border bg-background pl-8 pr-3 text-xs text-foreground outline-none focus:border-primary"
+                />
+              </div>
+              <div className="mt-2 space-y-1">
+                {isHistoryLoading ? (
+                  <div className="flex justify-center py-4">
+                    <Loader2 className="h-4 w-4 animate-spin text-primary" />
+                  </div>
+                ) : recentReviews.length === 0 ? (
+                  <p className="py-2 text-sm text-secondary">No projects yet.</p>
+                ) : (
+                  recentReviews.map((project) => {
+                    const run = project.workflow_runs?.[0];
+                    return (
+                      <Link
+                        key={project.id}
+                        href={`/projects/${project.id}${run ? `?run=${run.id}` : ""}`}
+                        className="flex items-center gap-2 rounded-lg px-1.5 py-2 transition-colors hover:bg-secondary/5"
+                      >
+                        <div className="min-w-0 flex-1">
+                          <p className="truncate text-sm font-medium text-foreground">{project.name}</p>
+                          <p className="truncate text-[11px] text-secondary">
+                            {run ? `${run.status} · ${new Date(run.started_at).toLocaleDateString()}` : "No runs yet"}
+                          </p>
+                        </div>
+                        <ArrowUpRight className="h-3.5 w-3.5 shrink-0 text-secondary/40" />
+                      </Link>
+                    );
+                  })
+                )}
+              </div>
+            </section>
+          </aside>
+        </div>
       </div>
     </div>
   );

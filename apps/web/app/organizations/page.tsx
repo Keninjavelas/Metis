@@ -1,181 +1,185 @@
 "use client";
 
-import { 
-  Building2, 
-  Users, 
-  ShieldCheck, 
-  Globe, 
-  Zap,
-  MoreVertical,
-  PlusCircle,
-  ArrowUpRight,
-  Target,
-  FileStack,
-  Search,
-  CheckCircle2,
-  AlertCircle
-} from "lucide-react";
-import { Button, Input, Badge } from "@/components/ui";
-import { motion } from "framer-motion";
+import Link from "next/link";
+import { useQuery } from "@tanstack/react-query";
+import { Building2, Users, FolderRoot, FileStack, Workflow, Loader2, ArrowUpRight, ShieldCheck } from "lucide-react";
+import { Button } from "@/components/ui";
+import { fetchOrganization } from "@/lib/api/organizations";
+import { fetchProjects } from "@/lib/api";
 import { cn } from "@/lib/utils";
 
-const ORG_STATS = [
-  { label: "Active Solutions", value: "42", icon: Target, trend: "+12%" },
-  { label: "Compliance Score", value: "94%", icon: ShieldCheck, trend: "+2.4%" },
-  { label: "Arch Reviews", value: "128", icon: Zap, trend: "+18%" },
-  { label: "Artifacts", value: "1.2k", icon: FileStack, trend: "+24%" },
-];
-
-const DEPARTMENTS = [
-  { name: "Digital Banking", lead: "Sarah Jenkins", projects: 12, health: 94 },
-  { name: "Payments Core", lead: "Michael Chen", projects: 8, health: 88 },
-  { name: "Wealth Management", lead: "David Ross", projects: 15, health: 91 },
-  { name: "Insurance Platform", lead: "Emma Wilson", projects: 7, health: 85 },
-];
+function scoreColor(value?: number | null) {
+  if (value == null) return "text-secondary";
+  if (value >= 80) return "text-green-500";
+  if (value >= 60) return "text-amber-500";
+  return "text-red-500";
+}
 
 export default function OrganizationsPage() {
+  const { data: organization, isLoading: isOrgLoading } = useQuery({
+    queryKey: ["organization"],
+    queryFn: fetchOrganization,
+  });
+
+  const { data: projects = [], isLoading: isProjectsLoading } = useQuery({
+    queryKey: ["projects"],
+    queryFn: fetchProjects,
+  });
+
+  const isLoading = isOrgLoading || isProjectsLoading;
+
+  const runs = projects.flatMap((project) => project.workflow_runs ?? []);
+  const artifactCount = runs.reduce((total, run) => total + (run.artifacts?.length ?? 0), 0);
+  const members = organization?.users ?? [];
+
+  const stats = [
+    { label: "Projects", value: projects.length, icon: FolderRoot },
+    { label: "Workflow runs", value: runs.length, icon: Workflow },
+    { label: "Artifacts", value: artifactCount, icon: FileStack },
+    { label: "Members", value: members.length, icon: Users },
+  ];
+
+  if (isLoading) {
+    return (
+      <div className="flex flex-1 items-center justify-center">
+        <Loader2 className="h-6 w-6 animate-spin text-primary" />
+      </div>
+    );
+  }
+
   return (
-    <div className="flex-1 overflow-y-auto custom-scrollbar">
-      <div className="max-w-7xl mx-auto py-16 px-12 space-y-16">
-        {/* Header */}
-        <header className="flex items-end justify-between">
-          <div className="space-y-4">
-            <div className="flex items-center gap-2 text-primary font-bold tracking-widest text-[10px] uppercase">
-              <Globe className="h-3 w-3" />
-              Enterprise Governance
-            </div>
-            <h1 className="text-5xl font-black tracking-tight text-foreground uppercase">ACME Global <span className="text-secondary/40">Corp</span></h1>
-            <p className="text-xl text-secondary font-medium max-w-2xl">
-              Centralized architecture governance and strategic alignment across all business units.
+    <div className="flex-1 overflow-y-auto bg-background custom-scrollbar">
+      <div className="mx-auto max-w-6xl space-y-6 px-5 py-8 lg:px-8">
+        <header className="flex flex-wrap items-end justify-between gap-4">
+          <div>
+            <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-secondary">
+              <Building2 className="h-3.5 w-3.5" />
+              Organization
+            </p>
+            <h1 className="mt-1 text-2xl font-semibold tracking-tight text-foreground">
+              {organization?.name ?? "Organization"}
+            </h1>
+            <p className="mt-1 text-sm text-secondary">
+              {members.length} member{members.length === 1 ? "" : "s"} · {projects.length} project
+              {projects.length === 1 ? "" : "s"} · {organization?.subscription_tier ?? "free"} plan
             </p>
           </div>
-          <Button size="xl" className="rounded-2xl gap-3 shadow-xl shadow-primary/20">
-            <PlusCircle className="h-5 w-5" />
-            Provision Unit
+          <Button asChild className="gap-2">
+            <Link href="/settings/team">
+              Manage team
+              <ArrowUpRight className="h-4 w-4" />
+            </Link>
           </Button>
         </header>
 
-        {/* Stats Grid */}
-        <section className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-8">
-          {ORG_STATS.map((stat, i) => (
-            <motion.div 
-              key={i}
-              whileHover={{ y: -5 }}
-              className="p-8 rounded-[2rem] bg-white dark:bg-white/[0.02] border border-border/40 space-y-4 group relative overflow-hidden"
-            >
+        <section className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          {stats.map((stat) => (
+            <div key={stat.label} className="rounded-xl border border-border bg-surface p-4">
               <div className="flex items-center justify-between">
-                <div className="p-3 rounded-xl bg-primary/5 text-primary group-hover:scale-110 transition-transform">
-                  <stat.icon className="h-5 w-5" />
-                </div>
-                <span className="text-[10px] font-black text-green-500 bg-green-500/10 px-2 py-1 rounded-full uppercase tracking-tighter">{stat.trend}</span>
+                <span className="text-xs font-medium text-secondary">{stat.label}</span>
+                <stat.icon className="h-4 w-4 text-secondary/40" />
               </div>
-              <div className="space-y-1">
-                <p className="text-4xl font-black tracking-tighter text-foreground tabular-nums">{stat.value}</p>
-                <p className="text-[10px] font-black uppercase tracking-[0.2em] text-secondary/40">{stat.label}</p>
-              </div>
-            </motion.div>
+              <p className="mt-2 text-2xl font-semibold tabular-nums text-foreground">{stat.value}</p>
+            </div>
           ))}
         </section>
 
-        {/* Main Content Grid */}
-        <div className="grid grid-cols-12 gap-12">
-          {/* Business Units List */}
-          <section className="col-span-8 space-y-8">
-            <div className="flex items-center justify-between border-b border-border/40 pb-6">
-              <h2 className="text-xl font-bold tracking-tight text-foreground">Business Units</h2>
-              <div className="relative">
-                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-secondary/40" />
-                <Input placeholder="Filter units..." className="pl-10 h-10 w-64 bg-secondary/5 border-transparent focus:bg-transparent" />
+        <div className="grid gap-5 lg:grid-cols-3">
+          <section className="space-y-3 lg:col-span-2">
+            <h2 className="text-sm font-semibold text-foreground">Projects</h2>
+            {projects.length === 0 ? (
+              <div className="rounded-xl border border-dashed border-border px-6 py-12 text-center text-sm text-secondary">
+                No projects in this organization yet.
               </div>
-            </div>
-
-            <div className="grid gap-4">
-              {DEPARTMENTS.map((dept, i) => (
-                <div 
-                  key={i}
-                  className="flex items-center justify-between p-6 rounded-3xl bg-white dark:bg-white/[0.02] border border-border/40 hover:border-primary/20 transition-all group cursor-pointer"
-                >
-                  <div className="flex items-center gap-6">
-                    <div className="h-12 w-12 rounded-2xl bg-secondary/5 flex items-center justify-center font-black text-secondary/40 group-hover:bg-primary/10 group-hover:text-primary transition-colors">
-                      {dept.name[0]}
-                    </div>
-                    <div className="space-y-1">
-                      <h3 className="text-lg font-black text-foreground">{dept.name}</h3>
-                      <p className="text-xs font-bold text-secondary/40 uppercase tracking-widest">Lead: {dept.lead}</p>
-                    </div>
-                  </div>
-                  
-                  <div className="flex items-center gap-12">
-                    <div className="text-right space-y-1">
-                      <p className="text-lg font-black text-foreground tabular-nums">{dept.projects}</p>
-                      <p className="text-[9px] font-black uppercase tracking-widest text-secondary/40">Projects</p>
-                    </div>
-                    <div className="text-right space-y-1">
-                      <p className={cn("text-lg font-black tabular-nums", dept.health > 90 ? "text-green-500" : "text-primary")}>
-                        {dept.health}%
-                      </p>
-                      <p className="text-[9px] font-black uppercase tracking-widest text-secondary/40">Health</p>
-                    </div>
-                    <Button variant="outline" className="h-10 w-10 p-0 rounded-xl border-border/40">
-                      <ArrowUpRight className="h-4 w-4 text-secondary/40" />
-                    </Button>
-                  </div>
-                </div>
-              ))}
-            </div>
+            ) : (
+              <div className="divide-y divide-border/60 overflow-hidden rounded-xl border border-border bg-surface">
+                {projects.map((project) => {
+                  const latestRun = project.workflow_runs?.[0];
+                  return (
+                    <Link
+                      key={project.id}
+                      href={`/projects/${project.id}${latestRun ? `?run=${latestRun.id}` : ""}`}
+                      className="flex items-center gap-4 px-4 py-3 transition-colors hover:bg-secondary/5"
+                    >
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-sm font-semibold text-foreground">{project.name}</p>
+                        <p className="truncate text-xs text-secondary">{project.description}</p>
+                      </div>
+                      <div className="hidden items-center gap-1.5 sm:flex">
+                        {(project.frameworks ?? []).slice(0, 3).map((framework) => (
+                          <span
+                            key={framework}
+                            className="rounded border border-border px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wide text-secondary"
+                          >
+                            {framework}
+                          </span>
+                        ))}
+                      </div>
+                      <div className="w-16 text-right">
+                        <p className={cn("text-sm font-semibold tabular-nums", scoreColor(latestRun?.health_score))}>
+                          {latestRun?.health_score ?? "—"}
+                        </p>
+                        <p className="text-[10px] uppercase tracking-wider text-secondary/60">Health</p>
+                      </div>
+                      <ArrowUpRight className="h-4 w-4 shrink-0 text-secondary/40" />
+                    </Link>
+                  );
+                })}
+              </div>
+            )}
           </section>
 
-          {/* Governance Panel */}
-          <aside className="col-span-4 space-y-8">
-            <section className="p-8 rounded-[2.5rem] bg-primary/[0.03] border border-primary/20 space-y-8 relative overflow-hidden">
-              <div className="space-y-2 relative z-10">
-                <div className="flex items-center gap-3 text-primary">
-                  <ShieldCheck className="h-5 w-5" />
-                  <h4 className="text-[11px] font-black uppercase tracking-[0.2em]">Compliance Baseline</h4>
+          <aside className="space-y-5">
+            <section className="rounded-xl border border-border bg-surface p-4">
+              <div className="mb-3 flex items-center gap-2">
+                <Users className="h-4 w-4 text-primary" />
+                <h2 className="text-sm font-semibold text-foreground">Members</h2>
+              </div>
+              {members.length === 0 ? (
+                <p className="text-sm text-secondary">No members found.</p>
+              ) : (
+                <div className="space-y-3">
+                  {members.map((member) => (
+                    <div key={member.id} className="flex items-center gap-3">
+                      <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-xs font-semibold text-primary">
+                        {member.full_name.charAt(0).toUpperCase()}
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-sm font-medium text-foreground">{member.full_name}</p>
+                        <p className="truncate text-xs text-secondary">{member.email}</p>
+                      </div>
+                      <span className="rounded border border-border px-1.5 py-0.5 text-[10px] font-semibold uppercase text-secondary">
+                        {member.role}
+                      </span>
+                    </div>
+                  ))}
                 </div>
-                <p className="text-sm text-secondary font-medium leading-relaxed">
-                  ACME Global standard architectural compliance requirements for Q3 2024.
-                </p>
-              </div>
-
-              <div className="space-y-4 relative z-10">
-                <ComplianceItem label="SOC2 Type II" status="verified" />
-                <ComplianceItem label="HIPAA Privacy" status="verified" />
-                <ComplianceItem label="PCI DSS v4.0" status="pending" />
-                <ComplianceItem label="GDPR Article 32" status="verified" />
-              </div>
-
-              {/* Decorative Arc Element */}
-              <div className="absolute -top-10 -right-10 w-32 h-32 bg-primary/10 blur-[60px] rounded-full" />
+              )}
             </section>
 
-            <section className="p-8 rounded-[2.5rem] bg-white dark:bg-white/[0.02] border border-border/40 space-y-6">
-              <h4 className="text-[11px] font-black uppercase tracking-[0.2em] text-secondary/40">Admin Actions</h4>
-              <div className="grid gap-3">
-                <Button variant="outline" className="w-full justify-start rounded-2xl h-14 px-6 gap-3 font-bold border-border/40 hover:bg-primary/5 hover:text-primary hover:border-primary/20 transition-all">
-                  <Users className="h-5 w-5" />
-                  Manage Global IAM
-                </Button>
-                <Button variant="outline" className="w-full justify-start rounded-2xl h-14 px-6 gap-3 font-bold border-border/40 hover:bg-primary/5 hover:text-primary hover:border-primary/20 transition-all">
-                  <Zap className="h-5 w-5" />
-                  Audit API Access
-                </Button>
+            <section className="rounded-xl border border-border bg-surface p-4">
+              <div className="mb-3 flex items-center gap-2">
+                <ShieldCheck className="h-4 w-4 text-primary" />
+                <h2 className="text-sm font-semibold text-foreground">Governance</h2>
+              </div>
+              <div className="space-y-2 text-sm">
+                <Link href="/settings/team" className="block text-secondary hover:text-primary">
+                  Invite and manage members
+                </Link>
+                <Link href="/settings/users" className="block text-secondary hover:text-primary">
+                  User directory and roles
+                </Link>
+                <Link href="/settings/billing" className="block text-secondary hover:text-primary">
+                  Plan and billing
+                </Link>
+                <Link href="/settings/guardian" className="block text-secondary hover:text-primary">
+                  Guardian guardrails
+                </Link>
               </div>
             </section>
           </aside>
         </div>
       </div>
-    </div>
-  );
-}
-
-function ComplianceItem({ label, status }: { label: string, status: "verified" | "pending" | "alert" }) {
-  return (
-    <div className="flex items-center justify-between p-4 rounded-2xl bg-white dark:bg-white/5 border border-border/40 group hover:border-primary/40 transition-all">
-      <span className="text-xs font-bold text-secondary group-hover:text-foreground transition-colors">{label}</span>
-      {status === "verified" && <CheckCircle2 className="h-4 w-4 text-green-500" />}
-      {status === "pending" && <div className="h-2 w-2 rounded-full bg-primary animate-pulse" />}
-      {status === "alert" && <AlertCircle className="h-4 w-4 text-red-500" />}
     </div>
   );
 }

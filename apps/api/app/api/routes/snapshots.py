@@ -23,6 +23,20 @@ def _latest_run(db: Session, project_id: str) -> WorkflowRun | None:
     )
 
 
+def _item_name(item: object, fallback: str) -> str:
+    if isinstance(item, dict):
+        name = item.get("name")
+        return str(name) if name else fallback
+    return str(item) if item else fallback
+
+
+def _item_field(item: object, field: str, default: str) -> str:
+    if isinstance(item, dict):
+        value = item.get(field, default)
+        return str(value) if value is not None else default
+    return default
+
+
 def _architecture_payload(project: Project, run: WorkflowRun | None) -> dict:
     architecture_output = {}
     if run:
@@ -37,64 +51,66 @@ def _architecture_payload(project: Project, run: WorkflowRun | None) -> dict:
 
     nodes: list[dict] = []
     edges: list[dict] = []
+    service_names = [_item_name(service, f"service-{index + 1}") for index, service in enumerate(services)]
 
     for index, service in enumerate(services):
-        name = service.get("name") or f"service-{index + 1}"
+        name = service_names[index]
         nodes.append(
             {
                 "id": name,
                 "label": name,
-                "type": service.get("type", "Service"),
-                "description": service.get("responsibility", ""),
+                "type": _item_field(service, "type", "Service"),
+                "description": _item_field(service, "responsibility", ""),
                 "isApi": True,
             }
         )
         if index > 0:
             edges.append(
                 {
-                    "source": services[index - 1].get("name") or f"service-{index}",
+                    "source": service_names[index - 1],
                     "target": name,
                     "label": "event flow",
                 }
             )
 
     for index, datastore in enumerate(datastores):
-        name = datastore.get("name") or f"datastore-{index + 1}"
+        name = _item_name(datastore, f"datastore-{index + 1}")
+        description = _item_field(datastore, "purpose", _item_field(datastore, "responsibility", ""))
         nodes.append(
             {
                 "id": name,
                 "label": name,
-                "type": datastore.get("type", "Datastore"),
-                "description": datastore.get("purpose", datastore.get("responsibility", "")),
+                "type": _item_field(datastore, "type", "Datastore"),
+                "description": description,
                 "isDatabase": True,
             }
         )
-        if services:
+        if service_names:
             edges.append(
                 {
-                    "source": services[min(index, len(services) - 1)].get("name"),
+                    "source": service_names[min(index, len(service_names) - 1)],
                     "target": name,
                     "label": "reads/writes",
                 }
             )
 
     for index, api in enumerate(apis):
-        name = api.get("name") or f"api-{index + 1}"
+        name = _item_name(api, f"api-{index + 1}")
         nodes.append(
             {
                 "id": name,
                 "label": name,
-                "type": api.get("protocol", "API"),
-                "description": api.get("description", ""),
+                "type": _item_field(api, "protocol", "API"),
+                "description": _item_field(api, "description", ""),
                 "isFrontend": index == 0,
             }
         )
-        if services:
+        if service_names:
             edges.append(
                 {
                     "source": name,
-                    "target": services[0].get("name"),
-                    "label": api.get("protocol", "HTTP"),
+                    "target": service_names[0],
+                    "label": _item_field(api, "protocol", "HTTP"),
                 }
             )
 
@@ -104,7 +120,7 @@ def _architecture_payload(project: Project, run: WorkflowRun | None) -> dict:
                 "id": "brief",
                 "label": project.name,
                 "type": "Architecture",
-                "description": project.description or project.source_text[:180],
+                "description": project.description or (project.source_text or "")[:180],
                 "isApi": True,
             }
         ]

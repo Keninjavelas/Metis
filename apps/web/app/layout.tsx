@@ -1,5 +1,7 @@
 "use client";
 
+import { usePathname } from "next/navigation";
+
 import { Providers } from "@/components/providers";
 import { Sidebar } from "@/components/sidebar";
 import { SystemTelemetry } from "@/components/system-telemetry";
@@ -14,10 +16,12 @@ import { PostCheckoutSuccessModal } from "@/components/PostCheckoutSuccessModal"
 
 function AppLayout({ children }: { children: React.ReactNode }) {
   const { user } = useTheme();
+  const pathname = usePathname();
   const isPresentationMode = useMetisStore((state) => state.isPresentationMode);
+  const isPublicPage = pathname?.startsWith("/login") || pathname?.startsWith("/snapshot/");
 
-  // If not authenticated, we only show the children (which will be the login UI on home page)
-  if (!user) {
+  // Login and public snapshot pages render without the workspace shell.
+  if (!user || isPublicPage) {
     return <div className="flex min-h-screen bg-background">{children}</div>;
   }
 

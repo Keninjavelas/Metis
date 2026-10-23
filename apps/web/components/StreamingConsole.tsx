@@ -26,6 +26,15 @@ export function StreamingConsole({ runId, onComplete, onError, hackathonMode = f
   const [isConnected, setIsConnected] = useState(false);
   const [isComplete, setIsComplete] = useState(false);
   const consoleEndRef = useRef<HTMLDivElement>(null);
+  const onCompleteRef = useRef(onComplete);
+  const onErrorRef = useRef(onError);
+
+  // Callers pass inline lambdas; keeping them in refs prevents every log update
+  // from re-running the stream effect and opening duplicate SSE connections.
+  useEffect(() => {
+    onCompleteRef.current = onComplete;
+    onErrorRef.current = onError;
+  }, [onComplete, onError]);
 
   useEffect(() => {
     consoleEndRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
@@ -69,10 +78,10 @@ export function StreamingConsole({ runId, onComplete, onError, hackathonMode = f
 
       if (nextType === 'complete') {
         setIsComplete(true);
-        onComplete?.(data.result);
+        onCompleteRef.current?.(data.result);
       }
       if (nextType === 'error') {
-        onError?.(content);
+        onErrorRef.current?.(content);
       }
     };
 
@@ -132,7 +141,7 @@ export function StreamingConsole({ runId, onComplete, onError, hackathonMode = f
     return () => {
       controller.abort();
     };
-  }, [hackathonMode, onComplete, onError, runId]);
+  }, [hackathonMode, runId]);
 
   const getLineColor = (type: LogLineType) => {
     switch (type) {

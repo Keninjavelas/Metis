@@ -100,8 +100,13 @@ export default function ProjectWorkspace() {
 
   const [guideRequest, setGuideRequest] = useState<GuideRequest | null>(null);
   const [guideOpen, setGuideOpen] = useState(false);
-  const [currentRunId, setCurrentRunId] = useState<string | null>(null);
+  // A hackathon link opens straight onto a completed seed run; replay it so the
+  // streamed console is visible without the visitor having to start a pipeline.
+  const [currentRunId, setCurrentRunId] = useState<string | null>(
+    hackathonMode && runId ? runId : null
+  );
   const [isRunning, setIsRunning] = useState(false);
+  const [replayNonce, setReplayNonce] = useState(0);
 
   useEffect(() => {
     if (!user) router.replace("/login");
@@ -165,6 +170,8 @@ export default function ProjectWorkspace() {
     const replayRunId = effectiveRunId || currentRunId;
     if (!replayRunId) return;
     setCurrentRunId(replayRunId);
+    // Remount the console so Replay restarts an already-finished stream.
+    setReplayNonce((value) => value + 1);
     setIsRunning(true);
   };
 
@@ -301,6 +308,20 @@ export default function ProjectWorkspace() {
               onError={() => setIsRunning(false)}
               hackathonMode={hackathonMode}
             />
+          )}
+
+          {currentRunId && isPresentationMode && (
+            <div className="pointer-events-none fixed right-6 top-32 z-40 w-[420px] max-w-[calc(100vw-3rem)]">
+              <div className="pointer-events-auto">
+                <StreamingConsole
+                  key={`presentation-replay-${replayNonce}`}
+                  runId={currentRunId}
+                  onComplete={handleStreamComplete}
+                  onError={() => setIsRunning(false)}
+                  hackathonMode={hackathonMode}
+                />
+              </div>
+            </div>
           )}
 
           {isPresentationMode ? (

@@ -317,7 +317,7 @@ export function Sidebar() {
         </div>
       )}
 
-      <aside className="navigation-paradigm relative z-50 hidden h-screen w-64 shrink-0 flex-col overflow-hidden lg:flex">
+      <aside className="navigation-paradigm relative z-50 hidden h-full w-64 shrink-0 flex-col overflow-hidden lg:flex">
         <SidebarContent />
       </aside>
     </>

@@ -25,11 +25,9 @@ function AppLayout({ children }: { children: React.ReactNode }) {
     return <div className="flex min-h-screen bg-background">{children}</div>;
   }
 
-  const isFreeTier = user?.role !== "admin" && user?.role !== "architect";
-
   return (
     <div className="flex h-screen overflow-hidden bg-background flex-col">
-      {isFreeTier && <FreeTierUpgradeBanner />}
+      <FreeTierUpgradeBanner />
       <PostCheckoutSuccessModal />
       <div className="flex flex-1 overflow-hidden">
         {!isPresentationMode && <Sidebar />}

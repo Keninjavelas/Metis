@@ -42,9 +42,10 @@ export function FeedbackModal() {
     <>
       <button
         onClick={() => setIsOpen(true)}
-        className="fixed bottom-6 right-6 p-4 bg-primary text-white rounded-full shadow-2xl hover:scale-105 transition-transform z-50 flex items-center justify-center"
+        className="fixed bottom-6 right-6 z-50 flex h-12 w-12 items-center justify-center rounded-full bg-primary text-white shadow-lg transition-colors hover:bg-primary/90"
+        aria-label="Send feedback"
       >
-        <MessageSquare className="h-6 w-6" />
+        <MessageSquare className="h-5 w-5" />
       </button>
 
       <AnimatePresence>
@@ -56,67 +57,75 @@ export function FeedbackModal() {
             className="fixed inset-0 z-[100] flex items-center justify-center bg-background/80 backdrop-blur-md p-6"
           >
             <motion.div
-              initial={{ scale: 0.9, y: 20 }}
-              animate={{ scale: 1, y: 0 }}
-              className="w-full max-w-md bg-white dark:bg-[#0B0C10] border border-border/40 rounded-[2rem] shadow-2xl overflow-hidden p-8 space-y-6 relative"
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: 8 }}
+              className="relative max-h-[90vh] w-full max-w-md space-y-5 overflow-y-auto rounded-xl border border-border bg-surface p-5 shadow-2xl"
             >
               <button
                 onClick={() => setIsOpen(false)}
-                className="absolute top-6 right-6 p-2 text-secondary hover:bg-secondary/10 rounded-full transition-colors"
+                className="absolute right-3 top-3 rounded-lg p-1 text-secondary transition-colors hover:bg-secondary/10 hover:text-foreground"
+                aria-label="Close feedback form"
               >
                 <X className="h-5 w-5" />
               </button>
 
               {submitted ? (
-                <div className="text-center py-10 space-y-3">
-                  <div className="w-16 h-16 bg-green-500/10 text-green-500 rounded-full flex items-center justify-center mx-auto mb-4">
-                    <MessageSquare className="h-8 w-8" />
+                <div className="space-y-3 py-8 text-center">
+                  <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-lg bg-green-500/10 text-green-600 dark:text-green-400">
+                    <MessageSquare className="h-5 w-5" />
                   </div>
-                  <h3 className="text-xl font-black uppercase italic">Feedback Received</h3>
-                  <p className="text-sm text-secondary">Thank you! Your feedback helps us improve Metis.</p>
+                  <h3 className="text-lg font-semibold text-foreground">Feedback received</h3>
+                  <p className="text-sm text-secondary">Thank you. Your feedback helps us improve Metis.</p>
                 </div>
               ) : (
-                <form onSubmit={handleSubmit} className="space-y-6">
-                  <div className="space-y-2">
-                    <h3 className="text-2xl font-black uppercase italic">Provide Feedback</h3>
-                    <p className="text-sm text-secondary">Help us shape the future of Metis.</p>
+                <form onSubmit={handleSubmit} className="space-y-5">
+                  <div className="space-y-1 pr-8">
+                    <h3 className="text-lg font-semibold text-foreground">Send feedback</h3>
+                    <p className="text-sm text-secondary">Tell us what is working and what is not.</p>
                   </div>
 
-                  <div className="space-y-3">
-                    <label className="text-[10px] font-black uppercase tracking-widest text-secondary/60">Feedback Type</label>
-                    <div className="flex gap-2">
+                  <fieldset className="space-y-2">
+                    <legend className="text-xs font-medium text-secondary">Feedback type</legend>
+                    <div className="flex flex-wrap gap-2">
                       <button
                         type="button"
                         onClick={() => setType("feature")}
-                        className={`px-4 py-2 text-xs font-bold rounded-xl border transition-colors ${type === "feature" ? "bg-primary text-white border-primary" : "border-border/40 hover:bg-secondary/5"}`}
+                        aria-pressed={type === "feature"}
+                        className={`rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors ${type === "feature" ? "border-primary bg-primary text-white" : "border-border bg-background text-secondary hover:text-foreground"}`}
                       >
                         Feature
                       </button>
                       <button
                         type="button"
                         onClick={() => setType("bug")}
-                        className={`px-4 py-2 text-xs font-bold rounded-xl border transition-colors ${type === "bug" ? "bg-primary text-white border-primary" : "border-border/40 hover:bg-secondary/5"}`}
+                        aria-pressed={type === "bug"}
+                        className={`rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors ${type === "bug" ? "border-primary bg-primary text-white" : "border-border bg-background text-secondary hover:text-foreground"}`}
                       >
-                        Bug Report
+                        Bug report
                       </button>
                       <button
                         type="button"
                         onClick={() => setType("ux")}
-                        className={`px-4 py-2 text-xs font-bold rounded-xl border transition-colors ${type === "ux" ? "bg-primary text-white border-primary" : "border-border/40 hover:bg-secondary/5"}`}
+                        aria-pressed={type === "ux"}
+                        className={`rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors ${type === "ux" ? "border-primary bg-primary text-white" : "border-border bg-background text-secondary hover:text-foreground"}`}
                       >
-                        UX Issue
+                        UX issue
                       </button>
                     </div>
-                  </div>
+                  </fieldset>
 
-                  <div className="space-y-3">
-                    <label className="text-[10px] font-black uppercase tracking-widest text-secondary/60">Description</label>
+                  <div className="space-y-2">
+                    <label htmlFor="feedback-description" className="text-xs font-medium text-secondary">
+                      Description
+                    </label>
                     <textarea
+                      id="feedback-description"
                       required
                       value={description}
                       onChange={(e) => setDescription(e.target.value)}
-                      placeholder="What's on your mind?"
-                      className="w-full min-h-[120px] p-4 rounded-xl bg-secondary/5 border-transparent focus:border-primary/20 focus:bg-transparent outline-none transition-all text-sm resize-none"
+                      placeholder="What would you like us to know?"
+                      className="min-h-[120px] w-full resize-none rounded-lg border border-border bg-background p-3 text-sm text-foreground outline-none transition-colors placeholder:text-secondary/60 focus:border-primary"
                     />
                   </div>
 
@@ -126,9 +135,9 @@ export function FeedbackModal() {
                     </p>
                   )}
 
-                  <Button type="submit" className="w-full rounded-xl gap-2 h-12" disabled={loading}>
+                  <Button type="submit" className="h-10 w-full gap-2 rounded-lg" disabled={loading}>
                     {loading && <Loader2 className="h-4 w-4 animate-spin" />}
-                    Submit Feedback
+                    Submit feedback
                   </Button>
                 </form>
               )}

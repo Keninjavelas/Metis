@@ -2,6 +2,15 @@ node_modules
 .next
 .git
 .env*
+.secrets
+*.secrets
+.metis_jwt_secret
+.encryption_key
+data/
+apps/api/data/
+login_local.json
+token_local.txt
+metis_output.json
 apps/web/node_modules
 apps/web/.next
 apps/api/.venv

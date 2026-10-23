@@ -1,4 +1,5 @@
 from contextlib import asynccontextmanager
+import ipaddress
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
@@ -72,6 +73,34 @@ class SecurityHeadersMiddleware(BaseHTTPMiddleware):
         response.headers["Content-Security-Policy"] = "default-src 'self'; frame-ancestors 'none'"
         return response
 
+
+class TrustedProxyMiddleware:
+    """Apply X-Forwarded-For only when the deployment sits behind a trusted proxy.
+
+    Rate limiting, login lockouts, and audit logs key off request.client.host,
+    which is the proxy address unless this rewrite is enabled.
+    """
+
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        if settings.trust_proxy_headers and scope["type"] in {"http", "websocket"}:
+            headers = dict(scope.get("headers") or [])
+            forwarded_for = headers.get(b"x-forwarded-for")
+            if forwarded_for:
+                candidate = forwarded_for.split(b",")[0].strip().decode("latin-1")
+                try:
+                    ipaddress.ip_address(candidate)
+                except ValueError:
+                    pass
+                else:
+                    scope = dict(scope)
+                    port = scope.get("client", ("", 0))[1]
+                    scope["client"] = (candidate, port)
+        await self.app(scope, receive, send)
+
+
 app.add_middleware(SecurityHeadersMiddleware)
 
 app.add_middleware(
@@ -81,6 +110,8 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+app.add_middleware(TrustedProxyMiddleware)
 
 app.include_router(health.router)
 app.include_router(auth.router)

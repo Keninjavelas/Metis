@@ -43,6 +43,14 @@ services:
         value: "true"
       - key: JWT_SECRET
         generateValue: true
+      - key: METIS_ENCRYPTION_KEY
+        sync: false
+      - key: TRUST_PROXY_HEADERS
+        value: "true"
+      # Enables the seeded guest workspace used by the "Demo workspace" button.
+      # Set to false for a private deployment with no demo accounts.
+      - key: SEED_DEMO_DATA
+        value: "true"
       - key: FRONTEND_URL
         sync: false
       - key: BACKEND_URL

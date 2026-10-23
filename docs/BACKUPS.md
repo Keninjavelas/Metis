@@ -12,10 +12,17 @@ Generated artifacts (DOCX, PDF, PPTX, SVG, PNG) are stored under `apps/api/data/
 ```bash
 cd apps/api
 python scripts/backup.py
-# -> writes data/backups/metis-<UTC-timestamp>.sqlite.gz
+# PostgreSQL -> writes data/backups/metis-<UTC-timestamp>.pgdump.gz
+# SQLite     -> writes data/backups/metis-<UTC-timestamp>.sqlite.gz
 ```
 
-The default `BACKUP_DIR` is `./data/backups`. Override with the `BACKUP_DIR` env var.
+The default `BACKUP_DIR` is `./data/backups`. Override with the `BACKUP_DIR`
+env var. The API container installs `postgresql-client`, so `pg_dump` is
+available inside the deployed image.
+
+For production PostgreSQL, Render's managed Postgres also offers platform
+backups on paid plans; verify the retention window in the Render dashboard.
+The script below is for self-managed snapshots on the service disk.
 
 ## Automated daily backup (cron)
 
@@ -34,8 +41,7 @@ For Docker deployments, add a sibling service to `docker-compose.yml`:
     command: >
       sh -c "while true; do
         python scripts/backup.py;
-        # keep 7 daily, 4 weekly, 6 monthly snapshots
-        find /app/data/backups -name 'metis-*.sqlite.gz' -mtime +7 -delete;
+        find /app/apps/api/data/backups -name 'metis-*' -mtime +7 -delete;
         sleep 86400;
       done"
     volumes:
@@ -45,11 +51,19 @@ For Docker deployments, add a sibling service to `docker-compose.yml`:
     restart: unless-stopped
 ```
 
+On Render, `BACKUP_DIR=/var/data/backups` writes to the mounted disk. Render
+does not schedule this script automatically; choose one of:
+
+- a Render cron job that runs `python scripts/backup.py` on the same disk,
+- an external scheduler that triggers the job, or
+- Render's managed Postgres backups.
+
 ## Retention
 
-- Daily snapshots: 7 days
-- Weekly snapshots: 4 weeks
-- Monthly snapshots: 6 months (7-year retention is the **Enterprise** tier default for audit logs, set in `TIER_LIMITS`)
+The sample cron keeps 7 daily snapshots. Longer weekly/monthly retention is not
+automated by `backup.py`; archive snapshots to object storage with a lifecycle
+policy if you need 4-week or 6-month retention. Enterprise audit-log retention
+(7 years) is a separate product setting in `TIER_LIMITS`.
 
 ## Restore
 

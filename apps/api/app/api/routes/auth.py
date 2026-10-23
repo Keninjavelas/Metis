@@ -230,11 +230,16 @@ def signup(
         subject="Verify your Metis email address",
         body=_verification_email_body(raw_verification),
     ):
-        logger.info(
-            "Email verification token for %s (SMTP not configured): %s",
-            user.email,
-            raw_verification,
-        )
+        if settings.app_env == "production":
+            logger.error("Verification email could not be delivered to %s.", user.email)
+        else:
+            # Local-first installs have no SMTP; expose the token at WARNING so
+            # it is visible with the default logging configuration.
+            logger.warning(
+                "Email verification token for %s (SMTP not configured): %s",
+                user.email,
+                raw_verification,
+            )
     ip_address, user_agent = _client_meta(request)
     token = issue_session_token(
         db,
@@ -323,11 +328,14 @@ def request_password_reset(
             subject="Reset your Metis password",
             body=_reset_email_body(raw_reset),
         ):
-            logger.info(
-                "Password reset token for %s (SMTP not configured): %s",
-                user.email,
-                raw_reset,
-            )
+            if settings.app_env == "production":
+                logger.error("Password reset email could not be delivered to %s.", user.email)
+            else:
+                logger.warning(
+                    "Password reset token for %s (SMTP not configured): %s",
+                    user.email,
+                    raw_reset,
+                )
     return MessageResponse(
         message="If that email is registered, a reset link has been sent."
     )

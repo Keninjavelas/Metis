@@ -1,74 +1,94 @@
 "use client";
 
-import { motion } from "framer-motion";
-import { Clock, TrendingUp, ArrowRight, ShieldCheck } from "lucide-react";
+import { ArrowRight, Clock } from "lucide-react";
 import Link from "next/link";
-import { cn } from "@/lib/utils";
 import { Badge } from "@/components/ui";
+import type { ProjectRead } from "@/lib/types";
 
-export function ProjectPresenceCard({ project }: any) {
-  // Mock data for presence
-  const archScore = 85 + (project.name.length % 15);
-  const complianceScore = 70 + (project.frameworks?.length || 0 * 5);
-  
+function relativeTime(value?: string | null): string {
+  if (!value) return "No runs yet";
+  const then = new Date(value).getTime();
+  if (Number.isNaN(then)) return "No runs yet";
+  const diffMinutes = Math.round((Date.now() - then) / 60000);
+  if (diffMinutes < 1) return "Updated just now";
+  if (diffMinutes < 60) return `Updated ${diffMinutes}m ago`;
+  const hours = Math.round(diffMinutes / 60);
+  if (hours < 24) return `Updated ${hours}h ago`;
+  const days = Math.round(hours / 24);
+  if (days < 30) return `Updated ${days}d ago`;
+  return new Date(value).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
+}
+
+export function ProjectPresenceCard({ project }: { project: ProjectRead }) {
+  const runs = project.workflow_runs ?? [];
+  const latestRun = runs[0];
+  const health = latestRun?.health_score;
+  const security = latestRun?.security_score;
+  const updatedAt = latestRun?.completed_at ?? latestRun?.started_at ?? project.created_at;
+
   return (
-    <Link href={`/projects/${project.id}`}>
-      <motion.div 
-        whileHover={{ y: -8 }}
-        className="group p-8 rounded-[2.5rem] bg-white dark:bg-white/[0.02] border border-border/40 hover:border-primary/40 transition-all flex flex-col gap-8 shadow-sm hover:shadow-xl hover:shadow-primary/5 h-full"
-      >
-        <div className="flex items-start justify-between gap-4">
-          <div className="space-y-2 flex-1">
-            <div className="flex items-center gap-3">
-              <h3 className="text-2xl font-black text-foreground tracking-tight group-hover:text-primary transition-colors">{project.name}</h3>
-              {project.is_demo && (
-                <Badge tone="primary">Demo</Badge>
-              )}
+    <Link href={`/projects/${project.id}${latestRun ? `?run=${latestRun.id}` : ""}`} className="block h-full">
+      <div className="group flex h-full flex-col rounded-xl border border-border bg-surface p-5 transition-colors hover:border-primary/40">
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0 space-y-1.5">
+            <div className="flex items-center gap-2">
+              <h3 className="truncate text-base font-semibold text-foreground group-hover:text-primary transition-colors">
+                {project.name}
+              </h3>
+              {project.is_demo && <Badge tone="primary">Demo</Badge>}
             </div>
-            <p className="text-xs font-bold text-secondary/40 uppercase tracking-widest flex items-center gap-2">
-              <Clock className="h-3 w-3" />
-              Updated 2h ago
+            <p className="line-clamp-2 text-sm leading-relaxed text-secondary">
+              {project.description || "No description provided."}
             </p>
           </div>
-          <div className="p-3 rounded-2xl bg-secondary/5 border border-border/40 group-hover:bg-primary/10 group-hover:border-primary/20 transition-all shrink-0">
-            <TrendingUp className="h-5 w-5 text-secondary group-hover:text-primary" />
+          <ArrowRight className="mt-0.5 h-4 w-4 shrink-0 text-secondary/50 transition-transform group-hover:translate-x-0.5 group-hover:text-primary" />
+        </div>
+
+        {project.frameworks.length > 0 && (
+          <div className="mt-3 flex flex-wrap gap-1.5">
+            {project.frameworks.slice(0, 3).map((framework) => (
+              <span
+                key={framework}
+                className="rounded-md border border-border/60 bg-background px-2 py-0.5 text-[10px] font-medium uppercase tracking-wide text-secondary"
+              >
+                {framework}
+              </span>
+            ))}
+            {project.frameworks.length > 3 && (
+              <span className="text-[10px] font-medium text-secondary/60">
+                +{project.frameworks.length - 3}
+              </span>
+            )}
+          </div>
+        )}
+
+        <div className="mt-auto grid grid-cols-2 gap-3 pt-5">
+          <div className="rounded-lg border border-border/60 bg-background p-3">
+            <p className="text-[10px] font-medium uppercase tracking-wider text-secondary/70">Health</p>
+            <p className="mt-1 text-lg font-semibold tabular-nums text-foreground">
+              {health != null ? health : "—"}
+              {health != null && <span className="ml-0.5 text-[11px] font-normal text-secondary/60">/100</span>}
+            </p>
+          </div>
+          <div className="rounded-lg border border-border/60 bg-background p-3">
+            <p className="text-[10px] font-medium uppercase tracking-wider text-secondary/70">Security</p>
+            <p className="mt-1 text-lg font-semibold tabular-nums text-foreground">
+              {security != null ? security : "—"}
+              {security != null && <span className="ml-0.5 text-[11px] font-normal text-secondary/60">/100</span>}
+            </p>
           </div>
         </div>
 
-        <div className="grid grid-cols-2 gap-8">
-          <div className="space-y-1 p-6 rounded-3xl bg-secondary/5 border border-border/40">
-            <span className="text-[10px] font-black text-secondary/40 uppercase tracking-widest">Architecture</span>
-            <div className="flex items-baseline gap-1">
-              <span className="text-4xl font-black text-foreground tabular-nums">{archScore}</span>
-              <span className="text-xs text-secondary/40 font-bold">/100</span>
-            </div>
-          </div>
-          <div className="space-y-1 p-6 rounded-3xl bg-secondary/5 border border-border/40">
-            <span className="text-[10px] font-black text-secondary/40 uppercase tracking-widest">Compliance</span>
-            <div className="flex items-baseline gap-1 text-green-500">
-              <span className="text-4xl font-black tabular-nums">{complianceScore}%</span>
-            </div>
-          </div>
+        <div className="mt-3 flex items-center justify-between text-[11px] text-secondary/70">
+          <span className="flex items-center gap-1">
+            <Clock className="h-3 w-3" />
+            {relativeTime(updatedAt)}
+          </span>
+          <span>
+            {runs.length} run{runs.length === 1 ? "" : "s"}
+          </span>
         </div>
-
-        <div className="grid grid-cols-2 gap-4 mt-2">
-          <div className="flex items-center gap-2 px-4 py-2 rounded-xl bg-primary/5 text-primary border border-primary/10">
-            <ShieldCheck className="h-3.5 w-3.5" />
-            <span className="text-[10px] font-bold uppercase tracking-tight">SOC2 Ready</span>
-          </div>
-          <div className="flex items-center gap-2 px-4 py-2 rounded-xl bg-amber-500/5 text-amber-500 border border-amber-500/10">
-            <TrendingUp className="h-3.5 w-3.5" />
-            <span className="text-[10px] font-bold uppercase tracking-tight">Risk: Med</span>
-          </div>
-        </div>
-
-        <div className="mt-auto pt-6 border-t border-border/40 flex items-center justify-between group/btn">
-          <span className="text-sm font-bold text-secondary group-hover:text-foreground transition-colors">Open Workspace</span>
-          <div className="p-2 rounded-full bg-secondary/5 group-hover:bg-primary group-hover:text-white transition-all">
-            <ArrowRight className="h-4 w-4" />
-          </div>
-        </div>
-      </motion.div>
+      </div>
     </Link>
   );
 }

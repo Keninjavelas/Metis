@@ -91,26 +91,34 @@ const CustomNode = ({ data }: { data: CanvasNode & { onClick?: (data: CanvasNode
           <span>{data.type || 'Service'}</span>
         </div>
 
-        {isHovered && (
+        {isHovered && (data.description || data.cost != null || data.risk) && (
           <div className="absolute left-1/2 top-full z-50 mt-4 w-72 -translate-x-1/2 animate-in rounded-xl border border-white/10 bg-black p-4 text-xs text-white shadow-2xl fade-in slide-in-from-top-2">
-            <p className="mb-3 font-medium leading-relaxed text-gray-300">{data.description || 'Click for details'}</p>
-            <div className="flex items-center gap-4 border-t border-white/10 pt-3">
-              <div>
-                <span className="mb-0.5 block text-[9px] uppercase tracking-widest text-gray-500">Est. Cost</span>
-                <span className="font-mono font-bold text-green-400">${data.cost || 0}/mo</span>
+            {data.description && (
+              <p className="mb-3 font-medium leading-relaxed text-gray-300">{data.description}</p>
+            )}
+            {(data.cost != null || data.risk) && (
+              <div className="flex items-center gap-4 border-t border-white/10 pt-3">
+                {data.cost != null && (
+                  <div>
+                    <span className="mb-0.5 block text-[9px] uppercase tracking-widest text-gray-500">Est. Cost</span>
+                    <span className="font-mono font-bold text-green-400">${data.cost}/mo</span>
+                  </div>
+                )}
+                {data.risk && (
+                  <div>
+                    <span className="mb-0.5 block text-[9px] uppercase tracking-widest text-gray-500">Risk Level</span>
+                    <span
+                      className={cn(
+                        'font-mono font-bold',
+                        data.risk === 'High' ? 'text-red-400' : data.risk === 'Medium' ? 'text-yellow-400' : 'text-blue-400'
+                      )}
+                    >
+                      {data.risk}
+                    </span>
+                  </div>
+                )}
               </div>
-              <div>
-                <span className="mb-0.5 block text-[9px] uppercase tracking-widest text-gray-500">Risk Level</span>
-                <span
-                  className={cn(
-                    'font-mono font-bold',
-                    data.risk === 'High' ? 'text-red-400' : data.risk === 'Medium' ? 'text-yellow-400' : 'text-blue-400'
-                  )}
-                >
-                  {data.risk || 'Low'}
-                </span>
-              </div>
-            </div>
+            )}
           </div>
         )}
       </div>
@@ -321,13 +329,16 @@ export function ArchitectureCanvas({
             )}
           </Panel>
 
-          <Panel position="top-left" className="flex items-center gap-3 rounded-full border border-white/10 bg-black/50 px-4 py-2 text-xs font-bold uppercase tracking-widest text-white/50 backdrop-blur">
-            <span>{readOnly ? 'Shared Architecture Snapshot' : 'Interactive Architecture Blueprint'}</span>
-            {showShareButton && projectId && !readOnly && (
-              <Button size="sm" className="h-8 gap-2 rounded-full px-3 text-[10px]" onClick={handleShare}>
-                <Share2 className="h-3.5 w-3.5" />
-                Share Architecture
-              </Button>
+          <Panel position="top-left" className="flex items-center gap-2 rounded-full border border-white/10 bg-black/50 px-2 py-1.5 text-xs font-bold uppercase tracking-widest text-white/50 backdrop-blur">
+            {readOnly ? (
+              <span className="px-1">Shared snapshot</span>
+            ) : (
+              showShareButton && projectId && (
+                <Button size="sm" className="h-8 gap-2 rounded-full px-3 text-[10px]" onClick={handleShare}>
+                  <Share2 className="h-3.5 w-3.5" />
+                  Share
+                </Button>
+              )
             )}
           </Panel>
         </ReactFlow>

@@ -29,7 +29,7 @@ function AppLayout({ children }: { children: React.ReactNode }) {
       <PostCheckoutSuccessModal />
       <div className="flex flex-1 overflow-hidden">
         {!isPresentationMode && <Sidebar />}
-        <main className="flex-1 overflow-hidden relative">
+        <main className={`flex-1 overflow-hidden relative${!isPresentationMode ? " pt-14 lg:pt-0" : ""}`}>
           <div className="absolute inset-0 bg-gradient-to-tr from-primary/5 via-transparent to-primary/5 pointer-events-none" />
           <div className="relative h-full flex flex-col overflow-hidden">
             {children}

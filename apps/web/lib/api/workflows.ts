@@ -28,7 +28,11 @@ export interface Artifact {
 export interface WorkflowRun {
   id: string;
   project_id: string;
+  version?: number;
+  label?: string | null;
   status: "queued" | "running" | "completed" | "failed";
+  is_demo?: boolean;
+  summary?: string | null;
   
   // Advanced Assessment Scores
   health_score?: number;

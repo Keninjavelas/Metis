@@ -4,8 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { fetchProjects } from "@/lib/api";
 import { ProjectPresenceCard } from "@/components/project-presence-card";
 import { Button } from "@/components/ui";
-import { PlusCircle, Search, Filter, Loader2, FolderRoot } from "lucide-react";
-import { motion } from "framer-motion";
+import { PlusCircle, Search, Loader2, FolderRoot } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 
@@ -16,76 +15,65 @@ export default function ProjectsDashboard() {
     queryFn: fetchProjects,
   });
 
-  const filteredProjects = projects.filter(p => 
-    p.name.toLowerCase().includes(search.toLowerCase()) || 
-    p.description?.toLowerCase().includes(search.toLowerCase())
+  const filteredProjects = projects.filter((project) =>
+    project.name.toLowerCase().includes(search.toLowerCase()) ||
+    project.description?.toLowerCase().includes(search.toLowerCase())
   );
 
   return (
-    <div className="flex-1 overflow-y-auto custom-scrollbar bg-background">
-      <div className="max-w-6xl mx-auto py-12 px-8 space-y-10">
-        <header className="flex items-end justify-between border-b border-border/40 pb-8">
-          <div className="space-y-4">
-            <h1 className="text-5xl font-black tracking-tight text-foreground leading-none">
-              Project <br />
-              <span className="text-primary">Portfolio.</span>
-            </h1>
-            <p className="text-xl text-secondary font-medium max-w-lg leading-relaxed">
-              Manage your architecture workspaces and historical review sessions in one place.
+    <div className="flex-1 overflow-y-auto bg-background custom-scrollbar">
+      <div className="mx-auto max-w-6xl space-y-6 px-5 py-8 lg:px-8">
+        <header className="flex flex-wrap items-end justify-between gap-4">
+          <div>
+            <p className="text-[11px] font-semibold uppercase tracking-wider text-secondary">Portfolio</p>
+            <h1 className="mt-1 text-2xl font-semibold tracking-tight text-foreground">Projects</h1>
+            <p className="mt-1 text-sm text-secondary">
+              {projects.length} workspace{projects.length === 1 ? "" : "s"} with runs, findings, and artifacts.
             </p>
           </div>
-          <Button variant="primary" className="gap-3 py-4 px-6 text-sm font-bold" asChild>
-            <Link href="/">
-              <PlusCircle className="h-5 w-5" />
-              New Project
+          <Button asChild className="gap-2">
+            <Link href="/?new=1">
+              <PlusCircle className="h-4 w-4" />
+              New project
             </Link>
           </Button>
         </header>
 
-        <div className="flex items-center gap-6">
-          <div className="relative flex-1 max-w-md">
-            <Search className="absolute left-5 top-1/2 -translate-y-1/2 h-5 w-5 text-secondary/40" />
-            <input 
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search workspaces..." 
-              className="w-full bg-white dark:bg-white/[0.03] border border-border/40 rounded-2xl pl-14 pr-6 py-4 text-lg text-foreground outline-none focus:border-primary focus:ring-4 focus:ring-primary/10 transition-all shadow-sm"
-            />
-          </div>
+        <div className="relative max-w-sm">
+          <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-secondary/50" />
+          <input
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+            placeholder="Search projects…"
+            className="h-9 w-full rounded-lg border border-border bg-surface pl-9 pr-3 text-sm text-foreground outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/10"
+          />
         </div>
 
         {isLoading ? (
-          <div className="flex flex-col items-center justify-center py-16 gap-4">
-            <Loader2 className="h-8 w-8 animate-spin text-primary" />
-            <p className="text-sm font-medium text-secondary/60">Loading architecture portfolio...</p>
+          <div className="flex items-center justify-center py-16">
+            <Loader2 className="h-5 w-5 animate-spin text-primary" />
           </div>
         ) : filteredProjects.length > 0 ? (
-          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
             {filteredProjects.map((project) => (
               <ProjectPresenceCard key={project.id} project={project} />
             ))}
           </div>
         ) : (
-          <motion.div 
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            className="flex flex-col items-center justify-center py-20 text-center space-y-6 bg-white dark:bg-white/[0.01] rounded-3xl border border-border/40 border-dashed"
-          >
-            <div className="p-8 rounded-full bg-secondary/5 border border-border/40">
-              <FolderRoot className="h-12 w-12 text-secondary/20" />
+          <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-border px-6 py-16 text-center">
+            <div className="rounded-full border border-border bg-secondary/5 p-4">
+              <FolderRoot className="h-6 w-6 text-secondary/50" />
             </div>
-            <div className="space-y-1">
-              <h3 className="text-2xl font-bold text-foreground tracking-tight">No projects found</h3>
-              <p className="text-base text-secondary/60 max-w-sm mx-auto leading-relaxed font-medium">
-                {search ? `No projects match "${search}"` : "Your solution engineering portfolio is empty."}
-              </p>
-            </div>
+            <h2 className="mt-4 text-sm font-semibold text-foreground">No projects found</h2>
+            <p className="mt-1 max-w-sm text-sm text-secondary">
+              {search ? `No projects match “${search}”.` : "Create a project from a requirements brief or launch a demo scenario."}
+            </p>
             {!search && (
-              <Button variant="primary" asChild>
-                <Link href="/">Create your first project</Link>
+              <Button asChild className="mt-4">
+                <Link href="/?new=1">Create your first project</Link>
               </Button>
             )}
-          </motion.div>
+          </div>
         )}
       </div>
     </div>

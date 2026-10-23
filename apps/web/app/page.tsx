@@ -1,159 +1,60 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { 
-  PlusCircle, 
-  FolderRoot, 
-  ShieldCheck, 
-  FileStack, 
-  ArrowRight, 
-  Building2,
-  ChevronRight,
-  Clock,
-  LayoutGrid,
-  ClipboardCheck,
-  Zap,
-  CheckCircle2,
-  TrendingUp,
-  Search,
-  History,
-  Workflow,
-  Database,
-  Globe,
-  Lock,
-  MessageSquare,
-  Activity,
-  Layers,
-  Sparkles,
-  ArrowUpRight,
-  Loader2
-} from "lucide-react";
-import { Button, Input, Badge } from "@/components/ui";
-import { motion, AnimatePresence } from "framer-motion";
-import { cn } from "@/lib/utils";
-import { useTheme } from "@/lib/theme-context";
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { fetchProjects } from "@/lib/api";
 import Link from "next/link";
-import { ProjectPresenceCard } from "@/components/project-presence-card";
+import {
+  Activity,
+  ArrowRight,
+  FileStack,
+  FolderRoot,
+  Loader2,
+  MessageSquare,
+  PlusCircle,
+  Send,
+  Sparkles,
+  Workflow,
+  X,
+} from "lucide-react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Badge, Button, Input, Textarea } from "@/components/ui";
+import { fetchDashboard, fetchProjects } from "@/lib/api";
 import { createProject } from "@/lib/api/projects";
 import { startWorkflow } from "@/lib/api/workflows";
-import { getDemoScenarios, createDemoProject, askAboutDemoScenario } from "@/lib/api/demo";
+import { createDemoProject, getDemoScenarios, askAboutDemoScenario } from "@/lib/api/demo";
+import type { DemoScenario } from "@/lib/api/demo";
 import type { GuideResponse } from "@/lib/api/guide";
+import { ProjectPresenceCard } from "@/components/project-presence-card";
 import { PresentationMode } from "@/components/PresentationMode";
 import { EmbedBadgeModal } from "@/components/EmbedBadgeModal";
-
-const TEMPLATES = [
-  { id: "fintech", label: "FinTech Platform", icon: Database, color: "blue", desc: "PCI-compliant ledgering & fraud detection." },
-  { id: "healthcare", label: "Healthcare Portal", icon: ShieldCheck, color: "green", desc: "HIPAA-ready telehealth orchestration." },
-  { id: "ecommerce", label: "E-Commerce", icon: Globe, color: "amber", desc: "Global marketplace & inventory sync." },
-  { id: "saas", label: "Enterprise SaaS", icon: Layers, color: "purple", desc: "Multi-tenant B2B infrastructure." },
-];
-
-function ArchNode({ icon: Icon, label, status, active }: any) {
-  return (
-    <div className={cn(
-      "flex flex-col items-center gap-4 p-6 rounded-[2rem] border transition-all duration-500",
-      active 
-        ? "bg-white dark:bg-white/[0.05] border-primary/40 shadow-lg shadow-primary/10 scale-110" 
-        : "bg-secondary/5 border-transparent opacity-40"
-    )}>
-      <div className={cn(
-        "p-4 rounded-2xl",
-        active ? "bg-primary text-white" : "bg-secondary/20 text-secondary"
-      )}>
-        <Icon className="h-6 w-6" />
-      </div>
-      <div className="text-center">
-        <p className="text-xs font-black uppercase tracking-tighter text-foreground">{label}</p>
-        <p className="text-[9px] font-bold text-secondary/60">{status}</p>
-      </div>
-    </div>
-  );
-}
-
-function HealthMetric({ label, value, trend }: { label: string, value: number, trend: string }) {
-  return (
-    <div className="p-6 space-y-3 bg-white dark:bg-white/[0.02] border border-border/40 rounded-[2rem] shadow-sm group hover:border-primary/40 transition-all">
-      <div className="flex items-center justify-between text-secondary/40">
-        <span className="text-[10px] font-black uppercase tracking-tight">{label}</span>
-        <span className="text-[9px] font-bold text-green-500">{trend}</span>
-      </div>
-      <div className="flex items-end gap-2">
-        <p className="text-3xl font-black tracking-tight text-foreground leading-none">{value}</p>
-        <div className="flex-1 h-1.5 bg-secondary/10 rounded-full overflow-hidden mb-1">
-          <div className="h-full bg-primary" style={{ width: `${value}%` }} />
-        </div>
-      </div>
-    </div>
-  );
-}
-
-function LaunchpadCard({ icon: Icon, label, desc, color, onClick }: any) {
-  return (
-    <button
-      onClick={onClick}
-      className="group text-left p-6 rounded-[2.5rem] bg-white dark:bg-white/[0.02] border border-border/40 hover:border-primary/40 transition-all relative overflow-hidden shadow-sm hover:shadow-xl"
-    >
-      <div className="flex items-center gap-5 relative z-10">
-        <div className={cn(
-          "p-4 rounded-2xl bg-secondary/5 group-hover:bg-primary/10 transition-colors",
-          color === "blue" && "text-blue-500",
-          color === "green" && "text-green-500",
-          color === "amber" && "text-amber-500",
-          color === "purple" && "text-purple-500",
-        )}>
-          <Icon className="h-6 w-6" />
-        </div>
-        <div className="space-y-1">
-          <h3 className="text-sm font-black text-foreground uppercase tracking-tight">{label}</h3>
-          <p className="text-[11px] text-secondary font-medium leading-tight">{desc}</p>
-        </div>
-      </div>
-    </button>
-  );
-}
+import { useTheme } from "@/lib/theme-context";
 
 export default function Home() {
   const router = useRouter();
-  const { user, logout } = useTheme();
-  const [showIntake, setShowIntake] = useState(false);
   const queryClient = useQueryClient();
-  const [selectedScenarioId, setSelectedScenarioId] = useState<string | null>(null);
-  const [scenarioQuestion, setScenarioQuestion] = useState("");
-  const [scenarioGuideResponse, setScenarioGuideResponse] = useState<GuideResponse | null>(null);
+  const { user } = useTheme();
+  const [showIntake, setShowIntake] = useState(false);
   const [isPresentationOpen, setIsPresentationOpen] = useState(false);
   const [isEmbedBadgeOpen, setIsEmbedBadgeOpen] = useState(false);
-  
-  const { data: demoScenarios = [], isLoading: isLoadingScenarios } = useQuery({
-    queryKey: ["demo-scenarios"],
-    queryFn: getDemoScenarios,
+  const [guideScenario, setGuideScenario] = useState<DemoScenario | null>(null);
+
+  useEffect(() => {
+    if (!user) router.replace("/login");
+  }, [user, router]);
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("new") === "1") {
+      setShowIntake(true);
+      window.history.replaceState({}, "", "/");
+    }
+  }, []);
+
+  const { data: dashboard } = useQuery({
+    queryKey: ["dashboard"],
+    queryFn: fetchDashboard,
     enabled: !!user,
   });
-  
-  const createDemoMutation = useMutation({
-    mutationFn: (scenarioId: string) => createDemoProject(scenarioId),
-    onSuccess: (data) => {
-      queryClient.invalidateQueries({ queryKey: ["projects"] });
-      router.push(`/projects/${data.id}`);
-    }
-  });
-
-  const demoGuideMutation = useMutation({
-    mutationFn: ({ scenarioId, question }: { scenarioId: string; question: string }) =>
-      askAboutDemoScenario(scenarioId, question),
-    onSuccess: (data) => {
-      setScenarioGuideResponse(data);
-    }
-  });
-
-  // Redirect to login if not authenticated
-  useEffect(() => {
-    if (!user) {
-      router.push("/login");
-    }
-  }, [user, router]);
 
   const { data: projects = [], isLoading } = useQuery({
     queryKey: ["projects"],
@@ -161,461 +62,445 @@ export default function Home() {
     enabled: !!user,
   });
 
-  if (!user) return null;
+  const createDemoMutation = useMutation({
+    mutationFn: (scenarioId: string) => createDemoProject(scenarioId),
+    onSuccess: (data) => {
+      queryClient.invalidateQueries({ queryKey: ["projects"] });
+      queryClient.invalidateQueries({ queryKey: ["dashboard"] });
+      const runId = data.workflow_runs?.[0]?.id;
+      router.push(`/projects/${data.id}${runId ? `?run=${runId}` : ""}`);
+    },
+  });
 
-  const activeProject = projects[0]; // Use the most recent project for the focal visual
-  const selectedScenario = demoScenarios.find((scenario) => scenario.id === selectedScenarioId) || null;
+  const avgHealth = useMemo(() => {
+    const scored = projects
+      .map((project) => project.workflow_runs?.[0]?.health_score)
+      .filter((value): value is number => typeof value === "number");
+    if (!scored.length) return null;
+    return Math.round(scored.reduce((total, value) => total + value, 0) / scored.length);
+  }, [projects]);
+
+  if (!user) {
+    return (
+      <div className="flex h-full items-center justify-center">
+        <Loader2 className="h-6 w-6 animate-spin text-primary" />
+      </div>
+    );
+  }
+
+  const firstName = user.full_name?.split(" ")[0];
 
   return (
-    <div className="flex-1 overflow-y-auto custom-scrollbar bg-background">
-      <div className="max-w-[1800px] mx-auto py-24 px-12 space-y-24">
-        {/* Hero Section */}
-        <section className="flex flex-col items-center text-center space-y-12 max-w-4xl mx-auto">
-          <div className="space-y-6">
-            <h1 className="text-5xl md:text-7xl font-black tracking-tighter text-foreground uppercase italic leading-[1.1]">
-              AI-NATIVE SOLUTION<br />
-              <span className="text-primary relative inline-block">
-                ENGINEERING
-                <div className="absolute -inset-x-8 -inset-y-4 bg-primary/10 blur-2xl -z-10 rounded-full" />
-              </span><br />
-              WORKSPACE
+    <div className="flex-1 overflow-y-auto bg-background custom-scrollbar">
+      <div className="mx-auto max-w-6xl space-y-8 px-6 py-8 lg:px-10">
+        <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+          <div>
+            <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-secondary/70">
+              Workspace
+            </p>
+            <h1 className="mt-1 text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">
+              {firstName ? `Welcome back, ${firstName}` : "Workspace overview"}
             </h1>
-            
-            <div className="text-xl md:text-3xl text-secondary font-medium leading-relaxed max-w-3xl mx-auto mb-12 italic">
-              Transform requirements into:
-              <ul className="mt-8 flex flex-wrap justify-center gap-x-8 gap-y-4 text-lg md:text-xl text-foreground/80 list-none">
-                <li className="flex items-center gap-2"><CheckCircle2 className="h-5 w-5 text-primary" /> Architecture</li>
-                <li className="flex items-center gap-2"><CheckCircle2 className="h-5 w-5 text-primary" /> Risks</li>
-                <li className="flex items-center gap-2"><CheckCircle2 className="h-5 w-5 text-primary" /> Compliance</li>
-                <li className="flex items-center gap-2"><CheckCircle2 className="h-5 w-5 text-primary" /> ADRs</li>
-                <li className="flex items-center gap-2"><CheckCircle2 className="h-5 w-5 text-primary" /> Cost Models</li>
-                <li className="flex items-center gap-2"><CheckCircle2 className="h-5 w-5 text-primary" /> Delivery Plans</li>
-              </ul>
-            </div>
+            <p className="mt-1.5 max-w-2xl text-sm text-secondary">
+              Turn requirements into reviewed architecture, with risks, costs, and delivery evidence attached.
+            </p>
           </div>
+          <div className="flex flex-wrap gap-2">
+            <Button onClick={() => setShowIntake(true)}>
+              <PlusCircle className="mr-2 h-4 w-4" />
+              New project
+            </Button>
+            <Button variant="outline" onClick={() => setIsPresentationOpen(true)}>
+              <Activity className="mr-2 h-4 w-4" />
+              Presentation
+            </Button>
+            <Button variant="ghost" onClick={() => setIsEmbedBadgeOpen(true)}>
+              <Sparkles className="mr-2 h-4 w-4" />
+              Embed badges
+            </Button>
+          </div>
+        </header>
 
-          <div className="flex flex-wrap items-center justify-center gap-4 pt-4">
-            <Button size="xl" className="rounded-2xl font-black uppercase tracking-widest px-8 h-16 text-sm shadow-2xl shadow-primary/20" onClick={() => setShowIntake(true)}>
-              <PlusCircle className="h-5 w-5 mr-2" /> Create Project
-            </Button>
-            <Button variant="outline" size="xl" className="rounded-2xl font-black uppercase tracking-widest px-8 h-16 text-sm border-border/40 hover:bg-secondary/5" onClick={() => setIsPresentationOpen(true)}>
-              <Activity className="h-5 w-5 mr-2 text-primary" /> Live Presentation
-            </Button>
-            <Button variant="outline" size="xl" className="rounded-2xl font-black uppercase tracking-widest px-8 h-16 text-sm border-border/40 hover:bg-secondary/5" onClick={() => setIsEmbedBadgeOpen(true)}>
-              <Sparkles className="h-5 w-5 mr-2 text-amber-500" /> Embed Badges
-            </Button>
-          </div>
+        <section className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          <StatCard label="Projects" value={dashboard?.total_projects ?? projects.length} icon={FolderRoot} />
+          <StatCard label="Workflow runs" value={dashboard?.total_runs ?? 0} icon={Workflow} />
+          <StatCard
+            label="Average health"
+            value={avgHealth != null ? `${avgHealth}` : "—"}
+            suffix={avgHealth != null ? "/100" : undefined}
+            icon={Activity}
+          />
+          <StatCard label="Artifacts" value={dashboard?.total_artifacts ?? 0} icon={FileStack} />
         </section>
 
-        {/* Demo Scenarios */}
-        <section id="demos" className="space-y-12 pt-12 border-t border-border/40">
-          <div className="text-center space-y-4">
-            <h2 className="text-3xl font-black tracking-tight text-foreground uppercase italic">Interactive <span className="text-primary">Demos</span></h2>
-            <p className="text-secondary font-medium italic">Experience fully generated architectures with no setup required.</p>
-          </div>
-          
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-            {demoScenarios.map((scenario) => {
-              const template = TEMPLATES.find(t => t.id === scenario.id) || TEMPLATES[0];
-              const Icon = template.icon;
-              return (
-                <div key={scenario.id} className="group flex flex-col p-8 rounded-[2.5rem] bg-white dark:bg-white/[0.02] border border-border/40 hover:border-primary/40 transition-all shadow-sm hover:shadow-xl relative overflow-hidden">
-                  <div className="flex items-center gap-4 mb-6">
-                    <div className={cn(
-                      "p-4 rounded-2xl transition-colors",
-                      template.color === "blue" ? "bg-blue-500/10 text-blue-500 group-hover:bg-blue-500 group-hover:text-white" :
-                      template.color === "green" ? "bg-green-500/10 text-green-500 group-hover:bg-green-500 group-hover:text-white" :
-                      template.color === "amber" ? "bg-amber-500/10 text-amber-500 group-hover:bg-amber-500 group-hover:text-white" :
-                      "bg-purple-500/10 text-purple-500 group-hover:bg-purple-500 group-hover:text-white"
-                    )}>
-                      <Icon className="h-6 w-6" />
-                    </div>
-                    <h3 className="text-xl font-black uppercase tracking-tight text-foreground">{scenario.title}</h3>
-                  </div>
-                  <p className="text-sm text-secondary font-medium italic mb-8 flex-1">{scenario.description}</p>
-                  
-                  <Button 
-                    variant="outline" 
-                    className="w-full rounded-xl font-bold uppercase tracking-widest gap-2"
-                    onClick={() => createDemoMutation.mutate(scenario.id)}
-                    disabled={createDemoMutation.isPending}
-                  >
-                    {createDemoMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <ArrowRight className="h-4 w-4" />}
-                    Launch Demo
-                  </Button>
-                </div>
-              );
-            })}
-          </div>
-        </section>
-
-
-        {/* Explore Metis Section */}
-        <section className="space-y-8">
-          <div className="flex items-center justify-between border-b border-border/40 pb-6">
-            <div className="space-y-1">
-              <h2 className="text-2xl font-black tracking-tight text-foreground uppercase italic">Explore <span className="text-primary">Metis</span></h2>
-              <p className="text-sm text-secondary font-medium italic">Pick a demo to see the complete workflow in action.</p>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
-            {isLoadingScenarios ? (
-              Array(3).fill(0).map((_, i) => (
-                <div key={i} className="h-64 rounded-3xl bg-white/[0.02] border border-border/40 animate-pulse" />
-              ))
-            ) : demoScenarios.map((scenario) => (
-              <div
-                key={scenario.id}
-                className="text-left p-8 rounded-[2.5rem] bg-white dark:bg-white/[0.02] border border-border/40 hover:border-primary/40 transition-all relative overflow-hidden group"
-              >
-                <div className="flex flex-col gap-6">
-                  <div className="space-y-2">
-                    <h3 className="text-lg font-black text-foreground uppercase italic">{scenario.title}</h3>
-                    <p className="text-xs font-bold text-secondary/60 uppercase tracking-widest">{scenario.subtitle}</p>
-                  </div>
-                  
-                  <p className="text-sm text-secondary font-medium leading-relaxed">{scenario.description}</p>
-                  
-                  <div className="flex flex-wrap gap-2">
-                    {scenario.tags.map((tag, i) => (
-                      <Badge key={i} className="px-3 py-1 rounded-full text-[9px] font-bold uppercase tracking-widest border border-border/40">{tag}</Badge>
-                    ))}
-                  </div>
-                  
-                  <div className="flex items-center justify-between pt-2">
-                    <div className="flex items-center gap-3">
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        className="gap-2 rounded-xl"
-                        onClick={(event) => {
-                          setSelectedScenarioId(scenario.id);
-                          setScenarioQuestion("Explain this demo scenario");
-                          demoGuideMutation.mutate({
-                            scenarioId: scenario.id,
-                            question: "Explain this demo scenario",
-                          });
-                        }}
-                      >
-                        <MessageSquare className="h-4 w-4" />
-                        Explain Scenario
-                      </Button>
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        className="gap-2 rounded-xl border-border/40 hover:bg-secondary/5"
-                        disabled={createDemoMutation.isPending}
-                        onClick={() => createDemoMutation.mutate(scenario.id)}
-                      >
-                        {createDemoMutation.isPending && <Loader2 className="h-4 w-4 animate-spin" />}
-                        Launch Demo
-                        <ArrowRight className="h-4 w-4" />
-                      </Button>
-                    </div>
-                    {scenario.show_first && (
-                      <Badge tone="primary">Start Here</Badge>
-                    )}
-                  </div>
-                </div>
-                
-                <div className="absolute -right-10 -bottom-10 w-40 h-40 bg-primary/10 blur-[60px] rounded-full group-hover:bg-primary/20 transition-all" />
+        <div className="grid gap-6 lg:grid-cols-5">
+          <section className="space-y-4 lg:col-span-3">
+            <div className="flex items-center justify-between">
+              <div>
+                <h2 className="text-base font-semibold text-foreground">Recent projects</h2>
+                <p className="text-xs text-secondary">Pick up where your team left off.</p>
               </div>
-            ))}
-          </div>
+              <Link
+                href="/projects"
+                className="flex items-center gap-1 text-xs font-semibold text-primary hover:underline"
+              >
+                View all
+                <ArrowRight className="h-3.5 w-3.5" />
+              </Link>
+            </div>
 
-          {selectedScenario && (
-            <section className="rounded-[2.5rem] border border-primary/20 bg-primary/[0.03] p-8 space-y-6">
-              <div className="flex flex-wrap items-start justify-between gap-4">
-                <div className="space-y-2">
-                  <div className="flex items-center gap-3">
-                    <Badge tone="primary">Metis Guide</Badge>
-                    <span className="text-[10px] font-black uppercase tracking-[0.2em] text-secondary/50">Demo Scenario Intelligence</span>
-                  </div>
-                  <h3 className="text-2xl font-black tracking-tight uppercase italic text-foreground">
-                    {selectedScenario.title}
-                  </h3>
-                  <p className="text-sm text-secondary font-medium">{selectedScenario.subtitle}</p>
-                </div>
-                <Button
-                  variant="outline"
-                  className="rounded-2xl"
-                  onClick={() => createDemoMutation.mutate(selectedScenario.id)}
-                  disabled={createDemoMutation.isPending}
-                >
-                  {createDemoMutation.isPending && <Loader2 className="h-4 w-4 animate-spin mr-2" />}
-                  Launch This Demo
+            {isLoading ? (
+              <div className="grid gap-3 sm:grid-cols-2">
+                {[0, 1, 2, 3].map((index) => (
+                  <div key={index} className="h-52 animate-pulse rounded-xl border border-border bg-surface" />
+                ))}
+              </div>
+            ) : projects.length > 0 ? (
+              <div className="grid gap-3 sm:grid-cols-2">
+                {projects.slice(0, 4).map((project) => (
+                  <ProjectPresenceCard key={project.id} project={project} />
+                ))}
+              </div>
+            ) : (
+              <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-border bg-surface px-6 py-12 text-center">
+                <FolderRoot className="h-8 w-8 text-secondary/40" />
+                <h3 className="mt-3 text-sm font-semibold text-foreground">No projects yet</h3>
+                <p className="mt-1 max-w-sm text-sm text-secondary">
+                  Start with a requirements brief, or launch one of the demo scenarios to see the full workflow.
+                </p>
+                <Button className="mt-4" onClick={() => setShowIntake(true)}>
+                  <PlusCircle className="mr-2 h-4 w-4" />
+                  Create your first project
                 </Button>
               </div>
+            )}
+          </section>
 
-              <div className="grid gap-8 lg:grid-cols-[0.95fr_1.05fr]">
-                <div className="space-y-4">
-                  <label className="text-[10px] font-black uppercase tracking-[0.2em] text-secondary/50">
-                    Ask About This Scenario
-                  </label>
-                  <textarea
-                    value={scenarioQuestion}
-                    onChange={(event) => setScenarioQuestion(event.target.value)}
-                    className="w-full min-h-[140px] p-5 rounded-[2rem] bg-white border border-border/40 outline-none transition-all text-base resize-none"
-                    placeholder="Explain this demo scenario"
-                  />
-                  <div className="flex flex-wrap gap-3">
-                    {[
-                      "Explain this demo scenario",
-                      "Which risks are most important in this scenario?",
-                      "Which compliance requirements shape this design?",
-                    ].map((preset) => (
-                      <button
-                        key={preset}
-                        type="button"
-                        className="rounded-full border border-border/40 bg-white px-4 py-2 text-[10px] font-black uppercase tracking-[0.16em] text-foreground hover:border-primary/40 hover:text-primary transition-all"
-                        onClick={() => {
-                          setScenarioQuestion(preset);
-                          demoGuideMutation.mutate({ scenarioId: selectedScenario.id, question: preset });
-                        }}
-                      >
-                        {preset}
-                      </button>
-                    ))}
-                  </div>
-                  <Button
-                    className="rounded-2xl gap-2"
-                    onClick={() => demoGuideMutation.mutate({ scenarioId: selectedScenario.id, question: scenarioQuestion || "Explain this demo scenario" })}
-                    disabled={demoGuideMutation.isPending}
-                  >
-                    {demoGuideMutation.isPending && <Loader2 className="h-4 w-4 animate-spin" />}
-                    Ask Metis Guide
-                  </Button>
-                </div>
-
-                <div className="rounded-[2rem] bg-white border border-border/40 p-6 min-h-[280px]">
-                  {demoGuideMutation.isPending ? (
-                    <div className="h-full flex items-center justify-center gap-3 text-sm text-secondary font-medium">
-                      <Loader2 className="h-5 w-5 animate-spin text-primary" />
-                      Building a grounded explanation from the demo scenario...
-                    </div>
-                  ) : scenarioGuideResponse ? (
-                    <div className="space-y-5">
-                      <div className="space-y-2">
-                        <h4 className="text-xl font-black tracking-tight text-foreground">{scenarioGuideResponse.title}</h4>
-                        <p className="text-sm text-secondary leading-relaxed">{scenarioGuideResponse.answer}</p>
-                      </div>
-                      {scenarioGuideResponse.key_points.length > 0 && (
-                        <ul className="space-y-2">
-                          {scenarioGuideResponse.key_points.map((point) => (
-                            <li key={point} className="rounded-2xl bg-secondary/5 px-4 py-3 text-sm font-medium text-foreground/85">
-                              {point}
-                            </li>
-                          ))}
-                        </ul>
-                      )}
-                      {scenarioGuideResponse.suggested_questions.length > 0 && (
-                        <div className="flex flex-wrap gap-2">
-                          {scenarioGuideResponse.suggested_questions.map((suggestion) => (
-                            <button
-                              key={suggestion}
-                              type="button"
-                              className="rounded-full border border-primary/20 bg-primary/5 px-3 py-2 text-[10px] font-black uppercase tracking-[0.14em] text-primary hover:bg-primary/10"
-                              onClick={() => {
-                                setScenarioQuestion(suggestion);
-                                demoGuideMutation.mutate({ scenarioId: selectedScenario.id, question: suggestion });
-                              }}
-                            >
-                              {suggestion}
-                            </button>
-                          ))}
-                        </div>
-                      )}
-                    </div>
-                  ) : (
-                    <div className="h-full flex flex-col items-center justify-center text-center gap-3">
-                      <MessageSquare className="h-6 w-6 text-primary" />
-                      <p className="text-sm font-bold text-foreground">Use Metis Guide to understand what this demo showcases.</p>
-                    </div>
-                  )}
-                </div>
-              </div>
-            </section>
-          )}
-        </section>
-        
-        {/* Recent Portfolio Section */}
-        <section className="space-y-8">
-          <div className="flex items-center justify-between border-b border-border/40 pb-6">
-            <div className="flex items-center gap-3">
-              <LayoutGrid className="h-5 w-5 text-secondary" />
-              <h2 className="text-xl font-bold tracking-tight text-foreground uppercase italic">Solution <span className="text-primary">Portfolio</span></h2>
+          <section className="space-y-4 lg:col-span-2">
+            <div>
+              <h2 className="text-base font-semibold text-foreground">Demo scenarios</h2>
+              <p className="text-xs text-secondary">Pre-built examples with a guided explanation.</p>
             </div>
-            <Link href="/projects" className="text-[10px] font-black uppercase tracking-widest text-primary hover:underline flex items-center gap-1">
-              View All 12 Projects <ArrowRight className="h-4 w-4" />
-            </Link>
-          </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
-            {isLoading ? (
-              Array(3).fill(0).map((_, i) => (
-                <div key={i} className="h-64 rounded-3xl bg-white/[0.02] border border-border/40 animate-pulse" />
-              ))
-            ) : projects.slice(0, 3).map((project) => (
-              <ProjectPresenceCard key={project.id} project={project} />
-            ))}
-          </div>
-        </section>
-
-        {/* Intake Wizard Modal */}
-        <AnimatePresence>
-          {showIntake && <IntakeWizard onClose={() => setShowIntake(false)} />}
-        </AnimatePresence>
+            <div className="divide-y divide-border/60 rounded-xl border border-border bg-surface">
+              <DemoList
+                onLaunch={(scenario) => createDemoMutation.mutate(scenario.id)}
+                onExplain={(scenario) => setGuideScenario(scenario)}
+                launchingId={createDemoMutation.isPending ? createDemoMutation.variables ?? undefined : undefined}
+              />
+            </div>
+          </section>
+        </div>
       </div>
 
-      {/* Presentation Mode Overlay */}
-      <PresentationMode
-        isOpen={isPresentationOpen}
-        onClose={() => setIsPresentationOpen(false)}
-      />
+      {showIntake && <IntakeWizard onClose={() => setShowIntake(false)} />}
+      {guideScenario && <ScenarioGuide scenario={guideScenario} onClose={() => setGuideScenario(null)} />}
 
-      {/* Embed Badge Modal */}
-      <EmbedBadgeModal
-        isOpen={isEmbedBadgeOpen}
-        onClose={() => setIsEmbedBadgeOpen(false)}
-      />
+      <PresentationMode isOpen={isPresentationOpen} onClose={() => setIsPresentationOpen(false)} />
+      <EmbedBadgeModal isOpen={isEmbedBadgeOpen} onClose={() => setIsEmbedBadgeOpen(false)} />
     </div>
   );
 }
 
+function StatCard({
+  label,
+  value,
+  suffix,
+  icon: Icon,
+}: {
+  label: string;
+  value: number | string;
+  suffix?: string;
+  icon: React.ComponentType<{ className?: string }>;
+}) {
+  return (
+    <div className="rounded-xl border border-border bg-surface p-4">
+      <div className="flex items-center justify-between">
+        <span className="text-xs font-medium text-secondary">{label}</span>
+        <Icon className="h-4 w-4 text-secondary/60" />
+      </div>
+      <p className="mt-2 text-2xl font-semibold tabular-nums text-foreground">
+        {value}
+        {suffix && <span className="ml-0.5 text-xs font-normal text-secondary/60">{suffix}</span>}
+      </p>
+    </div>
+  );
+}
 
+function DemoList({
+  onLaunch,
+  onExplain,
+  launchingId,
+}: {
+  onLaunch: (scenario: DemoScenario) => void;
+  onExplain: (scenario: DemoScenario) => void;
+  launchingId?: string;
+}) {
+  const { data: scenarios = [], isLoading } = useQuery({
+    queryKey: ["demo-scenarios"],
+    queryFn: getDemoScenarios,
+  });
+
+  if (isLoading) {
+    return (
+      <div className="p-4">
+        <Loader2 className="h-4 w-4 animate-spin text-primary" />
+      </div>
+    );
+  }
+
+  return (
+    <>
+      {scenarios.map((scenario) => (
+        <div key={scenario.id} className="p-4">
+          <div className="flex items-start justify-between gap-3">
+            <div>
+              <div className="flex flex-wrap items-center gap-2">
+                <h3 className="text-sm font-semibold text-foreground">{scenario.title}</h3>
+                {scenario.show_first && <Badge tone="primary">Start here</Badge>}
+              </div>
+              <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-secondary">
+                {scenario.description}
+              </p>
+            </div>
+          </div>
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            <Button size="sm" onClick={() => onLaunch(scenario)} disabled={launchingId === scenario.id}>
+              {launchingId === scenario.id ? (
+                <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <ArrowRight className="mr-1.5 h-3.5 w-3.5" />
+              )}
+              Launch demo
+            </Button>
+            <Button size="sm" variant="ghost" onClick={() => onExplain(scenario)}>
+              <MessageSquare className="mr-1.5 h-3.5 w-3.5" />
+              Ask guide
+            </Button>
+          </div>
+        </div>
+      ))}
+    </>
+  );
+}
+
+function ScenarioGuide({ scenario, onClose }: { scenario: DemoScenario; onClose: () => void }) {
+  const [question, setQuestion] = useState("Explain this demo scenario");
+  const [response, setResponse] = useState<GuideResponse | null>(null);
+  const mutation = useMutation({
+    mutationFn: (value: string) => askAboutDemoScenario(scenario.id, value),
+    onSuccess: setResponse,
+  });
+
+  const ask = (value: string) => {
+    const trimmed = value.trim();
+    if (!trimmed) return;
+    setQuestion(trimmed);
+    mutation.mutate(trimmed);
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
+      <div className="flex max-h-[85vh] w-full max-w-xl flex-col overflow-hidden rounded-xl border border-border bg-background shadow-xl">
+        <div className="flex items-start justify-between gap-4 border-b border-border px-5 py-4">
+          <div>
+            <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-secondary/70">Metis guide</p>
+            <h2 className="mt-0.5 text-lg font-semibold text-foreground">{scenario.title}</h2>
+            <p className="text-xs text-secondary">{scenario.subtitle}</p>
+          </div>
+          <button
+            onClick={onClose}
+            className="rounded-lg p-1.5 text-secondary transition-colors hover:bg-secondary/10 hover:text-foreground"
+            aria-label="Close guide"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+
+        <div className="flex-1 space-y-4 overflow-y-auto px-5 py-4 custom-scrollbar">
+          <div className="flex flex-wrap gap-2">
+            {[
+              "Explain this demo scenario",
+              "Which risks matter most?",
+              "Which compliance requirements shape this design?",
+            ].map((preset) => (
+              <button
+                key={preset}
+                type="button"
+                onClick={() => ask(preset)}
+                className="rounded-full border border-border bg-surface px-3 py-1.5 text-[11px] font-medium text-secondary transition-colors hover:border-primary/40 hover:text-foreground"
+              >
+                {preset}
+              </button>
+            ))}
+          </div>
+
+          <form
+            className="space-y-2"
+            onSubmit={(event) => {
+              event.preventDefault();
+              ask(question);
+            }}
+          >
+            <Textarea
+              value={question}
+              onChange={(event) => setQuestion(event.target.value)}
+              placeholder="Ask about this scenario"
+              className="min-h-[84px] resize-none text-sm"
+            />
+            <Button type="submit" size="sm" disabled={mutation.isPending}>
+              {mutation.isPending ? (
+                <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <Send className="mr-1.5 h-3.5 w-3.5" />
+              )}
+              Ask
+            </Button>
+          </form>
+
+          {mutation.isError && (
+            <p className="rounded-lg border border-red-500/25 bg-red-500/10 p-3 text-sm text-red-500">
+              {(mutation.error as Error).message}
+            </p>
+          )}
+
+          {response && (
+            <div className="space-y-3 rounded-lg border border-border bg-surface p-4">
+              <h3 className="text-sm font-semibold text-foreground">{response.title}</h3>
+              <p className="text-sm leading-relaxed text-secondary">{response.answer}</p>
+              {response.key_points.length > 0 && (
+                <ul className="space-y-1.5">
+                  {response.key_points.map((point) => (
+                    <li key={point} className="flex gap-2 text-sm text-foreground/85">
+                      <span className="mt-1.5 h-1 w-1 shrink-0 rounded-full bg-primary" />
+                      {point}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
 
 function IntakeWizard({ onClose }: { onClose: () => void }) {
   const queryClient = useQueryClient();
   const router = useRouter();
-  const [step, setStep] = useState(1);
-  const [formData, setFormData] = useState({ name: "", problem: "", frameworks: "", cloud: "AWS" });
+  const [name, setName] = useState("");
+  const [problem, setProblem] = useState("");
+  const [frameworks, setFrameworks] = useState("SOC2");
+  const [error, setError] = useState<string | null>(null);
 
   const mutation = useMutation({
-    mutationFn: async (data: any) => {
-      const fd = new FormData();
-      fd.append("name", data.name);
-      fd.append("requirements_text", data.problem);
-      fd.append("frameworks", data.frameworks);
-      const project = await createProject(fd);
+    mutationFn: async () => {
+      const formData = new FormData();
+      formData.append("name", name.trim());
+      formData.append("requirements_text", problem.trim());
+      formData.append("frameworks", frameworks);
+      const project = await createProject(formData);
       const run = await startWorkflow(project.id);
       return { project, run };
     },
-    onSuccess: (data) => {
+    onSuccess: ({ project, run }) => {
       queryClient.invalidateQueries({ queryKey: ["projects"] });
-      router.push(`/projects/${data.project.id}?run=${data.run.id}`);
+      queryClient.invalidateQueries({ queryKey: ["dashboard"] });
+      router.push(`/projects/${project.id}?run=${run.id}`);
       onClose();
-    }
+    },
+    onError: (mutationError: Error) => setError(mutationError.message),
   });
 
-  return (
-    <motion.div 
-      initial={{ opacity: 0 }}
-      animate={{ opacity: 1 }}
-      exit={{ opacity: 0 }}
-      className="fixed inset-0 z-[100] flex items-center justify-center bg-background/80 backdrop-blur-md p-6"
-    >
-      <motion.div 
-        initial={{ scale: 0.9, y: 20 }}
-        animate={{ scale: 1, y: 0 }}
-        className="w-full max-w-2xl bg-white dark:bg-[#0B0C10] border border-border/40 rounded-[2.5rem] shadow-2xl overflow-hidden"
-      >
-        <div className="p-12 space-y-10">
-          <header className="flex items-center justify-between">
-            <div className="space-y-1">
-              <Badge tone="primary">Step {step} of 2</Badge>
-              <h2 className="text-3xl font-black tracking-tight uppercase italic">{step === 1 ? "Strategic Intent" : "Technical Context"}</h2>
-            </div>
-            <button onClick={onClose} className="p-2 hover:bg-secondary/10 rounded-full transition-colors">
-              <PlusCircle className="h-6 w-6 rotate-45 text-secondary" />
-            </button>
-          </header>
+  const submit = () => {
+    if (!name.trim() || !problem.trim()) {
+      setError("Give the project a name and a requirements brief.");
+      return;
+    }
+    setError(null);
+    mutation.mutate();
+  };
 
-          <div className="space-y-8">
-            {step === 1 ? (
-              <>
-                <div className="space-y-3">
-                  <label className="text-[10px] font-black uppercase tracking-widest text-secondary/60">Initiative Name</label>
-                  <Input 
-                    placeholder="e.g., Global Payments 2024"
-                    value={formData.name}
-                    onChange={e => setFormData({...formData, name: e.target.value})}
-                    className="h-14 text-lg bg-secondary/5 border-transparent focus:bg-transparent"
-                  />
-                </div>
-                <div className="space-y-3">
-                  <label className="text-[10px] font-black uppercase tracking-widest text-secondary/60">Business Problem</label>
-                  <textarea 
-                    placeholder="What are we solving for?"
-                    value={formData.problem}
-                    onChange={e => setFormData({...formData, problem: e.target.value})}
-                    className="w-full min-h-[160px] p-5 rounded-2xl bg-secondary/5 border-transparent focus:border-primary/20 focus:bg-transparent outline-none transition-all text-lg resize-none"
-                  />
-                </div>
-              </>
-            ) : (
-              <>
-                <div className="space-y-3">
-                  <label className="text-[10px] font-black uppercase tracking-widest text-secondary/60">Regulatory Frameworks</label>
-                  <Input 
-                    placeholder="e.g., SOC2, HIPAA, PCI-DSS"
-                    value={formData.frameworks}
-                    onChange={e => setFormData({...formData, frameworks: e.target.value})}
-                    className="h-14 text-lg bg-secondary/5 border-transparent focus:bg-transparent"
-                  />
-                </div>
-                <div className="space-y-3">
-                  <label className="text-[10px] font-black uppercase tracking-widest text-secondary/60">Preferred Cloud</label>
-                  <div className="grid grid-cols-3 gap-4">
-                    {['AWS', 'Azure', 'GCP'].map(c => (
-                      <button
-                        key={c}
-                        onClick={() => setFormData({...formData, cloud: c})}
-                        className={cn(
-                          "py-4 rounded-xl border font-bold transition-all",
-                          formData.cloud === c ? "bg-primary text-white border-primary shadow-lg shadow-primary/20" : "bg-secondary/5 border-transparent hover:border-border"
-                        )}
-                      >
-                        {c}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              </>
-            )}
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
+      <div className="w-full max-w-xl overflow-hidden rounded-xl border border-border bg-background shadow-xl">
+        <div className="flex items-start justify-between gap-4 border-b border-border px-5 py-4">
+          <div>
+            <h2 className="text-lg font-semibold text-foreground">New project</h2>
+            <p className="text-xs text-secondary">Describe the problem; Metis runs the architecture workflow.</p>
+          </div>
+          <button
+            onClick={onClose}
+            className="rounded-lg p-1.5 text-secondary transition-colors hover:bg-secondary/10 hover:text-foreground"
+            aria-label="Close"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+
+        <form
+          className="space-y-4 px-5 py-5"
+          onSubmit={(event) => {
+            event.preventDefault();
+            submit();
+          }}
+        >
+          <div className="space-y-1.5">
+            <label htmlFor="project-name" className="text-xs font-medium text-secondary">
+              Project name
+            </label>
+            <Input
+              id="project-name"
+              value={name}
+              onChange={(event) => setName(event.target.value)}
+              placeholder="Global payments platform"
+              className="text-sm"
+            />
           </div>
 
-          <footer className="pt-6 flex items-center gap-4">
-            {step === 2 && (
-              <Button variant="outline" size="xl" className="flex-1 rounded-2xl" onClick={() => setStep(1)}>
-                Back
-              </Button>
-            )}
-            <Button 
-              size="xl" 
-              className="flex-[2] rounded-2xl gap-3" 
-              onClick={() => {
-                if (step === 1) setStep(2);
-                else mutation.mutate(formData);
-              }}
-              disabled={mutation.isPending}
-            >
-              {mutation.isPending ? (
-                <>
-                  <Loader2 className="h-5 w-5 animate-spin" />
-                  Orchestrating...
-                </>
-              ) : (
-                <>
-                  {step === 1 ? "Next Step" : "Initialize Solution"}
-                  <ArrowRight className="h-5 w-5" />
-                </>
-              )}
+          <div className="space-y-1.5">
+            <label htmlFor="project-problem" className="text-xs font-medium text-secondary">
+              Requirements brief
+            </label>
+            <Textarea
+              id="project-problem"
+              value={problem}
+              onChange={(event) => setProblem(event.target.value)}
+              placeholder="Business goals, constraints, scale, and compliance needs."
+              className="min-h-[140px] resize-none text-sm"
+            />
+          </div>
+
+          <div className="space-y-1.5">
+            <label htmlFor="project-frameworks" className="text-xs font-medium text-secondary">
+              Frameworks
+            </label>
+            <Input
+              id="project-frameworks"
+              value={frameworks}
+              onChange={(event) => setFrameworks(event.target.value)}
+              placeholder="SOC2, PCI DSS, HIPAA"
+              className="text-sm"
+            />
+            <p className="text-[11px] text-secondary/70">Comma-separated. Used to scope compliance analysis.</p>
+          </div>
+
+          {error && (
+            <p className="rounded-lg border border-red-500/25 bg-red-500/10 p-3 text-sm text-red-500">{error}</p>
+          )}
+
+          <div className="flex justify-end gap-2 border-t border-border pt-4">
+            <Button type="button" variant="outline" onClick={onClose}>
+              Cancel
             </Button>
-          </footer>
-        </div>
-      </motion.div>
-    </motion.div>
+            <Button type="submit" disabled={mutation.isPending}>
+              {mutation.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+              {mutation.isPending ? "Running workflow..." : "Create and run"}
+            </Button>
+          </div>
+        </form>
+      </div>
+    </div>
   );
 }

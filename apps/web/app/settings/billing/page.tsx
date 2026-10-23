@@ -1,281 +1,265 @@
 "use client";
 
-import { useState, useEffect } from "react";
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { CreditCard, Check, Zap, ShieldCheck, ArrowRight, ExternalLink, Loader2, Sparkles, AlertCircle } from "lucide-react";
-import { Button, Badge } from "@/components/ui";
-import { fetchClient } from "@/lib/api/client";
+import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { AlertCircle, Check, ExternalLink, Loader2 } from "lucide-react";
 import Script from "next/script";
 
-const BILLING_ENABLED = process.env.NEXT_PUBLIC_ENABLE_BILLING !== "false";
+import { Badge, Button } from "@/components/ui";
+import { fetchClient } from "@/lib/api/client";
+
+const BILLING_ENABLED = process.env.NEXT_PUBLIC_ENABLE_BILLING === "true";
 
 const FEATURE_LABELS: Record<string, string> = {
-  max_users: "Collaborative seats",
+  max_users: "Members",
   max_projects: "Projects",
   max_workflow_runs_per_project: "Runs per project",
   byok_allowed: "Bring your own key",
-  audit_retention_days: "Audit retention (days)",
+  audit_retention_days: "Audit retention",
 };
+
+type UsageFeature = {
+  feature: string;
+  metric?: string;
+  limit?: number;
+  current?: number;
+  percentage?: number;
+  allowed?: boolean;
+  type?: string;
+  warning?: boolean;
+  exceeded?: boolean;
+};
+
+const PLAN_COPY = [
+  {
+    tier: "pro",
+    name: "Pro",
+    price: "$7",
+    description: "For solo architects who need more projects and run history.",
+    features: ["5 members", "100 projects", "100 runs per project", "Knowledge search"],
+  },
+  {
+    tier: "team",
+    name: "Team",
+    price: "$25",
+    description: "For architecture teams that need shared capacity and governance.",
+    features: ["15 members", "500 projects", "500 runs per project", "Governance reviews"],
+  },
+  {
+    tier: "enterprise",
+    name: "Enterprise",
+    price: "Custom",
+    description: "For large organizations with long retention requirements.",
+    features: ["Up to 10,000 members and projects", "Up to 10,000 runs per project", "7-year audit retention"],
+  },
+];
 
 export default function SettingsBillingPage() {
   const [loadingTier, setLoadingTier] = useState<string | null>(null);
+  const [checkoutError, setCheckoutError] = useState<string | null>(null);
 
   const { data: usageData, isLoading, isError } = useQuery({
     queryKey: ["org-usage"],
     queryFn: () => fetchClient("/organizations/me/usage/detailed"),
   });
 
-  useEffect(() => {
-    if (BILLING_ENABLED && typeof window !== "undefined" && (window as any).createLemonSqueezy) {
-      (window as any).createLemonSqueezy();
-    }
-  }, []);
+  const handleUpgrade = async (tier: string) => {
+    setCheckoutError(null);
 
-  const handleUpgrade = async (tierName: string) => {
-    const normalized = tierName.toLowerCase().trim();
-    if (normalized === "enterprise") {
-      window.location.href = "mailto:sales@metis.ai?subject=Enterprise%20Plan%20Inquiry";
+    if (tier === "enterprise") {
+      window.location.href = "mailto:sales@metis.ai?subject=Enterprise%20plan%20inquiry";
       return;
     }
 
     if (!BILLING_ENABLED) {
-      window.location.href = "/pricing#plans";
+      window.location.href = "/pricing";
       return;
     }
 
-    setLoadingTier(tierName);
+    setLoadingTier(tier);
     try {
-      const data = await fetchClient(`/pricing/checkout?tier=${normalized}`);
-      const checkoutUrl = data.checkout_url;
+      const data = await fetchClient(`/pricing/checkout?tier=${tier}`);
+      if (!data.checkout_url) {
+        throw new Error("Checkout did not return a URL.");
+      }
 
-      if (checkoutUrl) {
-        if (typeof window !== "undefined" && (window as any).LemonSqueezy) {
-          (window as any).LemonSqueezy.Url.Open(checkoutUrl);
-        } else {
-          window.open(checkoutUrl, "_blank");
-        }
+      if ((window as any).LemonSqueezy) {
+        (window as any).LemonSqueezy.Url.Open(data.checkout_url);
+      } else {
+        window.location.href = data.checkout_url;
       }
     } catch (err) {
-      console.error("Checkout trigger failed:", err);
-      alert("Failed to initiate checkout session. Please try again.");
+      setCheckoutError(err instanceof Error ? err.message : "Failed to start checkout.");
     } finally {
       setLoadingTier(null);
     }
   };
 
   const currentTier = usageData?.tier ?? "unknown";
-  const features: Array<{
-    feature: string;
-    metric?: string;
-    limit?: number;
-    current?: number;
-    allowed?: boolean;
-    type?: string;
-    warning?: boolean;
-    exceeded?: boolean;
-  }> = Array.isArray(usageData?.features) ? usageData.features : [];
-
-  const getBadgeTone = (t: string) => {
-    switch (t.toLowerCase()) {
-      case "enterprise":
-        return "warm";
-      case "team":
-      case "pro":
-        return "primary";
-      default:
-        return "default";
-    }
-  };
+  const features: UsageFeature[] = Array.isArray(usageData?.features) ? usageData.features : [];
 
   return (
-    <div className="flex flex-1 overflow-hidden bg-background">
-      {BILLING_ENABLED && (
-        <Script src="https://assets.lemonsqueezy.com/lemon.js" strategy="lazyOnload" />
-      )}
+    <div className="flex-1 overflow-y-auto bg-background custom-scrollbar">
+      {BILLING_ENABLED && <Script src="https://assets.lemonsqueezy.com/lemon.js" strategy="lazyOnload" />}
 
-      <div className="flex-1 overflow-y-auto px-6 sm:px-12 py-10">
-        <div className="max-w-4xl mx-auto space-y-10">
-          
-          <header className="space-y-2 border-b border-border/40 pb-6">
-            <div className="flex items-center gap-3">
-              <h1 className="text-3xl font-bold tracking-tight text-foreground">Billing & Subscriptions</h1>
-              <Badge tone="primary" className="normal-case">
-                Lemon Squeezy Direct Billing
-              </Badge>
-            </div>
-            <p className="text-secondary text-sm">
-              Manage your subscription plan, usage entitlements, and Lemon Squeezy billing portal.
+      <div className="mx-auto max-w-4xl space-y-6 px-5 py-8 lg:px-8">
+        <header className="border-b border-border pb-6">
+          <p className="text-[11px] font-semibold uppercase tracking-wider text-secondary">Settings</p>
+          <h1 className="mt-1 text-2xl font-semibold tracking-tight text-foreground">Billing and usage</h1>
+          <p className="mt-2 max-w-2xl text-sm text-secondary">
+            Review your current plan, entitlement usage, and available upgrades.
+          </p>
+        </header>
+
+        {!BILLING_ENABLED && (
+          <div className="flex items-start gap-3 rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-sm text-amber-700 dark:text-amber-400">
+            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+            <p>
+              Paid checkout is not configured on this deployment. Your workspace stays on the Starter limits; contact{" "}
+              <a className="font-medium underline" href="mailto:sales@metis.ai">
+                sales@metis.ai
+              </a>{" "}
+              for an upgrade.
             </p>
-          </header>
+          </div>
+        )}
 
-          {!BILLING_ENABLED && (
-            <div className="flex items-start gap-3 rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-sm text-amber-700 dark:text-amber-200">
-              <AlertCircle className="h-4 w-4 mt-0.5 shrink-0" />
-              <p>
-                Paid checkout is not configured on this deployment yet. Your workspace stays on the free tier;
-                contact <a className="underline font-semibold" href="mailto:sales@metis.ai">sales@metis.ai</a> for an upgrade.
-              </p>
-            </div>
-          )}
+        {isError && (
+          <div className="rounded-xl border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-900/50 dark:bg-red-950/20 dark:text-red-400">
+            Usage and plan limits could not be loaded.
+          </div>
+        )}
 
-          {isError && (
-            <div className="rounded-xl border border-red-500/20 bg-red-500/5 px-4 py-3 text-sm text-red-500">
-              Usage and plan limits could not be loaded. Billing actions are still available below.
-            </div>
-          )}
+        {checkoutError && (
+          <div className="rounded-xl border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-900/50 dark:bg-red-950/20 dark:text-red-400">
+            {checkoutError}
+          </div>
+        )}
 
-          {/* Active Subscription Overview Card */}
-          <div className="rounded-2xl border border-primary/30 bg-primary/[0.03] p-8 space-y-6 shadow-sm">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-              <div className="space-y-1">
-                <span className="text-xs font-bold uppercase tracking-wider text-secondary">Active Subscription</span>
-                <div className="flex items-center gap-3">
-                  <h2 className="text-3xl font-black text-foreground uppercase italic">
-                    {isLoading ? "Loading…" : `${currentTier} Plan`}
-                  </h2>
-                  <Badge tone={getBadgeTone(currentTier)} className="uppercase">
-                    {currentTier === "starter" ? "Free Tier ($0/mo)" : "Active"}
-                  </Badge>
-                </div>
+        <section className="rounded-xl border border-border bg-surface p-5">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <p className="text-xs font-medium text-secondary">Current plan</p>
+              <div className="mt-1 flex items-center gap-2">
+                <h2 className="text-xl font-semibold capitalize text-foreground">
+                  {isLoading ? "Loading" : currentTier === "starter" ? "Starter" : currentTier}
+                </h2>
+                {!isLoading && currentTier === "starter" && <Badge tone="default">Free</Badge>}
               </div>
+            </div>
 
+            {BILLING_ENABLED && (
               <a
-                href="https://metis.lemonsqueezy.com/billing"
+                href="https://app.lemonsqueezy.com/my-orders"
                 target="_blank"
                 rel="noreferrer"
-                className="inline-flex items-center gap-2 text-xs font-bold px-4 py-2.5 rounded-xl border border-border/80 bg-card hover:bg-secondary/10 text-foreground transition-all shadow-sm self-start sm:self-auto"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-background px-3 py-2 text-xs font-medium text-foreground hover:bg-secondary/5"
               >
-                <ExternalLink className="h-4 w-4" /> Lemon Squeezy Customer Portal
+                <ExternalLink className="h-3.5 w-3.5" />
+                Manage billing
               </a>
-            </div>
+            )}
+          </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-6 pt-6 border-t border-border/40 text-xs">
-              {isLoading ? (
-                <div className="col-span-3 flex items-center gap-2 text-secondary">
-                  <Loader2 className="h-4 w-4 animate-spin" /> Loading entitlements…
-                </div>
-              ) : features.length === 0 ? (
-                <p className="col-span-3 text-secondary">No entitlement data is recorded for this organization.</p>
-              ) : (
-                features.map((feature) => (
-                  <div key={feature.feature}>
-                    <span className="text-secondary font-semibold uppercase tracking-wider text-[10px]">
-                      {FEATURE_LABELS[feature.feature] ?? feature.feature.replace(/_/g, " ")}
-                    </span>
-                    <p className="text-lg font-black text-foreground mt-0.5">
-                      {feature.type === "boolean"
-                        ? feature.allowed
-                          ? "Included"
-                          : "Not included"
-                        : feature.limit != null
-                          ? `${feature.current ?? 0} / ${feature.limit}`
-                          : "—"}
-                    </p>
-                    {feature.warning && (
-                      <p className="mt-0.5 text-[10px] font-semibold uppercase text-amber-500">
-                        {feature.exceeded ? "Limit reached" : "Approaching limit"}
+          <div className="mt-5 border-t border-border pt-5">
+            {isLoading ? (
+              <div className="flex items-center gap-2 text-sm text-secondary">
+                <Loader2 className="h-4 w-4 animate-spin" /> Loading entitlements
+              </div>
+            ) : features.length === 0 ? (
+              <p className="text-sm text-secondary">No entitlement data is recorded for this organization.</p>
+            ) : (
+              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                {features.map((feature) => {
+                  const label = FEATURE_LABELS[feature.feature] ?? feature.feature.replace(/_/g, " ");
+                  const isBoolean = feature.type === "boolean";
+                  const percentage = feature.percentage ?? 0;
+
+                  return (
+                    <div key={feature.feature}>
+                      <p className="text-xs text-secondary">{label}</p>
+                      <p className="mt-0.5 text-sm font-medium text-foreground">
+                        {isBoolean
+                          ? feature.allowed
+                            ? "Included"
+                            : "Not included"
+                          : feature.limit != null
+                            ? `${feature.current ?? 0} / ${feature.limit}`
+                            : "Not set"}
                       </p>
-                    )}
-                  </div>
-                ))
-              )}
-            </div>
+                      {!isBoolean && feature.limit != null && (
+                        <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-secondary/10">
+                          <div
+                            className={`h-full rounded-full ${
+                              feature.exceeded ? "bg-red-500" : feature.warning ? "bg-amber-500" : "bg-primary"
+                            }`}
+                            style={{ width: `${Math.min(100, Math.max(0, percentage))}%` }}
+                          />
+                        </div>
+                      )}
+                      {feature.warning && (
+                        <p className={`mt-1 text-[11px] font-medium ${feature.exceeded ? "text-red-500" : "text-amber-500"}`}>
+                          {feature.exceeded ? "Limit reached" : "Approaching limit"}
+                        </p>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
           </div>
+        </section>
 
-          {/* Tier Upgrades */}
-          <div className="space-y-6">
-            <h3 className="text-xl font-bold text-foreground">Available Upgrade Tiers</h3>
+        <section className="space-y-3">
+          <h2 className="text-base font-semibold text-foreground">Upgrade</h2>
+          <div className="grid gap-4 md:grid-cols-3">
+            {PLAN_COPY.map((plan) => {
+              const isCurrent = currentTier === plan.tier;
+              const isPending = loadingTier === plan.tier;
+              const isCheckoutDisabled = plan.tier !== "enterprise" && !BILLING_ENABLED;
 
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-              
-              {/* Pro Tier ($7/mo) */}
-              <div className="rounded-2xl border border-primary/50 bg-card p-6 space-y-6 shadow-md hover:border-primary transition-all flex flex-col justify-between">
-                <div className="space-y-3">
-                  <div className="flex items-center justify-between">
-                    <h4 className="text-xl font-black uppercase italic text-foreground">Pro Tier</h4>
-                    <Badge tone="primary">MOST POPULAR</Badge>
+              return (
+                <div key={plan.tier} className="flex flex-col rounded-xl border border-border bg-surface p-5">
+                  <div className="flex items-center justify-between gap-2">
+                    <h3 className="text-sm font-semibold text-foreground">{plan.name}</h3>
+                    {plan.tier === "pro" && <Badge tone="primary">Popular</Badge>}
                   </div>
-                  <div className="flex items-baseline gap-1">
-                    <span className="text-4xl font-black text-foreground">$7</span>
-                    <span className="text-xs text-secondary font-semibold">/month</span>
+                  <div className="mt-2 flex items-baseline gap-1">
+                    <span className="text-2xl font-semibold text-foreground">{plan.price}</span>
+                    {plan.price !== "Custom" && <span className="text-xs text-secondary">/month</span>}
                   </div>
-                  <p className="text-xs text-secondary">For solo architects who need more projects and run history.</p>
-                  
-                  <ul className="space-y-2 text-xs text-foreground/90 pt-2 border-t border-border/40">
-                    <li className="flex items-center gap-2"><Check className="h-4 w-4 text-primary shrink-0" /> 5 team seats</li>
-                    <li className="flex items-center gap-2"><Check className="h-4 w-4 text-primary shrink-0" /> 100 projects</li>
-                    <li className="flex items-center gap-2"><Check className="h-4 w-4 text-primary shrink-0" /> 100 runs per project</li>
-                    <li className="flex items-center gap-2"><Check className="h-4 w-4 text-primary shrink-0" /> Knowledge search</li>
+                  <p className="mt-2 min-h-10 text-sm text-secondary">{plan.description}</p>
+
+                  <ul className="mt-3 flex-1 space-y-1.5 border-t border-border pt-3">
+                    {plan.features.map((feature) => (
+                      <li key={feature} className="flex items-start gap-2 text-sm text-foreground">
+                        <Check className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
+                        {feature}
+                      </li>
+                    ))}
                   </ul>
+
+                  <Button
+                    onClick={() => handleUpgrade(plan.tier)}
+                    disabled={isPending || isCurrent || isCheckoutDisabled}
+                    variant={plan.tier === "pro" ? "primary" : "outline"}
+                    className="mt-4 w-full rounded-lg"
+                    title={isCheckoutDisabled ? "Checkout is not enabled in this deployment" : undefined}
+                  >
+                    {isPending ? <Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> : null}
+                    {isCurrent
+                      ? "Current plan"
+                      : isCheckoutDisabled
+                        ? "Checkout unavailable"
+                        : plan.tier === "enterprise"
+                          ? "Contact sales"
+                          : `Upgrade to ${plan.name}`}
+                  </Button>
                 </div>
-
-                <Button
-                  onClick={() => handleUpgrade("pro")}
-                  disabled={!BILLING_ENABLED || loadingTier === "pro" || currentTier === "pro"}
-                  className="w-full font-bold text-xs py-2.5 rounded-xl inline-flex items-center justify-center gap-2"
-                >
-                  {loadingTier === "pro" ? <Loader2 className="h-4 w-4 animate-spin" /> : currentTier === "pro" ? "Current Plan" : "Upgrade to Pro ($7/mo)"}
-                </Button>
-              </div>
-
-              {/* Team Tier ($25/mo) */}
-              <div className="rounded-2xl border border-border/60 bg-card p-6 space-y-6 shadow-sm hover:border-border transition-all flex flex-col justify-between">
-                <div className="space-y-3">
-                  <h4 className="text-xl font-black uppercase italic text-foreground">Team Tier</h4>
-                  <div className="flex items-baseline gap-1">
-                    <span className="text-4xl font-black text-foreground">$25</span>
-                    <span className="text-xs text-secondary font-semibold">/month</span>
-                  </div>
-                  <p className="text-xs text-secondary">For architecture teams that need shared capacity and governance.</p>
-                  
-                  <ul className="space-y-2 text-xs text-foreground/90 pt-2 border-t border-border/40">
-                    <li className="flex items-center gap-2"><Check className="h-4 w-4 text-green-500 shrink-0" /> 15 team seats</li>
-                    <li className="flex items-center gap-2"><Check className="h-4 w-4 text-green-500 shrink-0" /> 500 projects</li>
-                    <li className="flex items-center gap-2"><Check className="h-4 w-4 text-green-500 shrink-0" /> 500 runs per project</li>
-                    <li className="flex items-center gap-2"><Check className="h-4 w-4 text-green-500 shrink-0" /> Governance controls</li>
-                  </ul>
-                </div>
-
-                <Button
-                  onClick={() => handleUpgrade("team")}
-                  disabled={!BILLING_ENABLED || loadingTier === "team" || currentTier === "team"}
-                  variant="outline"
-                  className="w-full font-bold text-xs py-2.5 rounded-xl inline-flex items-center justify-center gap-2"
-                >
-                  {loadingTier === "team" ? <Loader2 className="h-4 w-4 animate-spin" /> : currentTier === "team" ? "Current Plan" : "Upgrade to Team ($25/mo)"}
-                </Button>
-              </div>
-
-              {/* Enterprise Tier ($60/mo) */}
-              <div className="rounded-2xl border border-border/60 bg-card p-6 space-y-6 shadow-sm hover:border-border transition-all flex flex-col justify-between">
-                <div className="space-y-3">
-                  <h4 className="text-xl font-black uppercase italic text-foreground">Enterprise</h4>
-                  <div className="flex items-baseline gap-1">
-                    <span className="text-4xl font-black text-foreground">$60</span>
-                    <span className="text-xs text-secondary font-semibold">/month</span>
-                  </div>
-                  <p className="text-xs text-secondary">For large organizations needing SSO and long audit retention.</p>
-                  
-                  <ul className="space-y-2 text-xs text-foreground/90 pt-2 border-t border-border/40">
-                    <li className="flex items-center gap-2"><Check className="h-4 w-4 text-green-500 shrink-0" /> 10,000 seats and projects</li>
-                    <li className="flex items-center gap-2"><Check className="h-4 w-4 text-green-500 shrink-0" /> SSO / SAML</li>
-                    <li className="flex items-center gap-2"><Check className="h-4 w-4 text-green-500 shrink-0" /> 7-year audit retention</li>
-                  </ul>
-                </div>
-
-                <Button
-                  onClick={() => handleUpgrade("enterprise")}
-                  variant="outline"
-                  className="w-full font-bold text-xs py-2.5 rounded-xl inline-flex items-center justify-center gap-2"
-                >
-                  Contact Sales ($60/mo)
-                </Button>
-              </div>
-
-            </div>
+              );
+            })}
           </div>
-
-        </div>
+        </section>
       </div>
     </div>
   );

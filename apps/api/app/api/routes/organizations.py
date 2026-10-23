@@ -15,7 +15,6 @@ router = APIRouter(prefix="/organizations", tags=["organizations"])
 
 class OrganizationCreate(BaseModel):
     name: str
-    subscription_tier: SubscriptionTier = SubscriptionTier.STARTER
 
 
 class UserCreate(BaseModel):
@@ -100,40 +99,6 @@ def list_plans():
     return entitlements.get_plan_comparison()
 
 
-@router.patch("/me/subscription")
-def update_subscription(
-    tier: SubscriptionTier,
-    db=Depends(get_db),
-    current_user: User = Depends(get_current_user),
-):
-    """Update the organization's subscription tier. Admin only."""
-    if current_user.role != UserRole.ADMIN:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Only admins can change subscription tier.",
-        )
-    org = db.get(Organization, current_user.organization_id)
-    if not org:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Organization not found.",
-        )
-    old_tier = org.subscription_tier.value if hasattr(org.subscription_tier, "value") else str(org.subscription_tier)
-    org.subscription_tier = tier
-    audit.record(
-        db,
-        organization_id=org.id,
-        actor=current_user,
-        action="subscription.changed",
-        resource_type="organization",
-        resource_id=org.id,
-        metadata={"old_tier": old_tier, "new_tier": tier.value},
-    )
-    db.commit()
-    db.refresh(org)
-    return {"message": f"Subscription updated to {tier.value}.", "tier": tier.value}
-
-
 @router.get("/me/audit")
 def list_my_audit_events(
     limit: int = 100,
@@ -183,7 +148,7 @@ def create_organization(
         )
     org = Organization(
         name=org_in.name,
-        subscription_tier=org_in.subscription_tier,
+        subscription_tier=SubscriptionTier.STARTER,
     )
     db.add(org)
     db.commit()

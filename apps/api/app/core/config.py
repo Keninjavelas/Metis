@@ -90,6 +90,11 @@ class Settings(BaseSettings):
     lemonsqueezy_pro_variant_id: str | None = None
     lemonsqueezy_team_variant_id: str | None = None
 
+    # ---- Jira integration ----
+    # Only these hosts may be targeted, which prevents SSRF against internal
+    # services. Entries starting with "." match subdomains; others match exactly.
+    jira_allowed_hosts: list[str] = Field(default_factory=lambda: [".atlassian.net"])
+
     # ---- Trust proxy for X-Forwarded-For (Phase A) ----
     trust_proxy_headers: bool = False
 
@@ -134,6 +139,13 @@ class Settings(BaseSettings):
     @field_validator("allowed_upload_extensions", mode="before")
     @classmethod
     def split_extensions(cls, value: str | list[str]) -> list[str]:
+        if isinstance(value, str):
+            return [item.strip() for item in value.split(",") if item.strip()]
+        return value
+
+    @field_validator("jira_allowed_hosts", mode="before")
+    @classmethod
+    def split_jira_hosts(cls, value: str | list[str]) -> list[str]:
         if isinstance(value, str):
             return [item.strip() for item in value.split(",") if item.strip()]
         return value

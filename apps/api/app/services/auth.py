@@ -147,6 +147,34 @@ def decode_access_token(token: str) -> dict | None:
         return None
 
 
+def create_ws_ticket(*, user: User, project_id: str, expires_in_seconds: int = 60) -> str:
+    """Short-lived, single-purpose credential for browser WebSocket connections.
+
+    Browsers cannot set Authorization headers on WebSocket handshakes, so the
+    client exchanges its bearer session for this narrowly scoped ticket.
+    """
+    secret = _load_or_create_jwt_secret()
+    now = datetime.now(UTC)
+    payload = {
+        "sub": user.id,
+        "org": user.organization_id,
+        "project_id": project_id,
+        "scope": "ws:collab",
+        "iat": int(now.timestamp()),
+        "exp": int((now + timedelta(seconds=expires_in_seconds)).timestamp()),
+    }
+    return jwt.encode(payload, secret, algorithm=settings.jwt_algorithm)
+
+
+def decode_ws_ticket(token: str, *, project_id: str) -> dict | None:
+    payload = decode_access_token(token)
+    if not payload or payload.get("scope") != "ws:collab":
+        return None
+    if payload.get("project_id") != project_id:
+        return None
+    return payload
+
+
 # ------------------ Opaque tokens (password reset / email verification) ------------------
 
 def generate_opaque_token() -> tuple[str, str]:

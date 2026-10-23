@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 
-import { API_BASE_URL } from '@/lib/api/client';
+import { authenticatedFetch } from '@/lib/api/client';
 import { cn } from '@/lib/utils';
 
 type LogLineType = 'stage' | 'thought' | 'token' | 'complete' | 'error' | 'result' | 'thinking' | 'stage_summary';
@@ -26,7 +26,6 @@ export function StreamingConsole({ runId, onComplete, onError, hackathonMode = f
   const [isConnected, setIsConnected] = useState(false);
   const [isComplete, setIsComplete] = useState(false);
   const consoleEndRef = useRef<HTMLDivElement>(null);
-  const eventSourceRef = useRef<EventSource | null>(null);
 
   useEffect(() => {
     consoleEndRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
@@ -43,58 +42,95 @@ export function StreamingConsole({ runId, onComplete, onError, hackathonMode = f
     setIsComplete(false);
     setIsConnected(false);
 
-    const sseUrl = `${API_BASE_URL}/stream/run/${runId}${hackathonMode ? '?hackathon_mode=true' : ''}`;
-    const eventSource = new EventSource(sseUrl);
-    eventSourceRef.current = eventSource;
+    const controller = new AbortController();
 
-    eventSource.onopen = () => setIsConnected(true);
-    eventSource.onmessage = (event) => {
-      try {
-        const data = JSON.parse(event.data);
-        const nextType = data.type as LogLineType;
-        const content = data.summary || data.content || '';
+    const handleEvent = (data: {
+      type?: string;
+      content?: string;
+      summary?: string;
+      stage?: string;
+      result?: unknown;
+    }) => {
+      const nextType = data.type as LogLineType;
+      const content = data.summary || data.content || '';
 
-        setLogs((current) => {
-          if (nextType === 'token' && current.length > 0 && current[current.length - 1].type === 'token') {
-            const merged = [...current];
-            merged[merged.length - 1] = {
-              ...merged[merged.length - 1],
-              content: `${merged[merged.length - 1].content}${content}`,
-              timestamp: Date.now(),
-            };
-            return merged;
-          }
-          return [...current, { type: nextType, content, stage: data.stage, timestamp: Date.now() }];
-        });
-
-        if (nextType === 'complete') {
-          setIsComplete(true);
-          onComplete?.(data.result);
+      setLogs((current) => {
+        if (nextType === 'token' && current.length > 0 && current[current.length - 1].type === 'token') {
+          const merged = [...current];
+          merged[merged.length - 1] = {
+            ...merged[merged.length - 1],
+            content: `${merged[merged.length - 1].content}${content}`,
+            timestamp: Date.now(),
+          };
+          return merged;
         }
-        if (nextType === 'error') {
-          onError?.(content);
-        }
-      } catch (error) {
-        console.error('Failed to parse SSE message:', error);
+        return [...current, { type: nextType, content, stage: data.stage, timestamp: Date.now() }];
+      });
+
+      if (nextType === 'complete') {
+        setIsComplete(true);
+        onComplete?.(data.result);
+      }
+      if (nextType === 'error') {
+        onError?.(content);
       }
     };
 
-    eventSource.onerror = () => {
-      if (eventSource.readyState === EventSource.CLOSED) {
+    const connect = async () => {
+      const ssePath = `/stream/run/${runId}${hackathonMode ? '?hackathon_mode=true' : ''}`;
+      try {
+        // EventSource cannot attach an Authorization header, so stream with fetch.
+        const response = await authenticatedFetch(ssePath, {
+          headers: { Accept: 'text/event-stream' },
+          signal: controller.signal,
+        });
+        if (!response.ok || !response.body) {
+          throw new Error(`Stream failed with status ${response.status}`);
+        }
+
+        setIsConnected(true);
+        const reader = response.body.getReader();
+        const decoder = new TextDecoder();
+        let buffer = '';
+
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          buffer += decoder.decode(value, { stream: true });
+
+          let boundary = buffer.indexOf('\n\n');
+          while (boundary !== -1) {
+            const frame = buffer.slice(0, boundary);
+            buffer = buffer.slice(boundary + 2);
+            for (const line of frame.split('\n')) {
+              if (!line.startsWith('data: ')) continue;
+              try {
+                handleEvent(JSON.parse(line.slice(6)));
+              } catch (error) {
+                console.error('Failed to parse SSE message:', error);
+              }
+            }
+            boundary = buffer.indexOf('\n\n');
+          }
+        }
+      } catch (error) {
+        if (controller.signal.aborted) return;
+        setIsConnected(false);
         setLogs((current) => [
           ...current,
           {
             type: 'error',
-            content: 'Connection lost.',
+            content: error instanceof Error ? error.message : 'Connection lost.',
             timestamp: Date.now(),
           },
         ]);
       }
     };
 
+    void connect();
+
     return () => {
-      eventSourceRef.current?.close();
-      eventSourceRef.current = null;
+      controller.abort();
     };
   }, [hackathonMode, onComplete, onError, runId]);
 
@@ -141,7 +177,7 @@ export function StreamingConsole({ runId, onComplete, onError, hackathonMode = f
   const summaryCards = logs.filter((log) => log.type === 'stage_summary');
 
   return (
-    <div className="relative w-full overflow-hidden rounded-lg border border-green-500/20 bg-black/95 font-mono shadow-2xl shadow-green-500/10 backdrop-blur-sm">
+    <div data-testid="streaming-console" className="relative w-full overflow-hidden rounded-lg border border-green-500/20 bg-black/95 font-mono shadow-2xl shadow-green-500/10 backdrop-blur-sm">
       <div className="flex items-center justify-between border-b border-green-500/20 bg-black/80 px-4 py-2">
         <div className="flex items-center gap-2">
           <div className={cn('h-3 w-3 rounded-full', isConnected && !isComplete ? 'animate-pulse bg-green-500' : isComplete ? 'bg-green-500' : 'bg-gray-500')} />

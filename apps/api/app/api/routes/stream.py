@@ -5,8 +5,9 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from fastapi.responses import StreamingResponse
 from sqlalchemy.orm import Session
 
+from app.api.deps import get_workflow_run_for_user
 from app.db.session import get_db
-from app.models.entities import Project, WorkflowRun
+from app.models.entities import WorkflowRun
 from app.services.streaming_orchestrator import summarize_stage
 from app.workflows.orchestrator import execute_workflow
 
@@ -37,12 +38,9 @@ async def stream_pipeline_run(
     request: Request,
     hackathon_mode: bool = Query(default=False),
     db: Session = Depends(get_db),
+    run: WorkflowRun = Depends(get_workflow_run_for_user),
 ):
-    run = db.get(WorkflowRun, run_id)
-    if not run:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Run not found.")
-
-    project = db.get(Project, run.project_id)
+    project = run.project
     if not project:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Project not found.")
 

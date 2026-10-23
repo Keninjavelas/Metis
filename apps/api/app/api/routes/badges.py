@@ -73,9 +73,13 @@ def _project_values(db: Session, project_id: str) -> tuple[str, str]:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Project not found.")
 
     run = _latest_run(db, project_id)
-    monthly_cost = run.estimated_monthly_cost if run and run.estimated_monthly_cost is not None else 45
-    score = run.health_score if run and run.health_score is not None else 92
-    return f"${monthly_cost:.0f}/mo", f"{score}/100"
+    monthly_cost = (
+        f"${run.estimated_monthly_cost:.0f}/mo"
+        if run and run.estimated_monthly_cost is not None
+        else "n/a"
+    )
+    score = f"{run.health_score}/100" if run and run.health_score is not None else "n/a"
+    return monthly_cost, score
 
 
 @router.get("/{project_id}/cost.svg")

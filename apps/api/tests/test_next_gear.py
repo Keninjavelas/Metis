@@ -3,7 +3,7 @@ from uuid import uuid4
 
 from fastapi.testclient import TestClient
 
-from app.api.deps import get_current_user
+from app.api.deps import get_current_user, get_optional_current_user
 from app.db.session import get_db
 from app.main import app
 from app.models.entities import Organization, Project, User, UserRole, WorkflowRun
@@ -35,8 +35,9 @@ def _client_with_user(db, user):
 
 
 def test_community_plugins(db):
-    user = _seed_admin(db)
-    client = _client_with_user(db, user)
+    author = _seed_admin(db)
+    approver = _seed_admin(db)
+    client = _client_with_user(db, author)
 
     response = client.get("/api/plugins")
     assert response.status_code == 200
@@ -56,7 +57,18 @@ def test_community_plugins(db):
     plugin_id = create_resp.json()["id"]
     assert create_resp.json()["status"] == "pending"
 
-    approve_resp = client.put(f"/api/plugins/{plugin_id}/approve")
+    # Pending submissions stay private to their author and admins.
+    app.dependency_overrides[get_optional_current_user] = lambda: author
+    assert client.get(f"/api/plugins/{plugin_id}").status_code == 200
+    del app.dependency_overrides[get_optional_current_user]
+    anonymous = TestClient(app)
+    assert anonymous.get(f"/api/plugins/{plugin_id}").status_code == 404
+
+    own_approval = client.put(f"/api/plugins/{plugin_id}/approve")
+    assert own_approval.status_code == 403
+
+    approver_client = _client_with_user(db, approver)
+    approve_resp = approver_client.put(f"/api/plugins/{plugin_id}/approve")
     assert approve_resp.status_code == 200
     assert approve_resp.json()["status"] == "approved"
 

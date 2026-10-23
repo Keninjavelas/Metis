@@ -6,17 +6,58 @@ This makes Metis artifacts actionable in existing workflows.
 """
 
 from typing import Any
+from urllib.parse import urlparse
 
 import httpx
 
+from app.core.config import settings
 from app.schemas.domain import ADROutput
+
+
+def validate_jira_base_url(base_url: str) -> str:
+    """Validate a Jira base URL against the configured host allow-list.
+
+    Raises ValueError for non-HTTPS URLs, embedded credentials, paths, or hosts
+    outside ``settings.jira_allowed_hosts``. This blocks SSRF through the
+    caller-supplied URL.
+    """
+    parsed = urlparse(base_url)
+    if parsed.scheme != "https":
+        raise ValueError("Jira base URL must use https.")
+    if parsed.username or parsed.password:
+        raise ValueError("Jira base URL must not contain credentials.")
+    if parsed.query or parsed.fragment:
+        raise ValueError("Jira base URL must not contain a query or fragment.")
+    if parsed.path not in ("", "/"):
+        raise ValueError("Jira base URL must not include a path.")
+    try:
+        parsed.port
+    except ValueError as exc:
+        raise ValueError("Jira base URL contains an invalid port.") from exc
+
+    host = (parsed.hostname or "").lower().rstrip(".")
+    if not host:
+        raise ValueError("Jira base URL must include a host.")
+
+    for allowed in settings.jira_allowed_hosts:
+        allowed = allowed.strip().lower().rstrip(".")
+        if not allowed:
+            continue
+        if allowed.startswith("."):
+            if host.endswith(allowed) and host != allowed[1:]:
+                return base_url
+        elif host == allowed:
+            return base_url
+    raise ValueError(
+        f"Jira host '{host}' is not allowed. Configure JIRA_ALLOWED_HOSTS to permit it."
+    )
 
 
 class JiraIntegration:
     """Integrates Metis ADRs with Jira for actionable architecture decisions."""
 
     def __init__(self, base_url: str, email: str, api_token: str):
-        self.base_url = base_url.rstrip("/")
+        self.base_url = validate_jira_base_url(base_url).rstrip("/")
         self.email = email
         self.api_token = api_token
         self.auth = (email, api_token)

@@ -68,9 +68,16 @@ class BaseProvider:
         """Stream raw text chunks (not structured JSON)."""
         raise NotImplementedError
 
+    async def check_connection(self) -> tuple[bool, str]:
+        """Perform a real, minimal request to verify credentials and reachability."""
+        return False, "Connection checks are not supported for this provider."
+
 
 class DeterministicProvider(BaseProvider):
     provider_name = "deterministic"
+
+    async def check_connection(self) -> tuple[bool, str]:
+        return True, "Deterministic mode runs locally."
 
     def _get_scenario(self, brief: str) -> str:
         text = brief.lower()
@@ -361,6 +368,33 @@ class JSONHttpProvider(BaseProvider):
 class OpenAIProvider(JSONHttpProvider):
     provider_name = "openai"
 
+    async def check_connection(self) -> tuple[bool, str]:
+        api_key = getattr(self, "runtime_api_key", None)
+        if not api_key:
+            api_key = decrypt(self.config.encrypted_api_key) if self.config else settings.openai_api_key
+        if not api_key:
+            return False, "No API key is configured for this provider."
+        model_name = self.config.model_name if self.config and self.config.model_name else "gpt-4o-mini"
+        endpoint = (
+            self.config.endpoint_url
+            if self.config and self.config.endpoint_url
+            else "https://api.openai.com/v1/chat/completions"
+        )
+        payload = {
+            "model": model_name,
+            "max_tokens": 1,
+            "messages": [{"role": "user", "content": "ping"}],
+        }
+        async with httpx.AsyncClient(timeout=15) as client:
+            response = await client.post(
+                endpoint,
+                headers={"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"},
+                json=payload,
+            )
+        if response.status_code >= 400:
+            return False, f"Provider returned HTTP {response.status_code}."
+        return True, "Provider responded successfully."
+
     async def _request(self, body: dict[str, Any], stream_queue: asyncio.Queue | None = None) -> tuple[str, dict[str, Any]]:
         api_key = getattr(self, "runtime_api_key", None)
         if not api_key:
@@ -458,6 +492,32 @@ class OpenAIProvider(JSONHttpProvider):
 class AnthropicProvider(JSONHttpProvider):
     provider_name = "anthropic"
 
+    async def check_connection(self) -> tuple[bool, str]:
+        api_key = getattr(self, "runtime_api_key", None)
+        if not api_key:
+            api_key = decrypt(self.config.encrypted_api_key) if self.config else settings.anthropic_api_key
+        if not api_key:
+            return False, "No API key is configured for this provider."
+        model_name = self.config.model_name if self.config and self.config.model_name else "claude-3-5-sonnet-latest"
+        payload = {
+            "model": model_name,
+            "max_tokens": 1,
+            "messages": [{"role": "user", "content": "ping"}],
+        }
+        async with httpx.AsyncClient(timeout=15) as client:
+            response = await client.post(
+                "https://api.anthropic.com/v1/messages",
+                headers={
+                    "x-api-key": api_key,
+                    "anthropic-version": "2023-06-01",
+                    "content-type": "application/json",
+                },
+                json=payload,
+            )
+        if response.status_code >= 400:
+            return False, f"Provider returned HTTP {response.status_code}."
+        return True, "Provider responded successfully."
+
     async def _request(self, body: dict[str, Any], stream_queue: asyncio.Queue | None = None) -> tuple[str, dict[str, Any]]:
         api_key = getattr(self, "runtime_api_key", None)
         if not api_key:
@@ -500,6 +560,27 @@ class AnthropicProvider(JSONHttpProvider):
 
 class GeminiProvider(JSONHttpProvider):
     provider_name = "gemini"
+
+    async def check_connection(self) -> tuple[bool, str]:
+        api_key = getattr(self, "runtime_api_key", None)
+        if not api_key:
+            api_key = decrypt(self.config.encrypted_api_key) if self.config else settings.gemini_api_key
+        if not api_key:
+            return False, "No API key is configured for this provider."
+        model_name = self.config.model_name if self.config and self.config.model_name else "gemini-1.5-pro"
+        payload = {
+            "contents": [{"parts": [{"text": "ping"}]}],
+            "generationConfig": {"maxOutputTokens": 1},
+        }
+        async with httpx.AsyncClient(timeout=15) as client:
+            response = await client.post(
+                f"https://generativelanguage.googleapis.com/v1beta/models/{model_name}:generateContent",
+                params={"key": api_key},
+                json=payload,
+            )
+        if response.status_code >= 400:
+            return False, f"Provider returned HTTP {response.status_code}."
+        return True, "Provider responded successfully."
 
     async def _request(self, body: dict[str, Any], stream_queue: asyncio.Queue | None = None) -> tuple[str, dict[str, Any]]:
         api_key = getattr(self, "runtime_api_key", None)
@@ -544,6 +625,18 @@ class GeminiProvider(JSONHttpProvider):
 
 class OllamaProvider(JSONHttpProvider):
     provider_name = "ollama"
+
+    async def check_connection(self) -> tuple[bool, str]:
+        base_url = (
+            self.config.endpoint_url
+            if self.config and self.config.endpoint_url
+            else getattr(settings, "ollama_base_url", "http://localhost:11434")
+        )
+        async with httpx.AsyncClient(timeout=10) as client:
+            response = await client.get(f"{base_url.rstrip('/')}/api/tags")
+        if response.status_code >= 400:
+            return False, f"Ollama returned HTTP {response.status_code}."
+        return True, "Ollama responded successfully."
 
     async def _request(self, body: dict[str, Any], stream_queue: asyncio.Queue | None = None) -> tuple[str, dict[str, Any]]:
         model_name = self.config.model_name if self.config and self.config.model_name else "llama3.1"

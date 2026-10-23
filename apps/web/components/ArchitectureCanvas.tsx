@@ -19,7 +19,7 @@ import 'reactflow/dist/style.css';
 import { Box, Copy, Database, FileCode2, LayoutTemplate, Radio, Share2, Shield } from 'lucide-react';
 
 import { Button } from '@/components/ui';
-import { API_BASE_URL } from '@/lib/api/client';
+import { fetchClient, API_BASE_URL } from '@/lib/api/client';
 import { cn } from '@/lib/utils';
 
 type CanvasNode = {
@@ -191,51 +191,59 @@ export function ArchitectureCanvas({
   }, [initialEdges, initialNodes, setEdges, setNodes]);
 
   useEffect(() => {
-    if (readOnly) {
+    if (readOnly || !projectId) {
       setIsConnected(false);
       return;
     }
 
-    const wsUrl = API_BASE_URL.replace(/^http/, 'ws') + `/ws/collab/${projectId}`;
-    try {
-      const socket = new WebSocket(wsUrl);
-      wsRef.current = socket;
+    let cancelled = false;
+    let socket: WebSocket | null = null;
 
-      socket.onopen = () => {
-        setIsConnected(true);
-        socket.send(
-          JSON.stringify({
-            type: 'join',
-            user: {
-              id: `user-${Math.random().toString(36).slice(2, 6)}`,
-              name: 'Collaborator',
-              color: '#10b981',
-            },
-          })
-        );
-      };
+    const connect = async () => {
+      try {
+        // WebSocket handshakes cannot carry Authorization; exchange for a ticket.
+        const { ticket } = await fetchClient(`/ws/collab/${projectId}/ticket`, { method: 'POST' });
+        if (cancelled) return;
 
-      socket.onmessage = (event) => {
-        try {
-          const msg = JSON.parse(event.data);
-          if (msg.type === 'presence_update' && Array.isArray(msg.users)) {
-            setActiveUsers([{ id: 'local', name: 'You', color: '#3b82f6' }, ...msg.users.filter((user: { id: string }) => user.id !== 'local')]);
-          } else if (msg.type === 'node_update' && msg.node) {
-            setNodes((current) => current.map((node) => (node.id === msg.node.id ? { ...node, position: msg.node.position } : node)));
+        const wsUrl = `${API_BASE_URL.replace(/^http/, 'ws')}/ws/collab/${projectId}?ticket=${encodeURIComponent(ticket)}`;
+        socket = new WebSocket(wsUrl);
+        wsRef.current = socket;
+
+        socket.onopen = () => {
+          setIsConnected(true);
+          socket?.send(
+            JSON.stringify({
+              type: 'join',
+              user: { color: '#10b981' },
+            })
+          );
+        };
+
+        socket.onmessage = (event) => {
+          try {
+            const msg = JSON.parse(event.data);
+            if (msg.type === 'presence_update' && Array.isArray(msg.users)) {
+              setActiveUsers([{ id: 'local', name: 'You', color: '#3b82f6' }, ...msg.users.filter((user: { id: string }) => user.id !== 'local')]);
+            } else if (msg.type === 'node_update' && msg.node) {
+              setNodes((current) => current.map((node) => (node.id === msg.node.id ? { ...node, position: msg.node.position } : node)));
+            }
+          } catch {
+            // ignore malformed events
           }
-        } catch {
-          // ignore malformed events
-        }
-      };
+        };
 
-      socket.onclose = () => setIsConnected(false);
-      socket.onerror = () => setIsConnected(false);
-    } catch {
-      setIsConnected(false);
-    }
+        socket.onclose = () => setIsConnected(false);
+        socket.onerror = () => setIsConnected(false);
+      } catch {
+        if (!cancelled) setIsConnected(false);
+      }
+    };
+
+    void connect();
 
     return () => {
-      wsRef.current?.close();
+      cancelled = true;
+      socket?.close();
       wsRef.current = null;
     };
   }, [projectId, readOnly, setNodes]);

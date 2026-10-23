@@ -7,7 +7,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
-from app.api.deps import get_current_user
+from app.api.deps import get_current_user, get_optional_current_user
 from app.db.session import get_db
 from app.models.entities import Plugin, PluginStatus, User, UserRole
 
@@ -170,9 +170,18 @@ def submit_plugin(
 
 
 @router.get("/{plugin_id}")
-def get_plugin(plugin_id: str, db: Session = Depends(get_db)):
+def get_plugin(
+    plugin_id: str,
+    db: Session = Depends(get_db),
+    current_user: User | None = Depends(get_optional_current_user),
+):
     plugin = db.get(Plugin, plugin_id)
     if not plugin:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Plugin not found.")
+    can_view_unapproved = current_user is not None and (
+        plugin.author_id == current_user.id or current_user.role == UserRole.ADMIN
+    )
+    if plugin.status != PluginStatus.APPROVED and not can_view_unapproved:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Plugin not found.")
     return _serialize(plugin).model_dump()
 
@@ -189,6 +198,11 @@ def approve_plugin(
     plugin = db.get(Plugin, plugin_id)
     if not plugin:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Plugin not found.")
+    if plugin.author_id == current_user.id:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Authors cannot approve their own plugin submissions.",
+        )
 
     plugin.status = PluginStatus.APPROVED
     plugin.updated_at = datetime.now(UTC)

@@ -4,18 +4,19 @@ Integration Routes
 Provides endpoints for integrating Metis artifacts with external tools like Jira.
 """
 
-from datetime import datetime
+from datetime import UTC, datetime
 from typing import Any
 
+import httpx
 from fastapi import APIRouter, Depends, HTTPException, status
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, ValidationError
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_user
 from app.db.session import get_db
 from app.models.entities import User, WorkflowRun
 from app.schemas.domain import ADROutput
-from app.services.jira_integration import create_jira_client
+from app.services.jira_integration import JiraIntegration, create_jira_client
 
 router = APIRouter(prefix="/integrations", tags=["integrations"])
 
@@ -24,6 +25,51 @@ class JiraConfig(BaseModel):
     base_url: str = Field(..., description="Jira instance URL (e.g., https://yourcompany.atlassian.net)")
     email: str = Field(..., description="Jira user email")
     api_token: str = Field(..., description="Jira API token")
+
+
+def _build_client(config: JiraConfig) -> JiraIntegration:
+    try:
+        return create_jira_client(config.base_url, config.email, config.api_token)
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=str(exc),
+        ) from exc
+
+
+def _load_workflow_run(db: Session, run_id: str, user: User) -> WorkflowRun:
+    workflow_run = db.get(WorkflowRun, run_id)
+    if not workflow_run:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Workflow run not found",
+        )
+    if workflow_run.project.organization_id != user.organization_id:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Access denied to this workflow run",
+        )
+    return workflow_run
+
+
+def _parse_adrs(workflow_run: WorkflowRun) -> list[ADROutput]:
+    if not workflow_run.adrs:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="No ADRs found in this workflow run",
+        )
+    try:
+        return [ADROutput(**adr_data) for adr_data in workflow_run.adrs]
+    except (ValidationError, TypeError) as exc:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Stored ADRs are malformed and cannot be exported.",
+        ) from exc
+
+
+def _append_link(workflow_run: WorkflowRun, link: dict[str, Any]) -> None:
+    workflow_run.integration_links = [*(workflow_run.integration_links or []), link]
+
 
 
 class CreateJiraTicketRequest(BaseModel):
@@ -41,21 +87,34 @@ class CreateJiraEpicRequest(BaseModel):
 @router.post("/jira/test-connection", response_model=None)
 async def test_jira_connection(
     config: JiraConfig,
+    current_user: User = Depends(get_current_user),
 ) -> dict[str, bool]:
     """Test connection to Jira instance."""
-    client = create_jira_client(config.base_url, config.email, config.api_token)
-    is_connected = await client.test_connection()
+    client = _build_client(config)
+    try:
+        is_connected = await client.test_connection()
+    except httpx.HTTPError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail="Could not reach the Jira instance.",
+        ) from exc
     return {"connected": is_connected}
 
 
 @router.post("/jira/projects", response_model=None)
 async def list_jira_projects(
     config: JiraConfig,
+    current_user: User = Depends(get_current_user),
 ) -> list[dict]:
     """List accessible Jira projects."""
-    client = create_jira_client(config.base_url, config.email, config.api_token)
-    projects = await client.get_projects()
-    return projects
+    client = _build_client(config)
+    try:
+        return await client.get_projects()
+    except httpx.HTTPError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail="Could not fetch Jira projects. Check the URL, email, and API token.",
+        ) from exc
 
 
 @router.post("/jira/create-ticket", response_model=None)
@@ -70,71 +129,42 @@ async def create_jira_ticket(
     This endpoint takes a workflow run, extracts the ADR, and creates a corresponding
     Jira ticket with proper formatting, labels, and priority mapping.
     """
-    # Get the workflow run
-    workflow_run = db.get(WorkflowRun, request.workflow_run_id)
-    if not workflow_run:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Workflow run not found",
-        )
+    workflow_run = _load_workflow_run(db, request.workflow_run_id, current_user)
+    adrs = _parse_adrs(workflow_run)
 
-    # Check organization access
-    if workflow_run.project.organization_id != current_user.organization_id:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Access denied to this workflow run",
-        )
-
-    # Extract ADR from workflow run
-    if not workflow_run.adrs or len(workflow_run.adrs) == 0:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="No ADRs found in this workflow run",
-        )
-
-    adr_data = workflow_run.adrs[0]
-    adr = ADROutput(**adr_data)
-
-    # Create Jira client and ticket
-    client = create_jira_client(
-        request.jira_config.base_url,
-        request.jira_config.email,
-        request.jira_config.api_token,
-    )
+    client = _build_client(request.jira_config)
 
     try:
         result = await client.create_adr_ticket(
             project_key=request.project_key,
-            adr=adr,
+            adr=adrs[0],
             project_name=workflow_run.project.name,
             context={"patterns": workflow_run.project.frameworks},
         )
-        
-        # Log the Jira ticket ID for bi-directional sync foundation
-        # In a full implementation, this would be stored in a separate table
-        # For now, we'll add it to the workflow run metadata
-        if not workflow_run.metadata:
-            workflow_run.metadata = {}
-        workflow_run.metadata["jira_tickets"] = workflow_run.metadata.get("jira_tickets", [])
-        workflow_run.metadata["jira_tickets"].append({
-            "ticket_key": result.get("key"),
-            "ticket_id": result.get("id"),
-            "created_at": datetime.utcnow().isoformat(),
-            "adr_index": 0,  # Track which ADR this ticket corresponds to
-        })
-        db.commit()
-        
-        return {
-            "success": True,
-            "ticket_key": result.get("key"),
-            "ticket_id": result.get("id"),
-            "self": result.get("self"),
-        }
-    except Exception as e:
+    except httpx.HTTPError as exc:
         raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to create Jira ticket: {e!s}",
-        )
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail=f"Failed to create Jira ticket: {exc}",
+        ) from exc
+
+    _append_link(
+        workflow_run,
+        {
+            "provider": "jira",
+            "ticket_key": result.get("key"),
+            "ticket_id": result.get("id"),
+            "created_at": datetime.now(UTC).isoformat(),
+            "adr_index": 0,
+        },
+    )
+    db.commit()
+
+    return {
+        "success": True,
+        "ticket_key": result.get("key"),
+        "ticket_id": result.get("id"),
+        "self": result.get("self"),
+    }
 
 
 @router.post("/jira/create-epic", response_model=None)
@@ -149,36 +179,10 @@ async def create_jira_epic(
     This endpoint creates an Epic and then creates individual tickets for each ADR
     in the workflow run, linking them to the epic.
     """
-    # Get the workflow run
-    workflow_run = db.get(WorkflowRun, request.workflow_run_id)
-    if not workflow_run:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Workflow run not found",
-        )
+    workflow_run = _load_workflow_run(db, request.workflow_run_id, current_user)
+    adrs = _parse_adrs(workflow_run)
 
-    # Check organization access
-    if workflow_run.project.organization_id != current_user.organization_id:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Access denied to this workflow run",
-        )
-
-    # Extract ADRs from workflow run
-    if not workflow_run.adrs or len(workflow_run.adrs) == 0:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="No ADRs found in this workflow run",
-        )
-
-    adrs = [ADROutput(**adr_data) for adr_data in workflow_run.adrs]
-
-    # Create Jira client and epic
-    client = create_jira_client(
-        request.jira_config.base_url,
-        request.jira_config.email,
-        request.jira_config.api_token,
-    )
+    client = _build_client(request.jira_config)
 
     try:
         result = await client.create_adr_epic(
@@ -187,21 +191,34 @@ async def create_jira_epic(
             project_name=workflow_run.project.name,
             context={"patterns": workflow_run.project.frameworks},
         )
-        return {
-            "success": True,
+    except httpx.HTTPError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail=f"Failed to create Jira epic: {exc}",
+        ) from exc
+
+    _append_link(
+        workflow_run,
+        {
+            "provider": "jira",
             "epic_key": result["epic"].get("key"),
             "epic_id": result["epic"].get("id"),
-            "child_tickets": result["total"],
-            "children": [
-                {
-                    "key": child.get("key"),
-                    "id": child.get("id"),
-                }
-                for child in result["children"]
-            ],
-        }
-    except Exception as e:
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to create Jira epic: {e!s}",
-        )
+            "child_keys": [child.get("key") for child in result["children"]],
+            "created_at": datetime.now(UTC).isoformat(),
+        },
+    )
+    db.commit()
+
+    return {
+        "success": True,
+        "epic_key": result["epic"].get("key"),
+        "epic_id": result["epic"].get("id"),
+        "child_tickets": result["total"],
+        "children": [
+            {
+                "key": child.get("key"),
+                "id": child.get("id"),
+            }
+            for child in result["children"]
+        ],
+    }

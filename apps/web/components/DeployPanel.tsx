@@ -67,7 +67,7 @@ export function DeployPanel({ projectId, tfCode }: { projectId: string; tfCode?:
             try {
               const data = JSON.parse(line.slice(6));
               setDeployLog(prev => [...prev, { 
-                message: data.message, 
+                message: data.message ?? data.content ?? 'Deployment update received.',
                 isSuccess: !!data.url, 
                 url: data.url 
               }]);

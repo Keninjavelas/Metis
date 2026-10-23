@@ -270,6 +270,9 @@ class WorkflowRun(Base):
     adrs: Mapped[list[dict] | None] = mapped_column(JSON, nullable=True)
     alternatives: Mapped[list[dict] | None] = mapped_column(JSON, nullable=True)
 
+    # External tracker links (e.g. Jira tickets created from this run)
+    integration_links: Mapped[list[dict] | None] = mapped_column(JSON, nullable=True)
+
     # Observability fields
     provider_used: Mapped[str | None] = mapped_column(String(120), nullable=True)
     total_tokens: Mapped[dict | None] = mapped_column(JSON, nullable=True)
@@ -503,11 +506,32 @@ class UserSession(Base):
 
 # ------------------ Quality Benchmarking ------------------
 
+class GuardianSettings(Base):
+    __tablename__ = "guardian_settings"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    organization_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("organizations.id"), unique=True, index=True
+    )
+    frequency: Mapped[str] = mapped_column(String(20), default="daily")
+    run_time: Mapped[str] = mapped_column(String(5), default="02:00")
+    require_approval: Mapped[bool] = mapped_column(Boolean, default=True)
+    slack_webhook_url: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    last_run_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    last_status: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=lambda: datetime.now(UTC), onupdate=lambda: datetime.now(UTC)
+    )
+
+
 class BenchmarkRun(Base):
     """Execution results for the Architecture Quality Center."""
     __tablename__ = "benchmark_runs"
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    organization_id: Mapped[str | None] = mapped_column(
+        String(36), ForeignKey("organizations.id"), nullable=True, index=True
+    )
     scenario_id: Mapped[str] = mapped_column(String(100), index=True)
     provider: Mapped[str] = mapped_column(String(50))
     

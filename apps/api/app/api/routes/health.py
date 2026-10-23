@@ -5,6 +5,7 @@
 - /ready    — readiness probe: pings DB and (if configured) Redis
 """
 from fastapi import APIRouter, Depends
+from fastapi.responses import JSONResponse
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
@@ -25,15 +26,27 @@ def live() -> dict:
 
 
 @router.get("/ready")
-def ready(db: Session = Depends(get_db)) -> dict:
+def ready(db: Session = Depends(get_db)):
     checks: dict[str, str] = {}
     try:
         db.execute(text("SELECT 1"))
         checks["database"] = "ok"
     except Exception as e:  # pragma: no cover
         checks["database"] = f"fail: {e!s}"
-    return {
-        "status": "ok" if all(v == "ok" for v in checks.values()) else "degraded",
+
+    if settings.workflow_execution_mode == "celery":
+        try:
+            import redis
+
+            redis.Redis.from_url(settings.redis_url, socket_timeout=2).ping()
+            checks["redis"] = "ok"
+        except Exception as e:  # pragma: no cover
+            checks["redis"] = f"fail: {e!s}"
+
+    healthy = all(value == "ok" for value in checks.values())
+    payload = {
+        "status": "ok" if healthy else "degraded",
         "checks": checks,
         "env": settings.app_env,
     }
+    return payload if healthy else JSONResponse(status_code=503, content=payload)

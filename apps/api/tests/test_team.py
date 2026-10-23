@@ -4,7 +4,7 @@ from fastapi.testclient import TestClient
 from app.main import app
 from app.api.deps import get_current_user
 from app.db.session import get_db
-from app.models.entities import User, UserRole
+from app.models.entities import SubscriptionTier, User, UserRole
 
 
 def create_test_user(db, org, role=UserRole.ADMIN):
@@ -39,6 +39,8 @@ def test_get_team_members(db, org):
 
 
 def test_invite_team_member_success(db, org):
+    org.subscription_tier = SubscriptionTier.PRO
+    db.commit()
     admin = create_test_user(db, org, UserRole.ADMIN)
     app.dependency_overrides[get_current_user] = lambda: admin
     app.dependency_overrides[get_db] = lambda: db

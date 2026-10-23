@@ -2,13 +2,14 @@ from __future__ import annotations
 
 from datetime import UTC, datetime
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_user
 from app.db.session import get_db
-from app.models.entities import AgentOutput, Project, User, WorkflowRun
+from app.models.entities import AgentOutput, Organization, Project, User, UserRole, WorkflowRun
+from app.services import entitlements
 from app.schemas.domain import (
     ADROutput,
     ArchitectureHealthScores,
@@ -47,6 +48,19 @@ def seed_hackathon_project(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
+    if current_user.role not in {UserRole.ADMIN, UserRole.ARCHITECT}:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Requires admin or architect role.",
+        )
+    org = db.get(Organization, current_user.organization_id)
+    if org is None:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="User is not associated with an organization.",
+        )
+    entitlements.check_project_limit(db, org)
+
     project = Project(
         organization_id=current_user.organization_id,
         name="Hackathon FinTech Payment System",
@@ -60,6 +74,7 @@ def seed_hackathon_project(
     )
     db.add(project)
     db.flush()
+    entitlements.increment_usage(db, organization_id=org.id, metric="projects")
 
     workflow_run = WorkflowRun(
         project_id=project.id,
@@ -84,6 +99,7 @@ def seed_hackathon_project(
     )
     db.add(workflow_run)
     db.flush()
+    entitlements.increment_usage(db, organization_id=org.id, metric="workflow_runs")
 
     requirements = RequirementsExtraction(
         functional_requirements=[

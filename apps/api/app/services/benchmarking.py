@@ -93,7 +93,8 @@ def run_benchmark_scenario(db: Session, scenario_id: str, organization_id: str) 
     # 4. Detect Regressions
     # Find previous runs for this scenario
     previous_runs = db.query(BenchmarkRun).filter(
-        BenchmarkRun.scenario_id == scenario_id
+        BenchmarkRun.scenario_id == scenario_id,
+        BenchmarkRun.organization_id == organization_id,
     ).order_by(BenchmarkRun.created_at.desc()).all()
     
     regression_detected = False
@@ -104,6 +105,7 @@ def run_benchmark_scenario(db: Session, scenario_id: str, organization_id: str) 
 
     # 5. Record Benchmark Run
     benchmark = BenchmarkRun(
+        organization_id=organization_id,
         scenario_id=scenario_id,
         provider=settings.llm_provider,
         scores=evaluation["scores"],

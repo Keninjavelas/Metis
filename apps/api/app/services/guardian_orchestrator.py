@@ -250,11 +250,16 @@ class GuardianOrchestrator:
         self.scheduler.add_job(self.run_all_projects, "interval", hours=interval, next_run_time=datetime.now())
         self.scheduler.start()
 
-    def run_all_projects(self):
+    def run_all_projects(self, organization_id: str | None = None):
         # Lazy import to avoid circular deps at module import time
+        from sqlalchemy import select
+
         from app.models.entities import Project
 
-        projects = self.db.scalars(__import__("sqlalchemy").select(Project)).all()
+        statement = select(Project)
+        if organization_id:
+            statement = statement.where(Project.organization_id == organization_id)
+        projects = self.db.scalars(statement).all()
         for project in projects:
             try:
                 self._run_for_project(project)

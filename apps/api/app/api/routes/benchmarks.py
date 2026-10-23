@@ -19,7 +19,11 @@ def list_benchmarks(
     if current_user.role != UserRole.ADMIN:
         raise HTTPException(status_code=403, detail="Only admins can view quality benchmarks.")
 
-    runs = db.scalars(select(BenchmarkRun).order_by(desc(BenchmarkRun.created_at))).all()
+    runs = db.scalars(
+        select(BenchmarkRun)
+        .where(BenchmarkRun.organization_id == current_user.organization_id)
+        .order_by(desc(BenchmarkRun.created_at))
+    ).all()
     return runs
 
 

@@ -1,3 +1,4 @@
+import secrets
 import urllib.parse
 
 import httpx
@@ -12,13 +13,45 @@ from app.services.auth import issue_session_token
 
 router = APIRouter(prefix="/auth/oauth", tags=["oauth"])
 
+_OAUTH_STATE_COOKIE = "metis_oauth_state"
+_OAUTH_STATE_PATH = "/auth/oauth"
+_OAUTH_STATE_TTL_SECONDS = 600
+
+
+def _state_cookie_secure() -> bool:
+    return settings.app_env == "production" or settings.backend_url.startswith("https://")
+
+
+def _redirect_with_state(url: str, provider: str) -> RedirectResponse:
+    state = secrets.token_urlsafe(32)
+    separator = "&" if "?" in url else "?"
+    response = RedirectResponse(f"{url}{separator}state={urllib.parse.quote(state)}")
+    response.set_cookie(
+        key=_OAUTH_STATE_COOKIE,
+        value=f"{provider}:{state}",
+        max_age=_OAUTH_STATE_TTL_SECONDS,
+        httponly=True,
+        samesite="lax",
+        secure=_state_cookie_secure(),
+        path=_OAUTH_STATE_PATH,
+    )
+    return response
+
+
+def _validate_state(request: Request, provider: str, state: str | None) -> None:
+    stored = request.cookies.get(_OAUTH_STATE_COOKIE)
+    expected = f"{provider}:{state}" if state else ""
+    if not stored or not expected or not secrets.compare_digest(stored, expected):
+        raise HTTPException(status_code=400, detail="Invalid or expired OAuth state. Please try again.")
+
+
 @router.get("/google/login")
 def google_login():
     if not settings.google_client_id:
-        raise HTTPException(status_code=500, detail="Google OAuth is not configured")
-    
+        raise HTTPException(status_code=503, detail="Google OAuth is not configured")
+
     redirect_uri = f"{settings.backend_url}/auth/oauth/google/callback"
-    
+
     params = {
         "client_id": settings.google_client_id,
         "redirect_uri": redirect_uri,
@@ -28,12 +61,18 @@ def google_login():
         "prompt": "consent"
     }
     url = f"https://accounts.google.com/o/oauth2/v2/auth?{urllib.parse.urlencode(params)}"
-    return RedirectResponse(url)
+    return _redirect_with_state(url, "google")
 
 @router.get("/google/callback")
-async def google_callback(code: str, request: Request, db = Depends(get_db)):
+async def google_callback(
+    code: str,
+    request: Request,
+    state: str | None = None,
+    db=Depends(get_db),
+):
     if not settings.google_client_id or not settings.google_client_secret:
-        raise HTTPException(status_code=500, detail="Google OAuth is not configured")
+        raise HTTPException(status_code=503, detail="Google OAuth is not configured")
+    _validate_state(request, "google", state)
         
     redirect_uri = f"{settings.backend_url}/auth/oauth/google/callback"
     
@@ -54,7 +93,9 @@ async def google_callback(code: str, request: Request, db = Depends(get_db)):
             
         token_data = token_response.json()
         access_token = token_data.get("access_token")
-        
+        if not access_token:
+            raise HTTPException(status_code=400, detail="Google did not return an access token")
+
         # 2. Get User Info
         user_response = await client.get(
             "https://www.googleapis.com/oauth2/v3/userinfo",
@@ -79,23 +120,29 @@ async def google_callback(code: str, request: Request, db = Depends(get_db)):
 @router.get("/github/login")
 def github_login():
     if not settings.github_client_id:
-        raise HTTPException(status_code=500, detail="GitHub OAuth is not configured")
-    
+        raise HTTPException(status_code=503, detail="GitHub OAuth is not configured")
+
     redirect_uri = f"{settings.backend_url}/auth/oauth/github/callback"
-    
+
     params = {
         "client_id": settings.github_client_id,
         "redirect_uri": redirect_uri,
         "scope": "user:email",
     }
     url = f"https://github.com/login/oauth/authorize?{urllib.parse.urlencode(params)}"
-    return RedirectResponse(url)
+    return _redirect_with_state(url, "github")
 
 
 @router.get("/github/callback")
-async def github_callback(code: str, request: Request, db = Depends(get_db)):
+async def github_callback(
+    code: str,
+    request: Request,
+    state: str | None = None,
+    db=Depends(get_db),
+):
     if not settings.github_client_id or not settings.github_client_secret:
-        raise HTTPException(status_code=500, detail="GitHub OAuth is not configured")
+        raise HTTPException(status_code=503, detail="GitHub OAuth is not configured")
+    _validate_state(request, "github", state)
         
     redirect_uri = f"{settings.backend_url}/auth/oauth/github/callback"
     
@@ -116,7 +163,9 @@ async def github_callback(code: str, request: Request, db = Depends(get_db)):
             
         token_data = token_response.json()
         access_token = token_data.get("access_token")
-        
+        if not access_token:
+            raise HTTPException(status_code=400, detail="GitHub did not return an access token")
+
         # 2. Get User Profile
         user_response = await client.get(
             "https://api.github.com/user",
@@ -125,10 +174,14 @@ async def github_callback(code: str, request: Request, db = Depends(get_db)):
                 "Accept": "application/vnd.github.v3+json"
             }
         )
+        if user_response.status_code != 200:
+            raise HTTPException(status_code=400, detail="Failed to fetch GitHub profile")
         profile = user_response.json()
         provider_user_id = str(profile.get("id"))
+        if not profile.get("id"):
+            raise HTTPException(status_code=400, detail="GitHub did not return an account id")
         name = profile.get("name") or profile.get("login")
-        
+
         # 3. Get User Email (GitHub hides email in main profile often)
         email_response = await client.get(
             "https://api.github.com/user/emails",
@@ -137,6 +190,8 @@ async def github_callback(code: str, request: Request, db = Depends(get_db)):
                 "Accept": "application/vnd.github.v3+json"
             }
         )
+        if email_response.status_code != 200:
+            raise HTTPException(status_code=400, detail="Failed to fetch GitHub email addresses")
         emails = email_response.json()
         
     primary_email = None
@@ -154,8 +209,10 @@ async def github_callback(code: str, request: Request, db = Depends(get_db)):
                 
     if not primary_email:
         raise HTTPException(status_code=400, detail="GitHub account must have a verified email")
-        
-    return _handle_oauth_login(db, "github", provider_user_id, primary_email, name, request)
+
+    return _handle_oauth_login(
+        db, "github", provider_user_id, primary_email, name or primary_email.split("@")[0], request
+    )
 
 
 def _handle_oauth_login(db, provider: str, provider_user_id: str, email: str, name: str, request: Request):
@@ -172,7 +229,10 @@ def _handle_oauth_login(db, provider: str, provider_user_id: str, email: str, na
     else:
         # 2. Account Linking: Check if user exists with this email
         user = db.scalar(select(User).where(User.email == email))
-        
+
+        if user and not user.is_active:
+            raise HTTPException(status_code=403, detail="This account is disabled.")
+
         if not user:
             # 3. Create new user + default org
             org = Organization(name=f"{name}'s Organization")
@@ -213,4 +273,6 @@ def _handle_oauth_login(db, provider: str, provider_user_id: str, email: str, na
     # In a real app, you'd use a short-lived auth code or secure HTTP-only cookie.
     # For MVP, passing token via hash fragment.
     redirect_url = f"{settings.frontend_url}/login/callback#token={access_token}"
-    return RedirectResponse(redirect_url)
+    response = RedirectResponse(redirect_url)
+    response.delete_cookie(_OAUTH_STATE_COOKIE, path=_OAUTH_STATE_PATH)
+    return response

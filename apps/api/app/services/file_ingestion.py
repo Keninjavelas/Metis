@@ -24,27 +24,60 @@ async def extract_text_from_upload(file: UploadFile) -> ExtractedInput:
     max_bytes = settings.max_upload_mb * 1024 * 1024
     if len(content) > max_bytes:
         raise HTTPException(
-            status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+            status_code=status.HTTP_413_CONTENT_TOO_LARGE,
             detail=f"File exceeds {settings.max_upload_mb} MB limit.",
         )
     allowed = {ext.lower() for ext in settings.allowed_upload_extensions}
-    if extension and extension not in allowed:
+    if not extension or extension not in allowed:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail=f"Unsupported file type '{extension}'. Allowed: {sorted(allowed)}",
+            detail=f"Unsupported file type '{extension or 'unknown'}'. Allowed: {sorted(allowed)}",
+        )
+    if not content:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Uploaded file is empty.",
         )
 
     if extension in {".txt", ".md"}:
-        return ExtractedInput(text=content.decode("utf-8"), filename=filename)
+        try:
+            return ExtractedInput(text=content.decode("utf-8-sig"), filename=filename)
+        except UnicodeDecodeError as exc:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Text uploads must be UTF-8 encoded.",
+            ) from exc
 
     if extension == ".pdf":
-        reader = PdfReader(BytesIO(content))
-        text = "\n".join((page.extract_text() or "") for page in reader.pages)
+        if not content.startswith(b"%PDF-"):
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="File does not look like a PDF document.",
+            )
+        try:
+            reader = PdfReader(BytesIO(content))
+            text = "\n".join((page.extract_text() or "") for page in reader.pages)
+        except Exception as exc:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Could not read the uploaded PDF.",
+            ) from exc
         return ExtractedInput(text=text.strip(), filename=filename)
 
     if extension == ".docx":
-        document = Document(BytesIO(content))
-        text = "\n".join(paragraph.text for paragraph in document.paragraphs)
+        if not content.startswith(b"PK\x03\x04"):
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="File does not look like a DOCX document.",
+            )
+        try:
+            document = Document(BytesIO(content))
+            text = "\n".join(paragraph.text for paragraph in document.paragraphs)
+        except Exception as exc:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Could not read the uploaded DOCX document.",
+            ) from exc
         return ExtractedInput(text=text.strip(), filename=filename)
 
     raise HTTPException(

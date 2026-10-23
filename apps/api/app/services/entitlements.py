@@ -74,8 +74,9 @@ def increment_usage(
 
 # ------------------ Enforcement ------------------
 
-class TierLimitExceeded(HTTPException):
-    def __init__(self, feature: str, limit: int, current: int, tier: str):
+class EntitlementError(HTTPException):
+    def __init__(self, feature: str, limit: int, current: int, tier):
+        tier_name = tier.value if hasattr(tier, "value") else str(tier)
         super().__init__(
             status_code=status.HTTP_402_PAYMENT_REQUIRED,
             detail={
@@ -83,13 +84,45 @@ class TierLimitExceeded(HTTPException):
                 "feature": feature,
                 "limit": limit,
                 "current": current,
-                "tier": tier.value if hasattr(tier, "value") else str(tier),
+                "tier": tier_name,
                 "message": (
-                    f"Your {tier} plan allows {limit} {feature}; you currently have {current}. "
-                    "Upgrade your plan or remove unused records."
+                    f"Your {tier_name} plan allows {limit} {feature.replace('_', ' ')}; "
+                    f"you currently have {current}. Upgrade your plan or remove unused records."
                 ),
             },
         )
+
+
+TierLimitExceeded = EntitlementError
+
+
+def _count_metric(db: Session, org: Organization, metric: str) -> int:
+    from sqlalchemy import func
+
+    if metric in ("users", "members", "max_users"):
+        return db.scalar(select(func.count(User.id)).where(User.organization_id == org.id)) or 0
+    if metric in ("projects", "max_projects"):
+        return (
+            db.scalar(
+                select(func.count(Project.id)).where(
+                    Project.organization_id == org.id,
+                    Project.archived_at.is_(None),
+                )
+            )
+            or 0
+        )
+    if metric in ("workflow_runs", "max_workflow_runs_per_project"):
+        from app.models.entities import WorkflowRun
+
+        return (
+            db.scalar(
+                select(func.count(WorkflowRun.id))
+                .join(Project, WorkflowRun.project_id == Project.id)
+                .where(Project.organization_id == org.id)
+            )
+            or 0
+        )
+    return int(get_current_usage(db, org.id, metric))
 
 
 def enforce(
@@ -101,23 +134,70 @@ def enforce(
 ) -> None:
     """Raise HTTP 402 if `org` cannot perform the given feature.
 
-    `metric` is the usage metric that backs the limit (e.g. "projects",
-    "workflow_runs"). If `metric` is None, the feature is assumed to be a
-    boolean flag (e.g. "byok").
+    `metric` is the usage metric that backs a numeric limit. If `metric` is
+    None, the feature is assumed to be a boolean flag (e.g. "byok_allowed").
     """
-    # No limits! Everyone has full access!
-    return
+    limits = _limits_for(org)
+    if feature not in limits:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Unknown entitlement feature: {feature}.",
+        )
 
+    if metric is not None:
+        limit = int(limits[feature])
+        current = _count_metric(db, org, metric)
+        if limit > 0 and current >= limit:
+            raise EntitlementError(feature, limit, current, org.subscription_tier)
+        return
+
+    if not bool(limits[feature]):
+        tier_name = (
+            org.subscription_tier.value
+            if hasattr(org.subscription_tier, "value")
+            else str(org.subscription_tier)
+        )
+        raise HTTPException(
+            status_code=status.HTTP_402_PAYMENT_REQUIRED,
+            detail={
+                "error": "feature_not_available",
+                "feature": feature,
+                "tier": tier_name,
+                "message": f"The {tier_name} plan does not include {feature.replace('_', ' ')}.",
+            },
+        )
 
 
 def check_workflow_run_limit(db: Session, org: Organization, *, project: Project) -> None:
-    # No limits!
-    return
+    from sqlalchemy import func
+
+    from app.models.entities import WorkflowRun
+
+    limit = int(_limits_for(org).get("max_workflow_runs_per_project", 0))
+    current = (
+        db.scalar(
+            select(func.count(WorkflowRun.id)).where(WorkflowRun.project_id == project.id)
+        )
+        or 0
+    )
+    if limit > 0 and current >= limit:
+        raise EntitlementError(
+            "workflow_runs_per_project", limit, current, org.subscription_tier
+        )
 
 
 def check_user_limit(db: Session, org: Organization) -> None:
-    # No limits!
-    return
+    from sqlalchemy import func
+
+    limit = int(_limits_for(org).get("max_users", 0))
+    current = (
+        db.scalar(
+            select(func.count(User.id)).where(User.organization_id == org.id)
+        )
+        or 0
+    )
+    if limit > 0 and current >= limit:
+        raise EntitlementError("users", limit, current, org.subscription_tier)
 
 
 def get_usage_summary(db: Session, organization_id: str) -> dict:
@@ -258,9 +338,39 @@ def get_historical_usage(db: Session, organization_id: str, months: int = 6) -> 
 
 
 def check_feature(db: Session, org: Organization, feature: str) -> dict:
-    """Check whether a specific feature is available for the org's tier."""
-    # All features are always allowed!
-    return {"feature": feature, "allowed": True, "tier": "enterprise"}
+    """Return availability and usage for a feature on the org's tier."""
+    limits = _limits_for(org)
+    tier_name = (
+        org.subscription_tier.value
+        if hasattr(org.subscription_tier, "value")
+        else str(org.subscription_tier)
+    )
+    if feature not in limits:
+        return {
+            "feature": feature,
+            "allowed": False,
+            "tier": tier_name,
+            "message": f"Unknown feature: {feature}.",
+        }
+
+    value = limits[feature]
+    if feature in ("max_users", "max_projects", "max_workflow_runs_per_project"):
+        metric = {
+            "max_users": "users",
+            "max_projects": "projects",
+            "max_workflow_runs_per_project": "workflow_runs",
+        }[feature]
+        current = _count_metric(db, org, metric)
+        return {
+            "feature": feature,
+            "allowed": current < int(value),
+            "tier": tier_name,
+            "limit": int(value),
+            "current": current,
+        }
+    if feature == "audit_retention_days":
+        return {"feature": feature, "allowed": True, "tier": tier_name, "limit": int(value)}
+    return {"feature": feature, "allowed": bool(value), "tier": tier_name}
 
 
 def get_plan_comparison() -> list[dict]:
@@ -277,17 +387,12 @@ def get_plan_comparison() -> list[dict]:
                 ),
                 "byok_allowed": bool(limits.get("byok_allowed", False)),
                 "audit_retention_days": int(limits.get("audit_retention_days", 0)),
-                "governance": tier.value == "enterprise",
-                "sso": tier.value == "enterprise",
-                "knowledge_search": tier.value in ("team", "enterprise"),
+                "governance": bool(limits.get("governance", False)),
+                "sso": bool(limits.get("sso", False)),
+                "knowledge_search": bool(limits.get("knowledge_search", False)),
             }
         )
     return plans
-
-
-class EntitlementError(Exception):
-    """Exception raised when an organization exceeds its tier limits."""
-    pass
 
 
 def check_project_limit(db_or_org, org_or_count=None) -> None:
@@ -300,14 +405,13 @@ def check_project_limit(db_or_org, org_or_count=None) -> None:
         org = org_or_count
         if not org:
             return
-        from sqlalchemy import func
-        current_project_count = db.scalar(
-            select(func.count(Project.id)).where(Project.organization_id == org.id)
-        ) or 0
+        current_project_count = _count_metric(db, org, "projects")
 
     limits = _limits_for(org)
-    max_projects = limits.get("max_projects", 0)
+    max_projects = int(limits.get("max_projects", 0))
     if max_projects > 0 and current_project_count >= max_projects:
-        raise EntitlementError(f"Project count {current_project_count} reaches/exceeds limit {max_projects} for tier {org.subscription_tier}")
+        raise EntitlementError(
+            "projects", max_projects, current_project_count, org.subscription_tier
+        )
 
 

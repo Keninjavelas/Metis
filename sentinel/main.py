@@ -16,6 +16,7 @@ Usage:
 Environment variables:
     METIS_API_URL        - Metis backend URL (default: http://localhost:8000)
     METIS_API_TOKEN      - Bearer token for the /api/v1/sentinel/diff endpoint
+    METIS_PROJECT_ID     - Optional project to associate the drift report with
     CLOUD_PROVIDER       - aws | azure | gcp  (default: aws)
     AWS_DEFAULT_REGION   - AWS region (default: us-east-1)
     AWS_ACCESS_KEY_ID    - AWS access key (optional, falls back to IAM role)
@@ -137,6 +138,7 @@ def scan(provider: str) -> dict[str, Any]:
         ),
         "drift_detected": has_drift,
         "diff": anonymized,
+        "project_id": os.environ.get("METIS_PROJECT_ID") or None,
     }
 
 

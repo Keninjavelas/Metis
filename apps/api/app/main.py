@@ -32,6 +32,7 @@ from app.api.routes import (
     providers,
     reviews,
     search,
+    sentinel,
     sessions,
     snapshots,
     stream,
@@ -147,3 +148,4 @@ app.include_router(hackathon.router)
 app.include_router(sessions.router)
 app.include_router(telemetry.router)
 app.include_router(feedback.router)
+app.include_router(sentinel.router)

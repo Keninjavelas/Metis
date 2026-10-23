@@ -24,7 +24,23 @@ class MetisExportEngine:
         artifacts: list[dict[str, Any]],
         adrs: list[dict[str, Any]]
     ) -> dict[str, Any]:
-        """Generates structured .metis JSON manifest."""
+        """Generates structured .metis JSON manifest.
+
+        Artifact contents are stored as files in the archive, so the manifest
+        records metadata only. Including raw bytes here would make the manifest
+        unserializable and duplicate every artifact inside it.
+        """
+        artifact_index = []
+        for item in artifacts:
+            entry = {key: value for key, value in item.items() if key != "content"}
+            content = item.get("content", "")
+            entry["size_bytes"] = (
+                len(content)
+                if isinstance(content, (bytes, str))
+                else len(json.dumps(content))
+            )
+            artifact_index.append(entry)
+
         return {
             "metis_version": "2.0.0",
             "project": {
@@ -34,7 +50,7 @@ class MetisExportEngine:
             },
             "artifacts_count": len(artifacts),
             "adrs_count": len(adrs),
-            "artifacts": artifacts,
+            "artifacts": artifact_index,
             "architecture_decisions": adrs
         }
 

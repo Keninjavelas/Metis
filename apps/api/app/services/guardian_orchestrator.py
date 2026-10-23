@@ -226,9 +226,9 @@ class GuardianOrchestrator:
                     logger.error(json.dumps({"message": "Terraform validation retry failed", "details": validation, "project_id": project_id}))
                     return
 
-            # Persist a new baseline after successful remediation (conservative placeholder)
-            new_snapshot = {}  # TODO: compute new snapshot from baseline + diff
-            self.baseline_service.save_snapshot(project_id, provider, new_snapshot)
+            # Do not advance the baseline here: the remediation PR is only a
+            # proposal until it is merged and applied. The next scan will
+            # capture the real post-remediation state.
 
             # Create a PR with the proposed Terraform (git integration handles remote)
             try:

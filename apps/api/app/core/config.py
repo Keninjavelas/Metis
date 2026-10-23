@@ -95,6 +95,13 @@ class Settings(BaseSettings):
     # services. Entries starting with "." match subdomains; others match exactly.
     jira_allowed_hosts: list[str] = Field(default_factory=lambda: [".atlassian.net"])
 
+    # ---- GitHub remediation PRs (Guardian) ----
+    # When set, Guardian opens a real pull request with the proposed Terraform.
+    # Otherwise the proposal is saved as a local draft artifact.
+    github_remediation_token: str | None = None
+    github_remediation_repo: str | None = None  # "owner/repo"
+    github_remediation_base_branch: str = "main"
+
     # ---- Trust proxy for X-Forwarded-For (Phase A) ----
     trust_proxy_headers: bool = False
 

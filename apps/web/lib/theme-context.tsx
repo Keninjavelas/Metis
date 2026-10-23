@@ -3,6 +3,7 @@
 import React, { createContext, useContext, useState, useEffect, useCallback } from "react";
 
 export type ThemeParadigm = "synthesis";
+export type ThemeMode = "light" | "dark";
 
 export interface AuthUser {
   id: string;
@@ -20,6 +21,8 @@ interface AuthState {
 
 interface ThemeContextType {
   paradigm: ThemeParadigm;
+  theme: ThemeMode;
+  toggleTheme: () => void;
   user: AuthUser | null;
   accessToken: string | null;
   login: (email: string, password: string) => Promise<void>;
@@ -30,29 +33,52 @@ interface ThemeContextType {
 
 const ThemeContext = createContext<ThemeContextType | undefined>(undefined);
 
-const STORAGE_KEY = "metis_auth";
+const AUTH_STORAGE_KEY = "metis_auth";
+const THEME_STORAGE_KEY = "metis_theme";
+const API_BASE = process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:8000";
+
+function applyTheme(theme: ThemeMode) {
+  const root = window.document.documentElement;
+  root.classList.toggle("dark", theme === "dark");
+  root.style.colorScheme = theme;
+}
 
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
   const [paradigm] = useState<ThemeParadigm>("synthesis");
+  const [theme, setTheme] = useState<ThemeMode>("dark");
   const [auth, setAuth] = useState<AuthState | null>(null);
   const [loading, setLoading] = useState(true);
 
-  // Load auth state from localStorage on mount
   useEffect(() => {
     try {
-      const saved = localStorage.getItem(STORAGE_KEY);
-      if (saved) {
-        setAuth(JSON.parse(saved));
+      const savedTheme = localStorage.getItem(THEME_STORAGE_KEY);
+      if (savedTheme === "light" || savedTheme === "dark") {
+        setTheme(savedTheme);
+        applyTheme(savedTheme);
+      } else {
+        applyTheme("dark");
+      }
+      const savedAuth = localStorage.getItem(AUTH_STORAGE_KEY);
+      if (savedAuth) {
+        setAuth(JSON.parse(savedAuth));
       }
     } catch {
-      localStorage.removeItem(STORAGE_KEY);
+      localStorage.removeItem(AUTH_STORAGE_KEY);
     }
     setLoading(false);
   }, []);
 
+  const toggleTheme = useCallback(() => {
+    setTheme((current) => {
+      const next: ThemeMode = current === "dark" ? "light" : "dark";
+      localStorage.setItem(THEME_STORAGE_KEY, next);
+      applyTheme(next);
+      return next;
+    });
+  }, []);
+
   const login = useCallback(async (email: string, password: string) => {
-    const apiBase = process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:8000";
-    const response = await fetch(`${apiBase}/auth/login`, {
+    const response = await fetch(`${API_BASE}/auth/login`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ email, password }),
@@ -60,7 +86,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
 
     if (!response.ok) {
       const error = await response.json().catch(() => ({ detail: "Login failed" }));
-      throw new Error(error.detail || "Login failed");
+      throw new Error(typeof error.detail === "string" ? error.detail : "Login failed");
     }
 
     const data = await response.json();
@@ -69,12 +95,11 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
       user: data.user,
     };
     setAuth(state);
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(state));
   }, []);
 
   const signup = useCallback(async (email: string, fullName: string, password: string) => {
-    const apiBase = process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:8000";
-    const response = await fetch(`${apiBase}/auth/signup`, {
+    const response = await fetch(`${API_BASE}/auth/signup`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ email, full_name: fullName, password }),
@@ -82,7 +107,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
 
     if (!response.ok) {
       const error = await response.json().catch(() => ({ detail: "Signup failed" }));
-      throw new Error(error.detail || "Signup failed");
+      throw new Error(typeof error.detail === "string" ? error.detail : "Signup failed");
     }
 
     const data = await response.json();
@@ -91,30 +116,42 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
       user: data.user,
     };
     setAuth(state);
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(state));
   }, []);
 
   const logout = useCallback(() => {
+    const token = auth?.access_token;
+    if (token) {
+      // Revoke the server-side session, but never block the local sign-out on it.
+      fetch(`${API_BASE}/auth/logout`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${token}` },
+      }).catch(() => undefined);
+    }
     setAuth(null);
-    localStorage.removeItem(STORAGE_KEY);
-  }, []);
+    localStorage.removeItem(AUTH_STORAGE_KEY);
+  }, [auth?.access_token]);
 
-  // Apply synthesis class to html element
   useEffect(() => {
     const root = window.document.documentElement;
     root.classList.add("paradigm-synthesis");
     root.setAttribute("data-paradigm", "synthesis");
   }, []);
 
-  // Don't render children until auth state is loaded from localStorage
   if (loading) {
-    return null;
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-background">
+        <div className="h-8 w-8 animate-spin rounded-full border-2 border-border border-t-primary" />
+      </div>
+    );
   }
 
   return (
     <ThemeContext.Provider
       value={{
         paradigm,
+        theme,
+        toggleTheme,
         user: auth?.user ?? null,
         accessToken: auth?.access_token ?? null,
         login,

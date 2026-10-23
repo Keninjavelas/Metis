@@ -7,6 +7,8 @@ import { Button, Badge } from "@/components/ui";
 import { fetchClient } from "@/lib/api/client";
 import Script from "next/script";
 
+const BILLING_ENABLED = process.env.NEXT_PUBLIC_ENABLE_BILLING !== "false";
+
 export default function SettingsBillingPage() {
   const [loadingTier, setLoadingTier] = useState<string | null>(null);
 
@@ -16,7 +18,7 @@ export default function SettingsBillingPage() {
   });
 
   useEffect(() => {
-    if (typeof window !== "undefined" && (window as any).createLemonSqueezy) {
+    if (BILLING_ENABLED && typeof window !== "undefined" && (window as any).createLemonSqueezy) {
       (window as any).createLemonSqueezy();
     }
   }, []);
@@ -25,6 +27,11 @@ export default function SettingsBillingPage() {
     const normalized = tierName.toLowerCase().trim();
     if (normalized === "enterprise") {
       window.location.href = "mailto:sales@metis.ai?subject=Enterprise%20Plan%20Inquiry";
+      return;
+    }
+
+    if (!BILLING_ENABLED) {
+      window.location.href = "/pricing#plans";
       return;
     }
 
@@ -64,7 +71,9 @@ export default function SettingsBillingPage() {
 
   return (
     <div className="flex h-screen overflow-hidden bg-background">
-      <Script src="https://assets.lemonsqueezy.com/lemon.js" strategy="lazyOnload" />
+      {BILLING_ENABLED && (
+        <Script src="https://assets.lemonsqueezy.com/lemon.js" strategy="lazyOnload" />
+      )}
 
       <div className="flex-1 overflow-y-auto px-6 sm:px-12 py-10">
         <div className="max-w-4xl mx-auto space-y-10">
@@ -80,6 +89,16 @@ export default function SettingsBillingPage() {
               Manage your subscription plan, usage entitlements, and Lemon Squeezy billing portal.
             </p>
           </header>
+
+          {!BILLING_ENABLED && (
+            <div className="flex items-start gap-3 rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-sm text-amber-700 dark:text-amber-200">
+              <AlertCircle className="h-4 w-4 mt-0.5 shrink-0" />
+              <p>
+                Paid checkout is not configured on this deployment yet. Your workspace stays on the free tier;
+                contact <a className="underline font-semibold" href="mailto:sales@metis.ai">sales@metis.ai</a> for an upgrade.
+              </p>
+            </div>
+          )}
 
           {/* Active Subscription Overview Card */}
           <div className="rounded-2xl border border-primary/30 bg-primary/[0.03] p-8 space-y-6 shadow-sm">
@@ -154,7 +173,7 @@ export default function SettingsBillingPage() {
 
                 <Button
                   onClick={() => handleUpgrade("pro")}
-                  disabled={loadingTier === "pro" || currentTier === "pro"}
+                  disabled={!BILLING_ENABLED || loadingTier === "pro" || currentTier === "pro"}
                   className="w-full font-bold text-xs py-2.5 rounded-xl inline-flex items-center justify-center gap-2"
                 >
                   {loadingTier === "pro" ? <Loader2 className="h-4 w-4 animate-spin" /> : currentTier === "pro" ? "Current Plan" : "Upgrade to Pro ($7/mo)"}
@@ -180,7 +199,7 @@ export default function SettingsBillingPage() {
 
                 <Button
                   onClick={() => handleUpgrade("team")}
-                  disabled={loadingTier === "team" || currentTier === "team"}
+                  disabled={!BILLING_ENABLED || loadingTier === "team" || currentTier === "team"}
                   variant="outline"
                   className="w-full font-bold text-xs py-2.5 rounded-xl inline-flex items-center justify-center gap-2"
                 >

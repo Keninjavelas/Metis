@@ -3,6 +3,9 @@ from pathlib import Path
 from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+BACKEND_ROOT = Path(__file__).resolve().parents[2]
+_ENV_FILE = BACKEND_ROOT / ".env"
+
 
 class Settings(BaseSettings):
     app_env: str = "development"
@@ -17,6 +20,18 @@ class Settings(BaseSettings):
             return v.replace("postgres://", "postgresql+psycopg://", 1)
         if v.startswith("postgresql://"):
             return v.replace("postgresql://", "postgresql+psycopg://", 1)
+        return v
+
+    @field_validator("database_url", mode="after")
+    @classmethod
+    def resolve_sqlite_path(cls, v: str) -> str:
+        # Resolve relative SQLite paths against apps/api so the database does not
+        # silently change depending on the directory uvicorn was started from.
+        prefix = "sqlite:///"
+        if v.startswith(prefix):
+            raw = v[len(prefix):]
+            if raw and raw != ":memory:" and not Path(raw).is_absolute():
+                return f"{prefix}{(BACKEND_ROOT / raw).resolve().as_posix()}"
         return v
     artifact_dir: str = "./data/artifacts"
     llm_provider: str = "openai"
@@ -90,7 +105,7 @@ class Settings(BaseSettings):
     github_client_secret: str | None = None
 
     model_config = SettingsConfigDict(
-        env_file=".env",
+        env_file=str(_ENV_FILE),
         env_file_encoding="utf-8",
         extra="ignore",
     )
@@ -101,11 +116,13 @@ class Settings(BaseSettings):
 
     @property
     def artifact_directory(self) -> Path:
-        return Path(self.artifact_dir).resolve()
+        path = Path(self.artifact_dir)
+        return (path if path.is_absolute() else BACKEND_ROOT / path).resolve()
 
     @property
     def backup_directory(self) -> Path:
-        return Path(self.backup_dir).resolve()
+        path = Path(self.backup_dir)
+        return (path if path.is_absolute() else BACKEND_ROOT / path).resolve()
 
     @field_validator("allowed_origins", mode="before")
     @classmethod

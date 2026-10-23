@@ -4,6 +4,7 @@ import { useState } from "react";
 import { MessageSquare, X, Loader2 } from "lucide-react";
 import { Button, Input } from "@/components/ui";
 import { motion, AnimatePresence } from "framer-motion";
+import { fetchClient } from "@/lib/api/client";
 
 export function FeedbackModal() {
   const [isOpen, setIsOpen] = useState(false);
@@ -11,25 +12,27 @@ export function FeedbackModal() {
   const [description, setDescription] = useState("");
   const [loading, setLoading] = useState(false);
   const [submitted, setSubmitted] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
+    setError(null);
 
     try {
-      // In a real app, send to API route
-      // await fetch("/api/v1/feedback", { ... })
-      
-      // Simulate network request
-      await new Promise(resolve => setTimeout(resolve, 800));
+      await fetchClient("/feedback", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ type, description }),
+      });
       setSubmitted(true);
+      setDescription("");
       setTimeout(() => {
         setIsOpen(false);
         setSubmitted(false);
-        setDescription("");
       }, 2000);
-    } catch (error) {
-      console.error(error);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not submit feedback.");
     } finally {
       setLoading(false);
     }
@@ -116,6 +119,12 @@ export function FeedbackModal() {
                       className="w-full min-h-[120px] p-4 rounded-xl bg-secondary/5 border-transparent focus:border-primary/20 focus:bg-transparent outline-none transition-all text-sm resize-none"
                     />
                   </div>
+
+                  {error && (
+                    <p className="text-sm font-medium text-red-500" role="alert">
+                      {error}
+                    </p>
+                  )}
 
                   <Button type="submit" className="w-full rounded-xl gap-2 h-12" disabled={loading}>
                     {loading && <Loader2 className="h-4 w-4 animate-spin" />}

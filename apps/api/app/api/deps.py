@@ -19,51 +19,41 @@ def _as_utc(value: datetime) -> datetime:
     return value if value.tzinfo else value.replace(tzinfo=UTC)
 
 
+def _session_from_credentials(
+    creds: HTTPAuthorizationCredentials | None,
+    db: Session,
+) -> UserSession | None:
+    if creds is None or creds.scheme.lower() != "bearer" or not creds.credentials:
+        return None
+    payload = decode_access_token(creds.credentials)
+    if payload is None:
+        return None
+    jti = payload.get("jti")
+    user_id = payload.get("sub")
+    if not jti or not user_id:
+        return None
+    session = db.scalar(select(UserSession).where(UserSession.token_jti == jti))
+    if session is None or session.user_id != user_id:
+        return None
+    if not session.is_active or session.revoked_at is not None:
+        return None
+    if _as_utc(session.expires_at) <= datetime.now(UTC):
+        session.is_active = False
+        db.commit()
+        return None
+    return session
+
+
 def get_current_session(
     creds: HTTPAuthorizationCredentials | None = Depends(bearer_scheme),
     db: Session = Depends(get_db),
 ) -> UserSession:
     """Resolve and validate the server-side session behind a bearer token."""
-    if creds is None or creds.scheme.lower() != "bearer" or not creds.credentials:
+    session = _session_from_credentials(creds, db)
+    if session is None:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Authentication required.",
-            headers={"WWW-Authenticate": "Bearer"},
-        )
-    payload = decode_access_token(creds.credentials)
-    if payload is None:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Invalid or expired token.",
-            headers={"WWW-Authenticate": "Bearer"},
-        )
-    jti = payload.get("jti")
-    user_id = payload.get("sub")
-    if not jti or not user_id:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Invalid token.",
-            headers={"WWW-Authenticate": "Bearer"},
-        )
-    session = db.scalar(select(UserSession).where(UserSession.token_jti == jti))
-    if session is None or session.user_id != user_id:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Session not found. Please sign in again.",
-            headers={"WWW-Authenticate": "Bearer"},
-        )
-    if not session.is_active or session.revoked_at is not None:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Session has been revoked.",
-            headers={"WWW-Authenticate": "Bearer"},
-        )
-    if _as_utc(session.expires_at) <= datetime.now(UTC):
-        session.is_active = False
-        db.commit()
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Session has expired.",
             headers={"WWW-Authenticate": "Bearer"},
         )
     return session
@@ -80,6 +70,20 @@ def get_current_user(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="User not found or inactive.",
         )
+    return user
+
+
+def get_optional_current_user(
+    creds: HTTPAuthorizationCredentials | None = Depends(bearer_scheme),
+    db: Session = Depends(get_db),
+) -> User | None:
+    """Resolve the user when a valid token is present, otherwise return None."""
+    session = _session_from_credentials(creds, db)
+    if session is None:
+        return None
+    user = db.get(User, session.user_id)
+    if user is None or not user.is_active:
+        return None
     return user
 
 

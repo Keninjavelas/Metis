@@ -3,7 +3,7 @@ from fastapi import APIRouter, Depends
 from pydantic import BaseModel
 from sqlalchemy import select
 
-from app.api.deps import get_current_user
+from app.api.deps import get_current_user, get_optional_current_user
 from app.db.session import get_db
 from app.models.entities import User, UserFeedback
 
@@ -22,7 +22,7 @@ class FeedbackResponse(BaseModel):
 @router.post("", response_model=FeedbackResponse)
 def submit_feedback(
     payload: FeedbackCreate,
-    current_user: User | None = Depends(get_current_user),
+    current_user: User | None = Depends(get_optional_current_user),
     db=Depends(get_db)
 ):
     feedback = UserFeedback(

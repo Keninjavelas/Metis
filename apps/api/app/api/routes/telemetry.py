@@ -5,9 +5,9 @@ from fastapi import APIRouter, BackgroundTasks, Depends
 from pydantic import BaseModel
 from sqlalchemy import func, select
 
-from app.api.deps import get_current_user
+from app.api.deps import get_current_user, get_optional_current_user
 from app.db.session import get_db
-from app.models.entities import TelemetryEvent, User
+from app.models.entities import TelemetryEvent, User, UserRole
 
 router = APIRouter(prefix="/telemetry", tags=["telemetry"])
 
@@ -19,7 +19,7 @@ class TelemetryCreate(BaseModel):
 def record_event(
     payload: TelemetryCreate,
     background_tasks: BackgroundTasks,
-    current_user: User | None = Depends(get_current_user),
+    current_user: User | None = Depends(get_optional_current_user),
     db=Depends(get_db)
 ):
     event = TelemetryEvent(
@@ -37,7 +37,7 @@ def get_analytics_dashboard(
     current_user: User = Depends(get_current_user),
     db=Depends(get_db)
 ):
-    if current_user.role != "admin":
+    if current_user.role != UserRole.ADMIN:
         return {"error": "Unauthorized"}
         
     # Aggregate data

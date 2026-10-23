@@ -119,26 +119,28 @@ class ArtifactService:
         summary_slide = presentation.slides.add_slide(presentation.slide_layouts[1])
         summary_slide.shapes.title.text = "Architecture Overview"
         summary_body = summary_slide.placeholders[1].text_frame
-        summary_body.text = payload["architecture"]["deployment_model"]
-        for service in payload["architecture"]["services"][:5]:
+        summary_body.text = payload["architecture"].get("deployment_model") or "Architecture Overview"
+        for service in payload["architecture"].get("services", [])[:5]:
             paragraph = summary_body.add_paragraph()
-            paragraph.text = f"{service['name']}: {service['responsibility']}"
+            paragraph.text = f"{service.get('name', 'Service')}: {service.get('responsibility', '')}"
             paragraph.level = 1
 
+        risks = payload["risks"].get("risks", [])
         risk_slide = presentation.slides.add_slide(presentation.slide_layouts[1])
         risk_slide.shapes.title.text = "Top Risks"
         risk_body = risk_slide.placeholders[1].text_frame
-        risk_body.text = payload["risks"]["risks"][0]["title"]
-        for risk in payload["risks"]["risks"][1:4]:
+        risk_body.text = risks[0].get("title", "No risks identified") if risks else "No risks identified"
+        for risk in risks[1:4]:
             paragraph = risk_body.add_paragraph()
-            paragraph.text = f"{risk['severity']} - {risk['title']}"
+            paragraph.text = f"{risk.get('severity', 'Medium')} - {risk.get('title', 'Risk')}"
             paragraph.level = 1
 
+        epics = payload["delivery"].get("epics", [])
         roadmap_slide = presentation.slides.add_slide(presentation.slide_layouts[1])
         roadmap_slide.shapes.title.text = "Delivery Roadmap"
         roadmap_body = roadmap_slide.placeholders[1].text_frame
-        roadmap_body.text = payload["delivery"]["epics"][0]
-        for epic in payload["delivery"]["epics"][1:]:
+        roadmap_body.text = epics[0] if epics else "No delivery epics defined"
+        for epic in epics[1:]:
             paragraph = roadmap_body.add_paragraph()
             paragraph.text = epic
             paragraph.level = 1

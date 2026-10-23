@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Search, Brain, ArrowRight, Loader2, Database, Shield } from "lucide-react";
 import { Button, Input, Badge } from "@/components/ui";
 import { motion } from "framer-motion";
+import { fetchClient } from "@/lib/api/client";
 
 interface SearchResult {
   id: string;
@@ -26,22 +27,15 @@ export default function KnowledgeBasePage() {
     setLoading(true);
     setHasSearched(true);
     try {
-      const authData = JSON.parse(localStorage.getItem("metis_auth") || "{}");
-      const res = await fetch("http://localhost:8000/api/v1/search/knowledge", {
+      const data = await fetchClient("/search/knowledge", {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "Authorization": `Bearer ${authData.access_token}`
-        },
-        body: JSON.stringify({ query, top_k: 5 })
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ query, top_k: 5 }),
       });
-      
-      if (res.ok) {
-        const data = await res.json();
-        setResults(data.results);
-      }
+      setResults(data.results ?? []);
     } catch (err) {
       console.error(err);
+      setResults([]);
     } finally {
       setLoading(false);
     }

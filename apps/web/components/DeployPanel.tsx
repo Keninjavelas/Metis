@@ -4,6 +4,7 @@ import { useState, useRef, useEffect } from 'react';
 import { Rocket, Server, Cloud, Database, Box, Terminal, ExternalLink, CheckCircle2, ChevronDown } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui';
+import { authenticatedFetch } from '@/lib/api/client';
 
 const CLOUD_PROVIDERS = [
   { value: 'aws', label: 'Amazon Web Services', icon: Cloud },
@@ -31,8 +32,7 @@ export function DeployPanel({ projectId, tfCode }: { projectId: string; tfCode?:
     setDeployLog([{ message: `🚀 Initiating deployment to ${targetCloud.toUpperCase()}...` }]);
 
     try {
-      const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000';
-      const response = await fetch(`${apiUrl}/deploy`, {
+      const response = await authenticatedFetch('/deploy/', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -40,6 +40,10 @@ export function DeployPanel({ projectId, tfCode }: { projectId: string; tfCode?:
           target_cloud: targetCloud,
         }),
       });
+
+      if (!response.ok) {
+        throw new Error(`Deployment request failed (${response.status})`);
+      }
 
       const reader = response.body?.getReader();
       const decoder = new TextDecoder();

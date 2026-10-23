@@ -26,6 +26,12 @@ export async function fetchClient(endpoint: string, options: RequestInit = {}) {
     headers.set("Authorization", `Bearer ${token}`);
   }
 
+  // String bodies default to JSON; fetch would otherwise label them text/plain,
+  // which FastAPI rejects with a 422 before validation runs.
+  if (typeof options.body === "string" && !headers.has("Content-Type")) {
+    headers.set("Content-Type", "application/json");
+  }
+
   const response = await fetch(url, {
     ...options,
     headers,
@@ -49,7 +55,23 @@ export async function fetchClient(endpoint: string, options: RequestInit = {}) {
     } catch {
       errorData = { detail: "Unknown error occurred" };
     }
-    throw new Error(errorData.detail || `API Error: ${response.status}`);
+    const detail = errorData?.detail;
+    const message =
+      typeof detail === "string"
+        ? detail
+        : Array.isArray(detail)
+          ? detail.map((item) => item?.msg ?? JSON.stringify(item)).join("; ")
+          : `API Error: ${response.status}`;
+    throw new Error(message);
+  }
+
+  if (response.status === 204) {
+    return null;
+  }
+
+  const contentType = response.headers.get("content-type") || "";
+  if (!contentType.includes("application/json")) {
+    return response.text();
   }
 
   return response.json();

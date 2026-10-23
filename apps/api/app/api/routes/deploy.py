@@ -1,20 +1,43 @@
 import json
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import StreamingResponse
+from pydantic import BaseModel, Field
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.api.deps import get_current_user
 from app.db.session import get_db
+from app.models.entities import Project, User
 from app.services.universal_deploy import UniversalDeployService
 
 router = APIRouter(prefix="/deploy", tags=["Deployment"])
 
+
+class DeployRequest(BaseModel):
+    project_id: str
+    target_cloud: str = "aws"
+    credentials: dict = Field(default_factory=dict)
+
+
 @router.post("/")
-async def deploy_project(request: Request, db: Session = Depends(get_db)):
-    body = await request.json()
-    project_id = body.get("project_id")
-    target_cloud = body.get("target_cloud", "aws")
-    credentials = body.get("credentials", {})
+async def deploy_project(
+    payload: DeployRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    project_id = payload.project_id
+    target_cloud = payload.target_cloud
+    credentials = payload.credentials
+
+    project = db.scalar(
+        select(Project).where(
+            Project.id == project_id,
+            Project.organization_id == current_user.organization_id,
+        )
+    )
+    if project is None:
+        raise HTTPException(status_code=404, detail="Project not found.")
 
     deploy_service = UniversalDeployService()
 

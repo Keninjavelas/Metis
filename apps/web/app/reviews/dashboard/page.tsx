@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { listReviews } from "@/lib/api/reviews";
+import { fetchProjects } from "@/lib/api";
 import { 
   ShieldCheck, 
   Search, 
@@ -20,11 +21,19 @@ import Link from "next/link";
 
 export default function ReviewDashboardPage() {
   const [filter, setFilter] = useState<string>("all");
+  const [search, setSearch] = useState("");
 
-  const { data: reviews, isLoading } = useQuery({
+  const { data: reviews, isLoading, isError } = useQuery({
     queryKey: ["reviews"],
     queryFn: () => listReviews(),
   });
+
+  const { data: projects = [] } = useQuery({
+    queryKey: ["projects"],
+    queryFn: fetchProjects,
+  });
+
+  const projectNames = new Map(projects.map((project) => [project.id, project.name]));
 
   const getStatusColor = (status: string) => {
     switch (status) {
@@ -48,7 +57,16 @@ export default function ReviewDashboardPage() {
     }
   };
 
-  const filteredReviews = reviews?.filter((r: any) => filter === "all" ? true : r.status === filter) || [];
+  const filteredReviews = (reviews ?? []).filter((review: any) => {
+    if (filter !== "all" && review.status !== filter) return false;
+    if (!search.trim()) return true;
+    const term = search.toLowerCase();
+    return (
+      (projectNames.get(review.project_id) ?? "").toLowerCase().includes(term) ||
+      review.project_id.toLowerCase().includes(term) ||
+      review.workflow_run_id.toLowerCase().includes(term)
+    );
+  });
 
   return (
     <div className="flex-1 overflow-y-auto custom-scrollbar">
@@ -68,7 +86,12 @@ export default function ReviewDashboardPage() {
           <div className="flex items-center gap-4">
             <div className="relative">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-secondary/40" />
-              <Input placeholder="Search reviews..." className="pl-10 w-64 bg-secondary/5 border-transparent focus:bg-transparent rounded-xl" />
+              <Input
+                placeholder="Search reviews..."
+                value={search}
+                onChange={(event) => setSearch(event.target.value)}
+                className="pl-10 w-64 bg-secondary/5 border-transparent focus:bg-transparent rounded-xl"
+              />
             </div>
           </div>
         </header>
@@ -89,9 +112,13 @@ export default function ReviewDashboardPage() {
         <div className="grid gap-4">
           {isLoading ? (
             <div className="h-32 border border-border/40 rounded-3xl animate-pulse bg-secondary/5" />
+          ) : isError ? (
+            <div className="rounded-xl border border-red-500/20 bg-red-500/5 p-4 text-sm text-red-500">
+              Reviews could not be loaded for this organization.
+            </div>
           ) : filteredReviews.length === 0 ? (
             <div className="text-center py-12 text-secondary/40 font-bold uppercase tracking-widest text-xs">
-              No reviews found.
+              {search || filter !== "all" ? "No reviews match this filter." : "No reviews found."}
             </div>
           ) : (
             filteredReviews.map((review: any) => (
@@ -106,7 +133,9 @@ export default function ReviewDashboardPage() {
                     {getStatusIcon(review.status)}
                   </div>
                   <div className="space-y-1">
-                    <h3 className="text-lg font-black text-foreground">Project {review.project_id.substring(0, 8)}...</h3>
+                    <h3 className="text-lg font-black text-foreground">
+                      {projectNames.get(review.project_id) ?? `Project ${review.project_id.substring(0, 8)}…`}
+                    </h3>
                     <div className="flex items-center gap-2 text-xs font-bold text-secondary/40 uppercase tracking-widest">
                       <span>{new Date(review.created_at).toLocaleDateString()}</span>
                       <span>•</span>

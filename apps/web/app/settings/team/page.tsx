@@ -133,7 +133,7 @@ export default function TeamSettingsPage() {
   };
 
   return (
-    <div className="flex h-screen overflow-hidden bg-background">
+    <div className="flex flex-1 overflow-hidden bg-background">
       <div className="flex-1 overflow-y-auto px-6 sm:px-12 py-10">
         <div className="max-w-5xl mx-auto space-y-8">
           

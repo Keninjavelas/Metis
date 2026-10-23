@@ -1,178 +1,199 @@
 "use client";
 
-import { 
-  Users, 
-  UserPlus, 
-  Shield, 
-  Mail, 
-  MoreHorizontal,
-  Search,
-  CheckCircle2,
-  Clock,
-  ShieldAlert,
-  Key,
-  Filter,
-  ArrowRight
-} from "lucide-react";
-import { Button, Input, Badge } from "@/components/ui";
-import { motion } from "framer-motion";
+import { useMemo, useState } from "react";
+import Link from "next/link";
+import { useQuery } from "@tanstack/react-query";
+import { Users, UserPlus, Shield, Search, Loader2, KeyRound, Building2, ArrowUpRight } from "lucide-react";
+import { Badge, Button } from "@/components/ui";
+import { fetchOrganization } from "@/lib/api/organizations";
+import { fetchProjects } from "@/lib/api";
 import { cn } from "@/lib/utils";
 
-const USERS = [
-  { name: "Aryan", email: "aryan@acme.ai", role: "Principal Architect", status: "Active", lastSeen: "2h ago", avatar: "A" },
-  { name: "Sarah Jenkins", email: "sarah.j@acme.ai", role: "Solution Architect", status: "Active", lastSeen: "5m ago", avatar: "S" },
-  { name: "Michael Chen", email: "m.chen@acme.ai", role: "Security Reviewer", status: "Away", lastSeen: "1d ago", avatar: "M" },
-  { name: "David Ross", email: "d.ross@acme.ai", role: "Platform Lead", status: "Active", lastSeen: "1h ago", avatar: "D" },
-  { name: "Emma Wilson", email: "emma.w@acme.ai", role: "Compliance Officer", status: "Inactive", lastSeen: "1w ago", avatar: "E" },
-];
+const ROLE_DESCRIPTIONS: Record<string, string> = {
+  admin: "Full control of billing, members, providers, and projects.",
+  architect: "Can create projects, run pipelines, and manage providers.",
+  member: "Can create and edit projects and run pipelines.",
+  viewer: "Read-only access to projects, runs, and artifacts.",
+};
 
 export default function UserManagementPage() {
+  const [search, setSearch] = useState("");
+
+  const { data: organization, isLoading, isError, error } = useQuery({
+    queryKey: ["organization"],
+    queryFn: fetchOrganization,
+  });
+
+  const { data: projects = [] } = useQuery({
+    queryKey: ["projects"],
+    queryFn: fetchProjects,
+  });
+
+  const members = useMemo(() => organization?.users ?? [], [organization]);
+  const filtered = useMemo(
+    () =>
+      members.filter((member) =>
+        `${member.full_name} ${member.email} ${member.role}`.toLowerCase().includes(search.toLowerCase())
+      ),
+    [members, search]
+  );
+
+  const roles = useMemo(() => {
+    const counts: Record<string, number> = {};
+    for (const member of members) {
+      counts[member.role] = (counts[member.role] ?? 0) + 1;
+    }
+    return counts;
+  }, [members]);
+
+  if (isLoading) {
+    return (
+      <div className="flex flex-1 items-center justify-center">
+        <Loader2 className="h-6 w-6 animate-spin text-primary" />
+      </div>
+    );
+  }
+
   return (
-    <div className="flex-1 overflow-y-auto custom-scrollbar">
-      <div className="max-w-7xl mx-auto py-16 px-12 space-y-16">
-        {/* Header */}
-        <header className="flex items-end justify-between">
-          <div className="space-y-4">
-            <div className="flex items-center gap-2 text-primary font-bold tracking-widest text-[10px] uppercase">
-              <Shield className="h-3 w-3" />
-              Identity & Access Management
-            </div>
-            <h1 className="text-5xl font-black tracking-tight text-foreground uppercase">User <span className="text-secondary/40">Directory</span></h1>
-            <p className="text-xl text-secondary font-medium max-w-2xl">
-              Manage enterprise identities, roles, and granular access permissions across the Metis platform.
+    <div className="flex-1 overflow-y-auto bg-background custom-scrollbar">
+      <div className="mx-auto max-w-6xl space-y-6 px-5 py-8 lg:px-8">
+        <header className="flex flex-wrap items-end justify-between gap-4">
+          <div>
+            <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-secondary">
+              <Shield className="h-3.5 w-3.5" />
+              Identity & access
+            </p>
+            <h1 className="mt-1 text-2xl font-semibold tracking-tight text-foreground">
+              {organization?.name ?? "Organization"} directory
+            </h1>
+            <p className="mt-1 text-sm text-secondary">
+              {members.length} member{members.length === 1 ? "" : "s"} with access to {projects.length} project
+              {projects.length === 1 ? "" : "s"}.
             </p>
           </div>
-          <Button size="xl" className="rounded-2xl gap-3 shadow-xl shadow-primary/20">
-            <UserPlus className="h-5 w-5" />
-            Invite Member
+          <Button asChild className="gap-2">
+            <Link href="/settings/team">
+              <UserPlus className="h-4 w-4" />
+              Invite member
+            </Link>
           </Button>
         </header>
 
-        {/* Filters & Search */}
-        <div className="flex items-center justify-between gap-6 p-4 rounded-3xl bg-white dark:bg-white/[0.02] border border-border/40">
-          <div className="flex-1 relative">
-            <Search className="absolute left-4 top-1/2 -translate-y-1/2 h-4 w-4 text-secondary/40" />
-            <Input 
-              placeholder="Search by name, email, or role..." 
-              className="pl-12 h-12 bg-transparent border-transparent focus:ring-0 text-base" 
+        {isError && (
+          <div className="rounded-xl border border-red-500/20 bg-red-500/5 p-4 text-sm text-red-500">
+            {(error as Error)?.message || "Could not load organization members."}
+          </div>
+        )}
+
+        <div className="flex flex-wrap items-center gap-3">
+          <div className="relative max-w-sm flex-1">
+            <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-secondary/50" />
+            <input
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+              placeholder="Search by name, email, or role…"
+              className="h-9 w-full rounded-lg border border-border bg-surface pl-9 pr-3 text-sm text-foreground outline-none focus:border-primary focus:ring-2 focus:ring-primary/10"
             />
           </div>
-          <div className="flex items-center gap-3">
-            <Button variant="outline" className="h-12 px-6 rounded-2xl gap-2 font-bold border-border/40">
-              <Filter className="h-4 w-4" />
-              Filter
-            </Button>
-            <div className="w-px h-8 bg-border/40" />
-            <div className="flex items-center gap-2 px-4 py-2 rounded-xl bg-secondary/5 border border-border/40">
-              <span className="text-xs font-bold text-secondary">Total:</span>
-              <span className="text-sm font-black text-foreground">128 Members</span>
-            </div>
-          </div>
+          {Object.entries(roles).map(([role, count]) => (
+            <Badge key={role} className="border-border/60 px-2.5 py-1 text-[10px] uppercase tracking-wider">
+              {role} · {count}
+            </Badge>
+          ))}
         </div>
 
-        {/* User List */}
-        <div className="rounded-[2.5rem] bg-white dark:bg-white/[0.02] border border-border/40 overflow-hidden shadow-sm">
-          <table className="w-full text-left border-collapse">
-            <thead>
-              <tr className="border-b border-border/40 bg-secondary/5">
-                <th className="px-8 py-6 text-[10px] font-black uppercase tracking-widest text-secondary/40">Identity</th>
-                <th className="px-8 py-6 text-[10px] font-black uppercase tracking-widest text-secondary/40">Platform Role</th>
-                <th className="px-8 py-6 text-[10px] font-black uppercase tracking-widest text-secondary/40">Status</th>
-                <th className="px-8 py-6 text-[10px] font-black uppercase tracking-widest text-secondary/40">Last Presence</th>
-                <th className="px-8 py-6 text-[10px] font-black uppercase tracking-widest text-secondary/40"></th>
-              </tr>
-            </thead>
-            <tbody>
-              {USERS.map((user, i) => (
-                <tr key={i} className="border-b border-border/40 last:border-0 hover:bg-primary/[0.01] transition-colors group">
-                  <td className="px-8 py-8">
-                    <div className="flex items-center gap-4">
-                      <div className="h-12 w-12 rounded-2xl bg-primary/10 flex items-center justify-center font-black text-primary text-lg group-hover:scale-110 transition-transform">
-                        {user.avatar}
-                      </div>
-                      <div className="space-y-1">
-                        <p className="text-base font-black text-foreground">{user.name}</p>
-                        <p className="text-xs font-bold text-secondary/40">{user.email}</p>
-                      </div>
-                    </div>
-                  </td>
-                  <td className="px-8 py-8">
-                    <div className="flex items-center gap-2">
-                      <Shield className="h-3.5 w-3.5 text-primary/40" />
-                      <span className="text-sm font-bold text-secondary">{user.role}</span>
-                    </div>
-                  </td>
-                  <td className="px-8 py-8">
-                    <Badge 
-                      tone={user.status === "Active" ? "olive" : user.status === "Away" ? "warm" : "default"}
-                      className="px-3 py-1 rounded-full text-[9px] font-black tracking-widest uppercase"
-                    >
-                      {user.status}
-                    </Badge>
-                  </td>
-                  <td className="px-8 py-8 text-sm font-bold text-secondary/60 tabular-nums">
-                    {user.lastSeen}
-                  </td>
-                  <td className="px-8 py-8 text-right">
-                    <button className="p-2 rounded-xl hover:bg-secondary/10 transition-colors">
-                      <MoreHorizontal className="h-5 w-5 text-secondary/40" />
-                    </button>
-                  </td>
+        <section className="overflow-hidden rounded-xl border border-border bg-surface">
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-sm">
+              <thead className="border-b border-border/60 bg-secondary/5 text-[10px] uppercase tracking-wider text-secondary">
+                <tr>
+                  <th className="px-4 py-3 font-semibold">Member</th>
+                  <th className="px-4 py-3 font-semibold">Role</th>
+                  <th className="px-4 py-3 font-semibold">Organization</th>
+                  <th className="px-4 py-3 font-semibold">Joined</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-
-        {/* RBAC Overview */}
-        <section className="grid grid-cols-12 gap-12">
-          <div className="col-span-8 p-12 rounded-[2.5rem] bg-primary/[0.03] border border-primary/20 space-y-8 relative overflow-hidden">
-            <div className="space-y-2 relative z-10">
-              <h3 className="text-2xl font-black tracking-tight text-foreground uppercase italic">Security <span className="text-primary">Policy</span></h3>
-              <p className="text-lg text-secondary font-medium leading-relaxed max-w-xl">
-                Automatic Role-Based Access Control (RBAC) is enforced by the Metis Auth Service for all enterprise tenants.
-              </p>
-            </div>
-            
-            <div className="grid grid-cols-2 gap-6 relative z-10">
-              <PolicyCard icon={Key} title="MFA Enforced" desc="All privileged accounts require hardware-backed authentication." />
-              <PolicyCard icon={ShieldAlert} title="Audit Logging" desc="Every architectural decision is immutable and cryptographically signed." />
-            </div>
-
-            <div className="absolute -bottom-20 -right-20 w-64 h-64 bg-primary/10 blur-[80px] rounded-full" />
-          </div>
-
-          <div className="col-span-4 p-12 rounded-[2.5rem] bg-white dark:bg-white/[0.02] border border-border/40 space-y-8">
-            <div className="space-y-1">
-              <h4 className="text-[10px] font-black uppercase tracking-widest text-secondary/40">Quick Actions</h4>
-              <p className="text-sm font-bold text-foreground">Security Review</p>
-            </div>
-            <div className="space-y-4">
-              <Button variant="outline" className="w-full justify-between rounded-2xl h-14 px-6 font-bold border-border/40 group">
-                Review Permissions
-                <ArrowRight className="h-4 w-4 group-hover:translate-x-1 transition-transform" />
-              </Button>
-              <Button variant="outline" className="w-full justify-between rounded-2xl h-14 px-6 font-bold border-border/40 group">
-                Audit Trail
-                <ArrowRight className="h-4 w-4 group-hover:translate-x-1 transition-transform" />
-              </Button>
-            </div>
+              </thead>
+              <tbody className="divide-y divide-border/50">
+                {filtered.length === 0 ? (
+                  <tr>
+                    <td colSpan={4} className="px-4 py-12 text-center text-sm text-secondary">
+                      {search ? "No members match your search." : "No members in this organization."}
+                    </td>
+                  </tr>
+                ) : (
+                  filtered.map((member) => (
+                    <tr key={member.id} className="transition-colors hover:bg-secondary/5">
+                      <td className="px-4 py-3">
+                        <div className="flex items-center gap-3">
+                          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-xs font-semibold text-primary">
+                            {member.full_name.charAt(0).toUpperCase()}
+                          </div>
+                          <div className="min-w-0">
+                            <p className="truncate font-medium text-foreground">{member.full_name}</p>
+                            <p className="truncate text-xs text-secondary">{member.email}</p>
+                          </div>
+                        </div>
+                      </td>
+                      <td className="px-4 py-3">
+                        <div className="space-y-1">
+                          <Badge tone={member.role === "admin" ? "warm" : "primary"} className="text-[10px] uppercase">
+                            {member.role}
+                          </Badge>
+                          <p className="max-w-xs text-xs text-secondary">
+                            {ROLE_DESCRIPTIONS[member.role] ?? "Organization member."}
+                          </p>
+                        </div>
+                      </td>
+                      <td className="px-4 py-3 text-xs text-secondary">
+                        <span className="inline-flex items-center gap-1.5">
+                          <Building2 className="h-3.5 w-3.5" />
+                          {organization?.name}
+                        </span>
+                      </td>
+                      <td className="px-4 py-3 text-xs text-secondary">
+                        {new Date(member.created_at).toLocaleDateString(undefined, {
+                          year: "numeric",
+                          month: "short",
+                          day: "numeric",
+                        })}
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
           </div>
         </section>
-      </div>
-    </div>
-  );
-}
 
-function PolicyCard({ icon: Icon, title, desc }: any) {
-  return (
-    <div className="p-6 rounded-3xl bg-white dark:bg-white/5 border border-white/10 space-y-4">
-      <div className="p-3 rounded-2xl bg-primary/10 w-fit">
-        <Icon className="h-5 w-5 text-primary" />
-      </div>
-      <div className="space-y-1">
-        <h4 className="text-base font-black text-foreground">{title}</h4>
-        <p className="text-xs text-secondary/60 font-medium leading-relaxed">{desc}</p>
+        <section className="grid gap-4 md:grid-cols-2">
+          <div className="rounded-xl border border-border bg-surface p-5">
+            <div className="flex items-center gap-2 text-primary">
+              <KeyRound className="h-4 w-4" />
+              <h2 className="text-sm font-semibold text-foreground">Access control</h2>
+            </div>
+            <p className="mt-2 text-sm leading-relaxed text-secondary">
+              Requests are authorized with organization-scoped JWT sessions. Admin-only actions such as member
+              management, provider removal, and benchmark runs are enforced by the API, not just hidden in the UI.
+            </p>
+            <Link href="/settings/team" className="mt-3 inline-flex items-center gap-1 text-sm font-medium text-primary hover:underline">
+              Manage members and roles <ArrowUpRight className="h-3.5 w-3.5" />
+            </Link>
+          </div>
+
+          <div className="rounded-xl border border-border bg-surface p-5">
+            <div className="flex items-center gap-2 text-primary">
+              <Users className="h-4 w-4" />
+              <h2 className="text-sm font-semibold text-foreground">Planned seats</h2>
+            </div>
+            <p className="mt-2 text-sm leading-relaxed text-secondary">
+              Seat limits depend on your subscription tier. The team page shows the enforced limit reported by the
+              API for this organization.
+            </p>
+            <Link href="/pricing" className="mt-3 inline-flex items-center gap-1 text-sm font-medium text-primary hover:underline">
+              Compare plans <ArrowUpRight className="h-3.5 w-3.5" />
+            </Link>
+          </div>
+        </section>
       </div>
     </div>
   );

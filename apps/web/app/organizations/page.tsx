@@ -163,6 +163,9 @@ export default function OrganizationsPage() {
                 <h2 className="text-sm font-semibold text-foreground">Governance</h2>
               </div>
               <div className="space-y-2 text-sm">
+                <Link href="/reviews/dashboard" className="block text-secondary hover:text-primary">
+                  Governance dashboard
+                </Link>
                 <Link href="/settings/team" className="block text-secondary hover:text-primary">
                   Invite and manage members
                 </Link>

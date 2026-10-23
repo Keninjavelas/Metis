@@ -23,6 +23,7 @@ import {
   triggerGuardianRunNow,
 } from "@/lib/api/guardian";
 import { Button, Input, Badge } from "@/components/ui";
+import { cn } from "@/lib/utils";
 
 export default function GuardianSettingsPage() {
   const queryClient = useQueryClient();
@@ -89,7 +90,7 @@ export default function GuardianSettingsPage() {
   };
 
   return (
-    <div className="flex h-screen overflow-hidden bg-background">
+    <div className="flex flex-1 overflow-hidden bg-background">
       <div className="flex-1 overflow-y-auto px-6 sm:px-12 py-10">
         <div className="max-w-4xl mx-auto space-y-8">
           
@@ -98,9 +99,12 @@ export default function GuardianSettingsPage() {
             <div>
               <div className="flex items-center gap-3">
                 <h1 className="text-3xl font-bold tracking-tight text-foreground">Guardian Configuration</h1>
-                <Badge tone="olive" className="normal-case inline-flex items-center gap-1">
-                  <ShieldCheck className="h-3.5 w-3.5 text-green-500" />
-                  ACTIVE MONITORING
+                <Badge
+                  tone={settings?.frequency === "manual" ? "default" : settings ? "olive" : "default"}
+                  className="normal-case inline-flex items-center gap-1"
+                >
+                  <ShieldCheck className="h-3.5 w-3.5" />
+                  {settings ? `${settings.frequency.toUpperCase()} SCHEDULE` : "NOT CONFIGURED"}
                 </Badge>
               </div>
               <p className="text-secondary text-sm mt-1">
@@ -122,6 +126,12 @@ export default function GuardianSettingsPage() {
             </Button>
           </div>
 
+          {isError && (
+            <div className="rounded-xl border border-red-500/20 bg-red-500/5 p-4 text-sm text-red-500">
+              Guardian settings could not be loaded for this organization.
+            </div>
+          )}
+
           {/* Current Guardian Status Banner */}
           <div className="rounded-xl border border-border/60 bg-card p-6 shadow-sm">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -134,15 +144,27 @@ export default function GuardianSettingsPage() {
                   <p className="text-xs text-secondary mt-0.5">
                     {settings?.last_run_at
                       ? `Last run: ${new Date(settings.last_run_at).toLocaleString()}`
-                      : "Last run: 2 hours ago."}
+                      : "This organization has not run a drift scan yet."}
                   </p>
                 </div>
               </div>
 
               <div className="flex items-center gap-3">
-                <span className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-semibold bg-green-500/10 text-green-600 border border-green-500/20">
-                  <span className="h-2 w-2 rounded-full bg-green-500 animate-pulse" />
-                  {settings?.last_status || "✅ No drift detected"}
+                <span
+                  className={cn(
+                    "inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-semibold border",
+                    settings?.last_status
+                      ? "bg-green-500/10 text-green-600 border-green-500/20"
+                      : "bg-secondary/10 text-secondary border-border"
+                  )}
+                >
+                  <span
+                    className={cn(
+                      "h-2 w-2 rounded-full",
+                      settings?.last_status ? "bg-green-500" : "bg-secondary/40"
+                    )}
+                  />
+                  {settings?.last_status || "No scan recorded"}
                 </span>
               </div>
             </div>

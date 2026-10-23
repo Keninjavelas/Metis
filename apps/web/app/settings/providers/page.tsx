@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { 
   Server, 
@@ -37,29 +37,10 @@ export default function ProvidersSettings() {
   });
 
   const [activeForm, setActiveForm] = useState<string | null>(null);
-  const [localStorageKeys, setLocalStorageKeys] = useState<Record<string, string>>({});
-
-  useEffect(() => {
-    if (typeof window !== "undefined") {
-      const savedKeys = {
-        openai: localStorage.getItem("metis_byok_openai") || "",
-        anthropic: localStorage.getItem("metis_byok_anthropic") || "",
-        gemini: localStorage.getItem("metis_byok_gemini") || "",
-      };
-      setLocalStorageKeys(savedKeys);
-    }
-  }, []);
 
   const saveMutation = useMutation({
     mutationFn: saveProvider,
-    onSuccess: (_, variables) => {
-      if (typeof window !== "undefined" && variables.api_key) {
-        localStorage.setItem(`metis_byok_${variables.provider_name}`, variables.api_key);
-        setLocalStorageKeys((prev) => ({
-          ...prev,
-          [variables.provider_name]: variables.api_key ?? "",
-        }));
-      }
+    onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["providers"] });
       setActiveForm(null);
       runTest();
@@ -94,14 +75,15 @@ export default function ProvidersSettings() {
   ];
 
   return (
-    <div className="flex h-screen overflow-hidden">
+    <div className="flex flex-1 flex-col overflow-y-auto xl:flex-row xl:overflow-hidden">
       {/* Center Column: Settings Workspace */}
-      <div className="flex-1 overflow-y-auto px-12 py-10">
-        <div className="max-w-3xl mx-auto space-y-10">
+      <div className="flex-1 overflow-y-auto px-5 py-8 lg:px-8">
+        <div className="max-w-3xl mx-auto space-y-8">
           <header className="space-y-2">
-            <h1 className="section-title text-4xl">AI Provider Settings</h1>
+            <h1 className="text-2xl font-semibold tracking-tight text-foreground">AI provider settings</h1>
             <p className="text-secondary leading-relaxed max-w-2xl">
-              Configure your Bring-Your-Own-Key (BYOK) providers. Metis encrypts your keys locally and uses them only for your session.
+              Configure your Bring-Your-Own-Key (BYOK) providers. Keys are encrypted at rest by the API and are
+              never stored in your browser.
             </p>
           </header>
 
@@ -224,20 +206,29 @@ export default function ProvidersSettings() {
       </div>
 
       {/* Right Column: Provider Health */}
-      <div className="w-[320px] border-l border-border bg-surface px-6 py-10 space-y-8 overflow-y-auto">
+      <div className="w-full border-t border-border bg-surface px-6 py-8 space-y-8 overflow-y-auto xl:w-[320px] xl:border-l xl:border-t-0">
         <section className="space-y-4">
           <h3 className="text-sm font-bold uppercase tracking-widest text-secondary">System Status</h3>
           <div className="p-4 rounded-xl bg-background border border-border space-y-4">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-medium text-secondary">Active Resolver</span>
+              <span className="text-xs font-medium text-secondary">Active resolver</span>
               <span className="text-xs font-bold text-foreground capitalize">
-                {testStatus?.provider_name || "Deterministic"}
+                {isTesting ? "Testing…" : testStatus?.provider_name || "Not tested"}
               </span>
             </div>
             <div className="flex items-center justify-between">
-              <span className="text-xs font-medium text-secondary">Gateway Health</span>
-              <Badge tone="olive">Operational</Badge>
+              <span className="text-xs font-medium text-secondary">Resolver status</span>
+              {testStatus?.status === "reachable" ? (
+                <Badge tone="olive">Reachable</Badge>
+              ) : testStatus?.status === "error" ? (
+                <Badge tone="warm">Error</Badge>
+              ) : (
+                <Badge>Not tested</Badge>
+              )}
             </div>
+            {testStatus?.detail && (
+              <p className="text-[11px] text-secondary">{testStatus.detail}</p>
+            )}
           </div>
           <Button 
             variant="secondary" 
@@ -256,7 +247,8 @@ export default function ProvidersSettings() {
             <h4 className="text-xs font-bold uppercase tracking-wider">Security Notice</h4>
           </div>
           <p className="text-xs text-secondary leading-relaxed">
-            API keys are AES-256 encrypted before storage. Metis never transmits keys to any server other than the designated AI provider endpoint.
+            API keys are encrypted at rest on the server and are never returned by the API. Metis only sends them to
+            the provider endpoint you configure.
           </p>
         </section>
       </div>

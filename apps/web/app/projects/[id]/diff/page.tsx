@@ -44,7 +44,7 @@ export default function ArchitectureDiffPage() {
     }
   }, [versions, fromId, toId, projectId, router]);
 
-  const { data: diffData, isLoading: diffLoading } = useQuery({
+  const { data: diffData, isLoading: diffLoading, isError: diffError } = useQuery({
     queryKey: ["workflow-diff", fromId, toId],
     queryFn: () => getWorkflowDiff(fromId!, toId!),
     enabled: !!fromId && !!toId,
@@ -71,6 +71,21 @@ export default function ArchitectureDiffPage() {
     );
   }
 
+  if (diffError) {
+    return (
+      <div className="flex-1 flex flex-col items-center justify-center p-8 space-y-4">
+        <GitMerge className="h-12 w-12 text-secondary/20" />
+        <h2 className="text-xl font-bold text-foreground">Diff Unavailable</h2>
+        <p className="text-secondary font-medium text-center">
+          The selected runs could not be compared. They may belong to different projects.
+        </p>
+        <Link href={`/projects/${projectId}`}>
+          <Button variant="outline" className="rounded-xl mt-4">Back to Project</Button>
+        </Link>
+      </div>
+    );
+  }
+
   if (!diffData) return null;
 
   const { diff, from_version, to_version } = diffData;
@@ -78,7 +93,7 @@ export default function ArchitectureDiffPage() {
   return (
     <div className="flex-1 overflow-y-auto custom-scrollbar">
       <div className="max-w-6xl mx-auto py-12 px-8 space-y-12">
-        <header className="flex items-end justify-between border-b border-border/40 pb-8">
+        <header className="flex flex-wrap items-end justify-between gap-4 border-b border-border/40 pb-8">
           <div className="space-y-4">
             <div className="flex items-center gap-3">
               <div className="p-2.5 rounded-xl bg-primary/10 text-primary">
@@ -95,9 +110,9 @@ export default function ArchitectureDiffPage() {
           </Link>
         </header>
 
-        <div className="grid grid-cols-12 gap-8">
+        <div className="grid gap-6 lg:grid-cols-12">
           {/* Left Column: Topology Changes */}
-          <div className="col-span-7 space-y-8">
+          <div className="space-y-8 lg:col-span-7">
             <section className="space-y-6">
               <h2 className="text-sm font-black uppercase tracking-[0.2em] text-secondary/40 flex items-center gap-2">
                 <Box className="h-4 w-4" /> Topology Changes
@@ -144,7 +159,7 @@ export default function ArchitectureDiffPage() {
           </div>
 
           {/* Right Column: Score Impacts */}
-          <div className="col-span-5 space-y-8">
+          <div className="space-y-8 lg:col-span-5">
             <section className="p-8 rounded-[2.5rem] bg-white dark:bg-white/[0.02] border border-border/40 space-y-6">
                <h2 className="text-sm font-black uppercase tracking-[0.2em] text-secondary/40 flex items-center gap-2 mb-6">
                 <Activity className="h-4 w-4" /> Score Impact

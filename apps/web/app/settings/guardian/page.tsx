@@ -89,6 +89,10 @@ export default function GuardianSettingsPage() {
     });
   };
 
+  const lastStatus = settings?.last_status;
+  const statusFailed = Boolean(lastStatus && /fail|error/i.test(lastStatus));
+  const hasRecordedRun = Boolean(settings?.last_run_at && lastStatus);
+
   return (
     <div className="flex flex-1 overflow-hidden bg-background">
       <div className="flex-1 overflow-y-auto px-6 sm:px-12 py-10">
@@ -153,18 +157,20 @@ export default function GuardianSettingsPage() {
                 <span
                   className={cn(
                     "inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-semibold border",
-                    settings?.last_status
-                      ? "bg-green-500/10 text-green-600 border-green-500/20"
-                      : "bg-secondary/10 text-secondary border-border"
+                    statusFailed
+                      ? "bg-red-500/10 text-red-600 border-red-500/20"
+                      : hasRecordedRun
+                        ? "bg-green-500/10 text-green-600 border-green-500/20"
+                        : "bg-secondary/10 text-secondary border-border"
                   )}
                 >
                   <span
                     className={cn(
                       "h-2 w-2 rounded-full",
-                      settings?.last_status ? "bg-green-500" : "bg-secondary/40"
+                      statusFailed ? "bg-red-500" : hasRecordedRun ? "bg-green-500" : "bg-secondary/40"
                     )}
                   />
-                  {settings?.last_status || "No scan recorded"}
+                  {lastStatus || "No scan recorded"}
                 </span>
               </div>
             </div>
@@ -177,7 +183,11 @@ export default function GuardianSettingsPage() {
                     : "bg-red-500/10 text-red-600 border border-red-500/20"
                 }`}
               >
-                <CheckCircle2 className="h-4 w-4 shrink-0" />
+                {runStatus.type === "success" ? (
+                  <CheckCircle2 className="h-4 w-4 shrink-0" />
+                ) : (
+                  <AlertCircle className="h-4 w-4 shrink-0" />
+                )}
                 {runStatus.message}
               </div>
             )}
@@ -305,7 +315,11 @@ export default function GuardianSettingsPage() {
                           : "bg-red-500/10 text-red-600 border border-red-500/20"
                       }`}
                     >
-                      <CheckCircle2 className="h-4 w-4 shrink-0" />
+                      {slackTestStatus.type === "success" ? (
+                        <CheckCircle2 className="h-4 w-4 shrink-0" />
+                      ) : (
+                        <AlertCircle className="h-4 w-4 shrink-0" />
+                      )}
                       {slackTestStatus.message}
                     </div>
                   )}
@@ -320,7 +334,13 @@ export default function GuardianSettingsPage() {
                     Settings saved successfully!
                   </p>
                 )}
-                {!saveMutation.isSuccess && <div />}
+                {saveMutation.isError && (
+                  <p className="text-xs text-red-600 font-semibold flex items-center gap-1.5">
+                    <AlertCircle className="h-4 w-4" />
+                    {(saveMutation.error as Error)?.message || "Could not save Guardian settings."}
+                  </p>
+                )}
+                {!saveMutation.isSuccess && !saveMutation.isError && <div />}
 
                 <Button
                   onClick={handleSave}

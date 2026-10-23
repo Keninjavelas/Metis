@@ -17,6 +17,16 @@ GUESTS = [
 ]
 
 def seed_guests():
+    from app.core.config import settings
+
+    if settings.app_env == "production" and os.getenv("SEED_DEMO_DATA", "").lower() not in {
+        "1",
+        "true",
+        "yes",
+    }:
+        print("Skipping demo seed: APP_ENV=production (set SEED_DEMO_DATA=true to override).")
+        return
+
     db = SessionLocal()
     
     print("Seeding Guest Organizations and Users...")

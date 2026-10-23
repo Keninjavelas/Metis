@@ -1,82 +1,85 @@
 """FastAPI dependencies: authentication, org scoping, audit context."""
 from __future__ import annotations
 
+from datetime import UTC, datetime
+
 from fastapi import Depends, HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
 
-from app.core.config import settings
 from app.db.session import get_db
-from app.models.entities import Organization, Project, User, UserRole, WorkflowRun
+from app.models.entities import Organization, Project, User, UserRole, UserSession, WorkflowRun
 from app.services.auth import decode_access_token
 
 bearer_scheme = HTTPBearer(auto_error=False)
 
 
-def get_current_user(
+def _as_utc(value: datetime) -> datetime:
+    return value if value.tzinfo else value.replace(tzinfo=UTC)
+
+
+def get_current_session(
     creds: HTTPAuthorizationCredentials | None = Depends(bearer_scheme),
     db: Session = Depends(get_db),
-) -> User:
-    """Resolve the authenticated user from a JWT bearer token.
-
-    For local development without auth configured, falls back to the first
-    active admin in the database. This preserves the existing demo flow.
-    """
-    if creds is not None and creds.scheme.lower() == "bearer" and creds.credentials:
-        payload = decode_access_token(creds.credentials)
-        if payload is None:
-            raise HTTPException(
-                status_code=status.HTTP_401_UNAUTHORIZED,
-                detail="Invalid or expired token.",
-                headers={"WWW-Authenticate": "Bearer"},
-            )
-        user = db.get(User, payload.get("sub"))
-        if user is None or not user.is_active:
-            raise HTTPException(
-                status_code=status.HTTP_401_UNAUTHORIZED,
-                detail="User not found or inactive.",
-            )
-        return user
-
-    # Dev fallback: only in development. In production, unauthenticated
-    # requests MUST receive a 401.
-    if settings.app_env != "development":
+) -> UserSession:
+    """Resolve and validate the server-side session behind a bearer token."""
+    if creds is None or creds.scheme.lower() != "bearer" or not creds.credentials:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Authentication required.",
             headers={"WWW-Authenticate": "Bearer"},
         )
-
-    user = db.scalar(
-        select(User)
-        .options(selectinload(User.organization))
-        .where(User.role == UserRole.ADMIN, User.is_active == True)
-        .order_by(User.created_at)
-    )
-    if user:
-        return user
-
-    # No users at all — bootstrap the system admin (mirrors old behavior)
-    org = db.scalar(select(Organization))
-    if not org:
-        org = Organization(name="Default Organization")
-        db.add(org)
+    payload = decode_access_token(creds.credentials)
+    if payload is None:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid or expired token.",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+    jti = payload.get("jti")
+    user_id = payload.get("sub")
+    if not jti or not user_id:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid token.",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+    session = db.scalar(select(UserSession).where(UserSession.token_jti == jti))
+    if session is None or session.user_id != user_id:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Session not found. Please sign in again.",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+    if not session.is_active or session.revoked_at is not None:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Session has been revoked.",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+    if _as_utc(session.expires_at) <= datetime.now(UTC):
+        session.is_active = False
         db.commit()
-        db.refresh(org)
-    from app.services.auth import hash_password
-    user = User(
-        email="admin@metis.local",
-        full_name="System Admin",
-        role=UserRole.ADMIN,
-        organization_id=org.id,
-        hashed_password=hash_password("ChangeMe123!"),
-        is_active=True,
-        email_verified=True,
-    )
-    db.add(user)
-    db.commit()
-    db.refresh(user)
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Session has expired.",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+    return session
+
+
+def get_current_user(
+    session: UserSession = Depends(get_current_session),
+    db: Session = Depends(get_db),
+) -> User:
+    """Resolve the authenticated user from a validated JWT session."""
+    user = db.get(User, session.user_id)
+    if user is None or not user.is_active:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="User not found or inactive.",
+        )
     return user
 
 

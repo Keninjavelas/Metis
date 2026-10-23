@@ -8,7 +8,7 @@ from sqlalchemy import select
 from app.core.config import settings
 from app.db.session import get_db
 from app.models.entities import Identity, Organization, User, UserRole
-from app.services.auth import create_access_token
+from app.services.auth import issue_session_token
 
 router = APIRouter(prefix="/auth/oauth", tags=["oauth"])
 
@@ -200,8 +200,14 @@ def _handle_oauth_login(db, provider: str, provider_user_id: str, email: str, na
         db.commit()
         db.refresh(user)
 
-    # 4. Generate JWT
-    access_token = create_access_token(user=user)
+    # 4. Generate JWT backed by a server-side session
+    client = request.client
+    access_token = issue_session_token(
+        db,
+        user=user,
+        ip_address=client.host if client else None,
+        user_agent=request.headers.get("user-agent"),
+    )
     
     # 5. Redirect back to frontend with token
     # In a real app, you'd use a short-lived auth code or secure HTTP-only cookie.

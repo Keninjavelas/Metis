@@ -11,22 +11,36 @@ import hashlib
 import hmac
 import secrets
 from datetime import UTC, datetime, timedelta
+from functools import lru_cache
 
 import bcrypt
 import jwt
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
-from app.models.entities import User
+from app.models.entities import User, UserSession
 
 # ------------------ JWT secret (dev-stable) ------------------
 
 _JWT_SECRET_FILE = ".metis_jwt_secret"
+_JWT_SECRET_MIN_LENGTH = 32
 
 
+@lru_cache(maxsize=1)
 def _load_or_create_jwt_secret() -> str:
     if settings.jwt_secret:
-        return settings.jwt_secret
+        secret = settings.jwt_secret.strip()
+        if settings.app_env == "production" and len(secret) < _JWT_SECRET_MIN_LENGTH:
+            raise RuntimeError(
+                f"JWT_SECRET must be at least {_JWT_SECRET_MIN_LENGTH} characters in production."
+            )
+        return secret
+    if settings.app_env == "production":
+        raise RuntimeError(
+            "JWT_SECRET is required in production. Set it to a random value of at least "
+            f"{_JWT_SECRET_MIN_LENGTH} characters."
+        )
     try:
         with open(_JWT_SECRET_FILE, encoding="utf-8") as fh:
             secret = fh.read().strip()
@@ -64,7 +78,7 @@ def verify_password(password: str, hashed: str | None) -> bool:
 
 # ------------------ JWT ------------------
 
-def create_access_token(*, user: User) -> str:
+def create_access_token(*, user: User, jti: str, expires_at: datetime) -> str:
     secret = _load_or_create_jwt_secret()
     now = datetime.now(UTC)
     payload = {
@@ -72,10 +86,57 @@ def create_access_token(*, user: User) -> str:
         "email": user.email,
         "role": user.role.value if hasattr(user.role, "value") else str(user.role),
         "org": user.organization_id,
+        "jti": jti,
         "iat": int(now.timestamp()),
-        "exp": int((now + timedelta(minutes=settings.jwt_access_token_minutes)).timestamp()),
+        "exp": int(expires_at.timestamp()),
     }
     return jwt.encode(payload, secret, algorithm=settings.jwt_algorithm)
+
+
+def issue_session_token(
+    db: Session,
+    *,
+    user: User,
+    ip_address: str | None = None,
+    user_agent: str | None = None,
+    device_info: str | None = None,
+) -> str:
+    """Create a server-side session record and return its signed JWT."""
+    now = datetime.now(UTC)
+    expires_at = now + timedelta(minutes=settings.jwt_access_token_minutes)
+    jti = secrets.token_urlsafe(24)
+    session = UserSession(
+        user_id=user.id,
+        token_jti=jti,
+        device_info=device_info or (user_agent[:255] if user_agent else None),
+        ip_address=ip_address,
+        user_agent=user_agent,
+        is_active=True,
+        created_at=now,
+        expires_at=expires_at,
+    )
+    db.add(session)
+    db.commit()
+    return create_access_token(user=user, jti=jti, expires_at=expires_at)
+
+
+def revoke_user_sessions(db: Session, *, user_id: str, except_jti: str | None = None) -> int:
+    query = select(UserSession).where(
+        UserSession.user_id == user_id,
+        UserSession.is_active == True,  # noqa: E712
+    )
+    sessions = db.scalars(query).all()
+    now = datetime.now(UTC)
+    revoked = 0
+    for session in sessions:
+        if except_jti and session.token_jti == except_jti:
+            continue
+        session.is_active = False
+        session.revoked_at = now
+        revoked += 1
+    if revoked:
+        db.commit()
+    return revoked
 
 
 def decode_access_token(token: str) -> dict | None:

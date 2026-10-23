@@ -175,16 +175,9 @@ def test_user_from_org_a_listing_only_sees_org_a_projects(client, seed):
     assert seed["project_b_id"] not in ids
 
 
-def test_unauthenticated_request_falls_back_to_first_admin(client, seed):
-    # In local-first mode (APP_ENV=development) without a Bearer header,
-    # the system admin fallback kicks in. In any other environment the
-    # endpoint correctly returns 401, so we skip the 200 assertion there.
-    from app.core.config import settings
+def test_unauthenticated_request_is_rejected(client, seed):
     response = client.get("/projects")
-    if settings.app_env == "development":
-        assert response.status_code == 200
-    else:
-        assert response.status_code == 401
+    assert response.status_code == 401
 
 
 # ------------------ Audit logging ------------------

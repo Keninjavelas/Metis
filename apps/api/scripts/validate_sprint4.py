@@ -166,8 +166,13 @@ def run_validation():
     db.add(user2)
     db.commit()
     
-    from app.services.auth import create_access_token
-    token2 = create_access_token(user=user2)
+    from app.services.auth import issue_session_token
+    token2 = issue_session_token(
+        db,
+        user=user2,
+        ip_address="127.0.0.1",
+        user_agent="validate_sprint4",
+    )
     
     s_res2 = client.post("/search/knowledge", json={"query": "PCI DSS", "top_k": 3}, headers={"Authorization": f"Bearer {token2}"})
     results2 = s_res2.json()["results"]

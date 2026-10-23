@@ -8,16 +8,17 @@ Designed to be safe for local-first use:
 """
 from __future__ import annotations
 
+import logging
 from datetime import UTC, datetime, timedelta
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from sqlalchemy import select
 
-from app.api.deps import get_current_user
+from app.api.deps import get_current_session, get_current_user
 from app.core.config import settings
 from app.db.session import get_db
-from app.models.entities import Organization, User, UserRole
+from app.models.entities import Organization, User, UserRole, UserSession
 from app.schemas.api import (
     EmailVerificationConfirm,
     LoginRequest,
@@ -30,20 +31,48 @@ from app.schemas.api import (
 )
 from app.services import audit
 from app.services.auth import (
-    create_access_token,
     generate_opaque_token,
     is_account_locked,
+    issue_session_token,
     register_failed_login,
     register_successful_login,
+    revoke_user_sessions,
     verify_opaque_token,
     verify_password,
 )
+from app.services.email import send_email
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
 
 def _maybe_get_request_user_id(request: Request) -> str | None:
     return None
+
+
+def _client_meta(request: Request) -> tuple[str | None, str | None]:
+    client = request.client
+    return (client.host if client else None, request.headers.get("user-agent"))
+
+
+def _verification_email_body(token: str) -> str:
+    link = f"{settings.frontend_url}/login/callback?verify={token}"
+    return (
+        "Welcome to Metis.\n\n"
+        f"Verify your email address by opening: {link}\n\n"
+        f"Or paste this token into the verification form: {token}\n"
+    )
+
+
+def _reset_email_body(token: str) -> str:
+    link = f"{settings.frontend_url}/login?reset={token}"
+    return (
+        "A password reset was requested for your Metis account.\n\n"
+        f"Reset your password here: {link}\n\n"
+        f"Or paste this token into the reset form: {token}\n\n"
+        "If you did not request this, you can ignore this message."
+    )
 
 
 # ------------------ Login ------------------
@@ -54,46 +83,19 @@ def login(
     request: Request,
     db=Depends(get_db),
 ):
-    # 👇 HARDCODED TEST USER: email: "a", password: "a"
-    if payload.email == "a" and payload.password == "a":
-        # Check if test user exists, create if not
-        test_user = db.scalar(select(User).where(User.email == "test@metis.local"))
-        if not test_user:
-            from app.services.auth import hash_password
-            # Create organization for test user
-            org = Organization(name="Test User Organization")
-            db.add(org)
-            db.flush()
-            
-            test_user = User(
-                email="test@metis.local",
-                full_name="Test User",
-                role=UserRole.ADMIN,
-                organization_id=org.id,
-                hashed_password=hash_password("a"),
-                is_active=True,
-                email_verified=True,
-            )
-            db.add(test_user)
-            db.commit()
-            db.refresh(test_user)
-        
-        # Proceed to login as test user
-        user = test_user
-    else:
-        # 👇 REGULAR USER LOGIN
-        user = db.scalar(select(User).where(User.email == payload.email))
-        if not user:
-            # Constant-time-ish: still hash to avoid timing oracle
-            from app.services.auth import hash_password
-            try:
-                verify_password(payload.password, hash_password("not-a-real-user"))
-            except Exception:
-                pass
-            raise HTTPException(
-                status_code=status.HTTP_401_UNAUTHORIZED,
-                detail="Invalid email or password.",
-            )
+    email = payload.email.strip().lower()
+    user = db.scalar(select(User).where(User.email == email))
+    if not user:
+        # Constant-time-ish: still hash to avoid timing oracle
+        from app.services.auth import hash_password
+        try:
+            verify_password(payload.password, hash_password("not-a-real-user"))
+        except Exception:
+            pass
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid email or password.",
+        )
     if not user.is_active:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
@@ -122,7 +124,13 @@ def login(
         )
 
     register_successful_login(db, user)
-    token = create_access_token(user=user)
+    client = request.client
+    token = issue_session_token(
+        db,
+        user=user,
+        ip_address=client.host if client else None,
+        user_agent=request.headers.get("user-agent"),
+    )
     audit.record(
         db,
         organization_id=user.organization_id,
@@ -136,6 +144,30 @@ def login(
     return TokenResponse(access_token=token, user=UserRead.model_validate(user))
 
 
+# ------------------ Logout ------------------
+
+@router.post("/logout", response_model=MessageResponse)
+def logout(
+    request: Request,
+    db=Depends(get_db),
+    session=Depends(get_current_session),
+    current_user: User = Depends(get_current_user),
+):
+    session.is_active = False
+    session.revoked_at = datetime.now(UTC)
+    audit.record(
+        db,
+        organization_id=current_user.organization_id,
+        actor=current_user,
+        action="auth.logout",
+        resource_type="user",
+        resource_id=current_user.id,
+        request=request,
+    )
+    db.commit()
+    return MessageResponse(message="Signed out.")
+
+
 # ------------------ Signup (self-service org + first admin) ------------------
 
 @router.post("/signup", response_model=TokenResponse, status_code=status.HTTP_201_CREATED)
@@ -144,20 +176,22 @@ def signup(
     request: Request,
     db=Depends(get_db),
 ):
-    existing = db.scalar(select(User).where(User.email == payload.email))
+    email = payload.email.strip().lower()
+    full_name = payload.full_name.strip()
+    existing = db.scalar(select(User).where(User.email == email))
     if existing:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Email already registered.",
         )
-    org = Organization(name=f"{payload.full_name}'s Organization")
+    org = Organization(name=f"{full_name}'s Organization")
     db.add(org)
     db.flush()
 
     from app.services.auth import hash_password
     user = User(
-        email=payload.email,
-        full_name=payload.full_name,
+        email=email,
+        full_name=full_name,
         role=UserRole.ADMIN,
         organization_id=org.id,
         hashed_password=hash_password(payload.password),
@@ -166,7 +200,7 @@ def signup(
     )
     db.add(user)
     db.flush()
-    _raw, hashed = generate_opaque_token()
+    raw_verification, hashed = generate_opaque_token()
     user.email_verification_token_hash = hashed
     user.email_verification_expires_at = datetime.now(UTC) + timedelta(
         minutes=settings.email_verification_token_minutes
@@ -191,10 +225,24 @@ def signup(
     )
     db.commit()
     db.refresh(user)
-    # In a real deployment, send the token via email. For local-first,
-    # we return it once in the audit log and not to the client. The user
-    # can request a new token via the resend endpoint.
-    return TokenResponse(access_token=create_access_token(user=user), user=UserRead.model_validate(user))
+    if not send_email(
+        to=user.email,
+        subject="Verify your Metis email address",
+        body=_verification_email_body(raw_verification),
+    ):
+        logger.info(
+            "Email verification token for %s (SMTP not configured): %s",
+            user.email,
+            raw_verification,
+        )
+    ip_address, user_agent = _client_meta(request)
+    token = issue_session_token(
+        db,
+        user=user,
+        ip_address=ip_address,
+        user_agent=user_agent,
+    )
+    return TokenResponse(access_token=token, user=UserRead.model_validate(user))
 
 
 # ------------------ Email verification ------------------
@@ -219,7 +267,9 @@ def verify_email(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Invalid or expired token.",
         )
-    if user.email_verification_expires_at and user.email_verification_expires_at < datetime.now(UTC):
+    if user.email_verification_expires_at and user.email_verification_expires_at.replace(
+        tzinfo=user.email_verification_expires_at.tzinfo or UTC
+    ) < datetime.now(UTC):
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Token has expired.",
@@ -251,9 +301,9 @@ def request_password_reset(
     """Always returns the same message regardless of whether the email is
     known, to avoid leaking which emails are registered.
     """
-    user = db.scalar(select(User).where(User.email == payload.email))
+    user = db.scalar(select(User).where(User.email == payload.email.strip().lower()))
     if user:
-        _raw, hashed = generate_opaque_token()
+        raw_reset, hashed = generate_opaque_token()
         user.password_reset_token_hash = hashed
         user.password_reset_expires_at = datetime.now(UTC) + timedelta(
             minutes=settings.password_reset_token_minutes
@@ -268,6 +318,16 @@ def request_password_reset(
             request=request,
         )
         db.commit()
+        if not send_email(
+            to=user.email,
+            subject="Reset your Metis password",
+            body=_reset_email_body(raw_reset),
+        ):
+            logger.info(
+                "Password reset token for %s (SMTP not configured): %s",
+                user.email,
+                raw_reset,
+            )
     return MessageResponse(
         message="If that email is registered, a reset link has been sent."
     )
@@ -291,7 +351,9 @@ def confirm_password_reset(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Invalid or expired token.",
         )
-    if candidate.password_reset_expires_at and candidate.password_reset_expires_at < datetime.now(UTC):
+    if candidate.password_reset_expires_at and candidate.password_reset_expires_at.replace(
+        tzinfo=candidate.password_reset_expires_at.tzinfo or UTC
+    ) < datetime.now(UTC):
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Token has expired.",
@@ -302,6 +364,8 @@ def confirm_password_reset(
     candidate.password_reset_expires_at = None
     candidate.failed_login_attempts = 0
     candidate.locked_until = None
+    revoked = revoke_user_sessions(db, user_id=candidate.id)
+    logger.info("Revoked %s sessions after password reset for %s", revoked, candidate.email)
     audit.record(
         db,
         organization_id=candidate.organization_id,
@@ -319,7 +383,7 @@ def confirm_password_reset(
 
 class PasswordChangeRequest(BaseModel):
     current_password: str
-    new_password: str
+    new_password: str = Field(min_length=8)
 
 
 @router.post("/password/change", response_model=MessageResponse)
@@ -328,6 +392,7 @@ def change_password(
     request: Request,
     db=Depends(get_db),
     current_user: User = Depends(get_current_user),
+    session: UserSession = Depends(get_current_session),
 ):
     """Change password for the currently authenticated user."""
     if not current_user.hashed_password or not verify_password(
@@ -339,6 +404,7 @@ def change_password(
         )
     from app.services.auth import hash_password
     current_user.hashed_password = hash_password(payload.new_password)
+    revoke_user_sessions(db, user_id=current_user.id, except_jti=session.token_jti)
     audit.record(
         db,
         organization_id=current_user.organization_id,

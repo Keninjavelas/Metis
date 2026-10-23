@@ -52,6 +52,14 @@ class Settings(BaseSettings):
     max_failed_login_attempts: int = 5
     account_lockout_minutes: int = 15
 
+    # ---- Transactional email (verification / password reset) ----
+    smtp_host: str | None = None
+    smtp_port: int = 587
+    smtp_username: str | None = None
+    smtp_password: str | None = None
+    smtp_from: str = "Metis <no-reply@metis.local>"
+    smtp_starttls: bool = True
+
     # ---- Upload limits (Phase A) ----
     max_upload_mb: int = 25
     allowed_upload_extensions: list[str] = Field(

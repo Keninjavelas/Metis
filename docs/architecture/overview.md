@@ -22,11 +22,11 @@ Metis is organized as a local-first monorepo with a Next.js frontend and a FastA
 
 ## The Spectacle Layer (User Experience)
 
-To transform the pipeline execution into an engaging experience, Metis employs a **Spectacle Layer** wrapped around the traditional 10-stage pipeline via the `StreamingOrchestrator`:
+To transform the pipeline execution into an engaging experience, Metis employs a **Spectacle Layer** wrapped around the traditional 11-stage pipeline via the `StreamingOrchestrator`:
 - **Live Streaming Brain**: Real-time server-sent events (SSE) stream the AI's thoughts and tokens directly to the UI, providing transparency and building trust.
 - **Virtual Boardroom Debate**: During the architecture stage, multiple AI personas (Architect, Security Officer, FinOps Analyst) are invoked to debate the architecture's constraints and trade-offs. Their raw, passionate arguments are streamed live before a neutral "Chairperson" synthesizes their outputs into a final architecture decision.
 - **Interactive Architecture Canvas**: The generated architecture is rendered as a dynamic, interactive React Flow canvas.
-- **Universal Launchpad**: Provides a zero-lock-in deploy button with a robust simulation fallback that safely streams mocked deployment logs for flawless demos.
+- **Universal Launchpad**: Runs the generated Terraform against AWS, and offers explicitly labelled simulation targets that never call a cloud API. A failed real apply is reported as a failure instead of being disguised as a simulation.
 
 ## Storage
 

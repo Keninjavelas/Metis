@@ -64,13 +64,10 @@ You can test-drive Metis immediately without setting up API keys or external ser
    docker compose up -d --build
    ```
 2. **Access the Web Dashboard**: Open `http://localhost:3000` in your browser.
-3. **Log in with the Quick Test User**:
-   - **Email**: `a`
-   - **Password**: `a`
-   - *(Or Guest Account: `guest@metis.local` / `metis-guest`)*
+3. **Log in**: click **Demo workspace**, or use the seeded guest account `guest@metis.local` / `metis-guest`.
 4. **Select a Demo Project**: Click on **SaaS Analytics Platform** or create a new project with a simple prompt like *"Build a high-availability e-commerce engine on AWS"*.
 5. **Watch the Boardroom**: Observe the Live Streaming Terminal as the Architect, Security Lead, and FinOps personas debate security bounds and cost trade-offs.
-6. **Interact & Deploy**: Explore the auto-generated Interactive Canvas, inspect cost estimates, and trigger a simulated universal cloud deployment.
+6. **Interact & Deploy**: Explore the auto-generated Interactive Canvas, inspect cost estimates, then run the generated Terraform against AWS or choose **Simulation Mode** for a clearly labelled, no-cloud rehearsal.
 
 ---
 
@@ -210,7 +207,7 @@ Metis is committed to open-source software. The core deterministic engine is fre
 
 > *"Stop paying for AI tokens. Pay for intelligence that prevents cloud disasters. From **$7/month**, with no hidden usage fees."*
 
-Learn more on the [`/pricing`](file:///c:/Users/aryan/OneDrive/Desktop/Metis/apps/web/app/pricing/page.tsx) page in the web dashboard.
+Learn more on the `/pricing` page in the web dashboard.
 
 ---
 
@@ -221,6 +218,7 @@ We welcome contributions from solution architects, DevOps engineers, and AI deve
 - 📖 **Documentation**: Explore `docs/architecture/overview.md` and `docs/pattern_library.md`.
 - 🛠️ **Contributing Guide**: Read [`CONTRIBUTING.md`](CONTRIBUTING.md) for environment setup and code guidelines.
 - 🧪 **7-Gate Test Suite**: Review [`GATE_REPORT.md`](GATE_REPORT.md) and run `pytest` in `apps/api`.
+- 🎭 **End-to-End Suite**: Run `npm run test:e2e` to exercise auth, demo login, hackathon replay, deploy simulation, and every top-level route in a real browser.
 - ⭐ **Support the Project**: Star us on GitHub to support open-source AI engineering infrastructure!
 
 ---

@@ -36,8 +36,13 @@ Last verified: August 13, 2026
 5. Set `NEXT_PUBLIC_API_BASE_URL` to the Render backend URL.
 6. Set `NEXT_PUBLIC_APP_URL` to the Vercel production URL or custom domain.
 7. Configure the Lemon Squeezy webhook URL to:
-   `https://<your-render-domain>/api/webhooks/lemonsqueezy`
-8. Run the production smoke test.
+   `https://<your-render-domain>/api/webhooks/lemonsqueezy` and subscribe it to
+   `order_created` plus the `subscription_*` events (at minimum created, updated,
+   cancelled, resumed, expired, paused, unpaused). Set the signing secret as
+   `LEMONSQUEEZY_WEBHOOK_SECRET`.
+8. Set `LEMONSQUEEZY_API_KEY`, `LEMONSQUEEZY_STORE_ID`, and the Pro/Team variant
+   IDs in Render, then build the frontend with `NEXT_PUBLIC_ENABLE_BILLING=true`.
+9. Run the production smoke test.
 
 ## Production smoke test
 

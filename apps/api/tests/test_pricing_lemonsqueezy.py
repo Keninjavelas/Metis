@@ -10,7 +10,7 @@ from app.api.deps import get_current_user
 from app.core.config import settings
 from app.db.session import get_db
 from app.main import app
-from app.models.entities import Organization, SubscriptionTier, User, UserRole
+from app.models.entities import SubscriptionTier, User, UserRole
 
 
 def create_test_user(db, org, role=UserRole.ADMIN):
@@ -74,16 +74,28 @@ def test_checkout_returns_lemon_squeezy_url(db, org, monkeypatch):
     monkeypatch.setattr(settings, "lemonsqueezy_store_id", "store-1")
     monkeypatch.setattr(settings, "lemonsqueezy_pro_variant_id", "variant-pro")
     monkeypatch.setattr(settings, "lemonsqueezy_team_variant_id", "variant-team")
+    monkeypatch.setattr(settings, "frontend_url", "https://metis.example")
 
     upstream = {"data": {"attributes": {"url": "https://checkout.example/pro"}}}
-    monkeypatch.setattr(
-        "app.api.routes.pricing.urllib.request.urlopen",
-        lambda request, timeout=10: io.BytesIO(json.dumps(upstream).encode("utf-8")),
-    )
+    captured = {}
+
+    def fake_urlopen(request, timeout=10):
+        captured["body"] = json.loads(request.data.decode("utf-8"))
+        return io.BytesIO(json.dumps(upstream).encode("utf-8"))
+
+    monkeypatch.setattr("app.api.routes.pricing.urllib.request.urlopen", fake_urlopen)
 
     response = client.get("/api/pricing/checkout?tier=pro")
     assert response.status_code == 200
     assert response.json()["checkout_url"] == "https://checkout.example/pro"
+
+    attributes = captured["body"]["data"]["attributes"]
+    assert attributes["product_options"]["redirect_url"] == (
+        "https://metis.example/settings/billing?checkout=success"
+    )
+    assert attributes["checkout_data"]["custom"]["organization_id"] == org.id
+    assert attributes["checkout_data"]["custom"]["tier"] == "pro"
+    assert captured["body"]["data"]["relationships"]["variant"]["data"]["id"] == "variant-pro"
 
     app.dependency_overrides.clear()
 
@@ -172,6 +184,121 @@ def test_signed_webhook_upgrades_and_expires(db, org, monkeypatch):
 
     db.refresh(org)
     assert org.subscription_tier == SubscriptionTier.STARTER
+
+    app.dependency_overrides.clear()
+
+
+def _post_webhook(client, payload, secret="whsec_test"):
+    body = json.dumps(payload).encode("utf-8")
+    return client.post(
+        "/api/webhooks/lemonsqueezy",
+        content=body,
+        headers={"Content-Type": "application/json", "X-Signature": _sign(body, secret)},
+    )
+
+
+def test_webhook_prefers_live_variant_over_stale_custom_data(db, org, monkeypatch):
+    app.dependency_overrides[get_db] = lambda: db
+    client = TestClient(app)
+
+    monkeypatch.setattr(settings, "lemonsqueezy_webhook_secret", "whsec_test")
+    monkeypatch.setattr(settings, "lemonsqueezy_pro_variant_id", "variant-pro")
+    monkeypatch.setattr(settings, "lemonsqueezy_team_variant_id", "variant-team")
+
+    payload = {
+        "meta": {
+            "event_name": "subscription_updated",
+            "custom_data": {"organization_id": org.id, "tier": "pro"},
+        },
+        "data": {"attributes": {"status": "active", "variant_id": "variant-team"}},
+    }
+    assert _post_webhook(client, payload).status_code == 200
+
+    db.refresh(org)
+    assert org.subscription_tier == SubscriptionTier.TEAM
+
+    app.dependency_overrides.clear()
+
+
+def test_webhook_paused_downgrades_and_unpaused_restores(db, org, monkeypatch):
+    app.dependency_overrides[get_db] = lambda: db
+    client = TestClient(app)
+
+    monkeypatch.setattr(settings, "lemonsqueezy_webhook_secret", "whsec_test")
+    monkeypatch.setattr(settings, "lemonsqueezy_pro_variant_id", "variant-pro")
+    monkeypatch.setattr(settings, "lemonsqueezy_team_variant_id", "variant-team")
+
+    org.subscription_tier = SubscriptionTier.TEAM
+    db.commit()
+
+    paused = {
+        "meta": {
+            "event_name": "subscription_paused",
+            "custom_data": {"organization_id": org.id, "tier": "team"},
+        },
+        "data": {"attributes": {"status": "paused", "variant_id": "variant-team"}},
+    }
+    assert _post_webhook(client, paused).status_code == 200
+    db.refresh(org)
+    assert org.subscription_tier == SubscriptionTier.STARTER
+
+    unpaused = {
+        "meta": {
+            "event_name": "subscription_unpaused",
+            "custom_data": {"organization_id": org.id},
+        },
+        "data": {"attributes": {"status": "active", "variant_id": "variant-team"}},
+    }
+    assert _post_webhook(client, unpaused).status_code == 200
+    db.refresh(org)
+    assert org.subscription_tier == SubscriptionTier.TEAM
+
+    app.dependency_overrides.clear()
+
+
+def test_webhook_unpaid_subscription_downgrades(db, org, monkeypatch):
+    app.dependency_overrides[get_db] = lambda: db
+    client = TestClient(app)
+
+    monkeypatch.setattr(settings, "lemonsqueezy_webhook_secret", "whsec_test")
+    monkeypatch.setattr(settings, "lemonsqueezy_team_variant_id", "variant-team")
+
+    org.subscription_tier = SubscriptionTier.TEAM
+    db.commit()
+
+    payload = {
+        "meta": {
+            "event_name": "subscription_updated",
+            "custom_data": {"organization_id": org.id, "tier": "team"},
+        },
+        "data": {"attributes": {"status": "unpaid", "variant_id": "variant-team"}},
+    }
+    assert _post_webhook(client, payload).status_code == 200
+
+    db.refresh(org)
+    assert org.subscription_tier == SubscriptionTier.STARTER
+
+    app.dependency_overrides.clear()
+
+
+def test_webhook_maps_order_variant_from_first_order_item(db, org, monkeypatch):
+    app.dependency_overrides[get_db] = lambda: db
+    client = TestClient(app)
+
+    monkeypatch.setattr(settings, "lemonsqueezy_webhook_secret", "whsec_test")
+    monkeypatch.setattr(settings, "lemonsqueezy_team_variant_id", "variant-team")
+
+    payload = {
+        "meta": {
+            "event_name": "order_created",
+            "custom_data": {"organization_id": org.id},
+        },
+        "data": {"attributes": {"first_order_item": {"variant_id": "variant-team"}}},
+    }
+    assert _post_webhook(client, payload).status_code == 200
+
+    db.refresh(org)
+    assert org.subscription_tier == SubscriptionTier.TEAM
 
     app.dependency_overrides.clear()
 

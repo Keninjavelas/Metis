@@ -46,6 +46,24 @@ demo accounts, then redeploy.
 Hackathon mode seeds a project into the signed-in demo organization and
 requires an Admin or Architect role.
 
+### Billing (Lemon Squeezy)
+
+Paid subscriptions use Lemon Squeezy hosted checkout. Set the API key, store
+ID, variant IDs, and webhook signing secret in the backend environment, then
+point the Lemon Squeezy webhook at
+`https://<api-host>/api/webhooks/lemonsqueezy` and subscribe it to the
+subscription and order events.
+
+- `FRONTEND_URL` is used as the checkout return URL, so it must be the public
+  origin. Buyers land on `/settings/billing?checkout=success`, where the UI
+  explains that the plan updates when the webhook arrives.
+- The webhook verifies `X-Signature` (HMAC-SHA256 of the raw body) and resolves
+  the plan from the live variant ID, falling back to checkout metadata.
+- Cancelled subscriptions keep paid access until `ends_at`; expired, paused, and
+  unpaid subscriptions return the organization to Starter limits.
+- Build the Vercel frontend with `NEXT_PUBLIC_ENABLE_BILLING=true`; without it
+  the UI labels checkout as unavailable even when the backend is configured.
+
 ### Health checks
 
 `GET /ready` returns 200 only when the database (and Redis, in `celery` mode)

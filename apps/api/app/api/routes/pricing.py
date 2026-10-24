@@ -66,7 +66,10 @@ def create_checkout_session(
                         "organization_id": current_user.organization_id,
                         "tier": normalized_tier,
                     },
-                }
+                },
+                "product_options": {
+                    "redirect_url": f"{settings.frontend_url.rstrip('/')}/settings/billing?checkout=success",
+                },
             },
             "relationships": {
                 "store": {
@@ -116,6 +119,26 @@ def create_checkout_session(
     return {"checkout_url": checkout_url, "tier": normalized_tier, "embed": True}
 
 
+def _tier_for_variant(variant_id: str | None) -> str | None:
+    variant = str(variant_id or "")
+    if not variant:
+        return None
+    if settings.lemonsqueezy_team_variant_id and variant == str(settings.lemonsqueezy_team_variant_id):
+        return SubscriptionTier.TEAM.value
+    if settings.lemonsqueezy_pro_variant_id and variant == str(settings.lemonsqueezy_pro_variant_id):
+        return SubscriptionTier.PRO.value
+    return None
+
+
+def _webhook_variant_id(data_attr: dict) -> str:
+    variant_id = data_attr.get("variant_id")
+    if not variant_id:
+        first_item = data_attr.get("first_order_item")
+        if isinstance(first_item, dict):
+            variant_id = first_item.get("variant_id")
+    return str(variant_id or "")
+
+
 @router.post("/webhooks/lemonsqueezy")
 async def lemonsqueezy_webhook(
     request: Request,
@@ -162,25 +185,40 @@ async def lemonsqueezy_webhook(
     custom_data = meta.get("custom_data", {})
     data_attr = payload.get("data", {}).get("attributes", {})
 
-    upgrade_events = {"order_created", "subscription_created", "subscription_resumed", "subscription_updated"}
-    downgrade_events = {"subscription_expired"}
-    if event_name not in upgrade_events | downgrade_events:
+    handled_events = {
+        "order_created",
+        "subscription_created",
+        "subscription_updated",
+        "subscription_resumed",
+        "subscription_unpaused",
+        "subscription_expired",
+        "subscription_paused",
+    }
+    if event_name not in handled_events:
         return {"status": "ignored", "event": event_name}
 
     org_id = custom_data.get("organization_id")
-    target_tier_str = custom_data.get("tier")
+    variant_id = _webhook_variant_id(data_attr)
+    subscription_status = str(data_attr.get("status") or "").lower()
 
-    if event_name in downgrade_events:
+    # Cancelled subscriptions keep access until ends_at, and past_due keeps it
+    # during dunning. Expired, paused, and unpaid subscriptions lose paid limits.
+    ends_paid_access = event_name in {"subscription_expired", "subscription_paused"} or (
+        event_name == "subscription_updated"
+        and subscription_status in {"paused", "unpaid", "expired"}
+    )
+    if ends_paid_access:
         target_tier_str = SubscriptionTier.STARTER.value
-    elif not target_tier_str:
-        variant_id = str(data_attr.get("variant_id", ""))
-        if settings.lemonsqueezy_team_variant_id and variant_id == str(settings.lemonsqueezy_team_variant_id):
-            target_tier_str = "team"
-        elif settings.lemonsqueezy_pro_variant_id and variant_id == str(settings.lemonsqueezy_pro_variant_id):
-            target_tier_str = "pro"
-        else:
-            logger.warning("Lemon Squeezy webhook does not map to a known tier: event=%s variant=%s", event_name, variant_id)
-            return {"status": "ignored", "event": event_name}
+    else:
+        target_tier_str = _tier_for_variant(variant_id) or custom_data.get("tier")
+
+    if not target_tier_str:
+        logger.warning(
+            "Lemon Squeezy webhook does not map to a known tier: event=%s variant=%s",
+            event_name,
+            variant_id,
+        )
+        return {"status": "ignored", "event": event_name}
 
     try:
         new_tier = SubscriptionTier(target_tier_str)

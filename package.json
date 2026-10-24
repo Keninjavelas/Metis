@@ -8,6 +8,7 @@
     "dev:web": "npm run dev --workspace web",
     "build:web": "npm run build --workspace web",
     "start:web": "npm run start --workspace web",
-    "lint:web": "npm run lint --workspace web"
+    "lint:web": "npm run lint --workspace web",
+    "test:e2e": "npm run test:e2e --workspace web"
   }
 }

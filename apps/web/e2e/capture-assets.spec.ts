@@ -9,6 +9,8 @@ const saveAsset = async (page: Page, name: string) => {
   await page.screenshot({ path: path.join(dir, `${name}.png`), fullPage: true });
 };
 
+test.skip(!process.env.CAPTURE_ASSETS, 'Set CAPTURE_ASSETS=1 to regenerate documentation screenshots.');
+
 test.describe('Documentation Assets Capture', () => {
   // Use a longer timeout for asset generation as things might need to load
   test.setTimeout(120000);

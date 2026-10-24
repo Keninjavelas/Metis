@@ -53,6 +53,8 @@ Thumbs.db
 scratch_*.py
 apps/api/scratch_*.py
 test-results/
+playwright-report/
+*.tsbuildinfo
 login_local.json
 token_local.txt
 

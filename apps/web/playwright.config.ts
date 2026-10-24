@@ -1,15 +1,25 @@
 import { defineConfig, devices } from '@playwright/test';
-import path from 'path';
+
+const isCI = Boolean(process.env.CI);
+const baseURL = process.env.E2E_BASE_URL ?? 'http://localhost:3000';
+const apiURL = process.env.E2E_API_URL ?? 'http://127.0.0.1:8000';
+const python = process.platform === 'win32' ? 'python' : 'python3';
+// Managed machines may already ship a Chromium build that cannot be downloaded
+// again through the local TLS proxy; point the suite at it when provided.
+const chromiumPath = process.env.PLAYWRIGHT_CHROMIUM_PATH;
 
 export default defineConfig({
-  testDir: './tests',
-  fullyParallel: true,
-  forbidOnly: !!process.env.CI,
-  retries: process.env.CI ? 2 : 0,
-  workers: process.env.CI ? 1 : undefined,
-  reporter: 'html',
+  testDir: './e2e',
+  outputDir: './test-results',
+  fullyParallel: false,
+  workers: 1,
+  forbidOnly: isCI,
+  retries: isCI ? 2 : 0,
+  timeout: 90_000,
+  expect: { timeout: 15_000 },
+  reporter: [['list'], ['html', { open: 'never', outputFolder: 'playwright-report' }]],
   use: {
-    baseURL: 'http://localhost:3000',
+    baseURL,
     trace: 'on-first-retry',
     screenshot: 'only-on-failure',
     video: 'retain-on-failure',
@@ -17,10 +27,28 @@ export default defineConfig({
   projects: [
     {
       name: 'chromium',
-      use: { 
+      use: {
         ...devices['Desktop Chrome'],
-        viewport: { width: 1920, height: 1080 },
+        viewport: { width: 1440, height: 900 },
+        launchOptions: chromiumPath ? { executablePath: chromiumPath } : {},
       },
     },
   ],
+  webServer: process.env.E2E_NO_SERVER
+    ? undefined
+    : [
+        {
+          command: isCI ? 'npm run build && npm run start' : 'npm run dev',
+          url: baseURL,
+          reuseExistingServer: !isCI,
+          timeout: 180_000,
+        },
+        {
+          command: `${python} -m scripts.e2e_server`,
+          cwd: '../api',
+          url: `${apiURL}/ready`,
+          reuseExistingServer: !isCI,
+          timeout: 120_000,
+        },
+      ],
 });

@@ -90,7 +90,7 @@ export function DeployPanel({ projectId, tfCode }: { projectId: string; tfCode?:
   const wasSimulated = deployLog.some(log => log.simulated);
 
   return (
-    <div className="panel p-6 space-y-6 bg-white dark:bg-white/[0.02]">
+    <div data-testid="deploy-panel" className="panel p-6 space-y-6 bg-white dark:bg-white/[0.02]">
       <div className="flex items-center gap-3 border-b border-border/40 pb-4">
         <Rocket className="h-5 w-5 text-primary" />
         <h3 className="text-sm font-black uppercase tracking-widest">Universal Launchpad</h3>
@@ -101,6 +101,7 @@ export function DeployPanel({ projectId, tfCode }: { projectId: string; tfCode?:
           <label className="text-[10px] font-black uppercase tracking-[0.2em] text-secondary/60">Target Environment</label>
           <div className="relative">
             <select 
+              data-testid="deploy-target"
               value={targetCloud} 
               onChange={(e) => setTargetCloud(e.target.value)}
               disabled={isDeploying}
@@ -121,6 +122,7 @@ export function DeployPanel({ projectId, tfCode }: { projectId: string; tfCode?:
 
         {!hasSuccessUrl ? (
           <Button 
+            data-testid="deploy-button"
             onClick={handleDeploy}
             disabled={isDeploying}
             className={cn(
@@ -144,6 +146,7 @@ export function DeployPanel({ projectId, tfCode }: { projectId: string; tfCode?:
           </Button>
         ) : (
           <Button 
+            data-testid="deploy-result-button"
             onClick={() => window.open(hasSuccessUrl, '_blank')}
             className="w-full rounded-xl gap-3 font-black uppercase tracking-widest text-xs h-14 bg-gradient-to-r from-green-500 to-emerald-600 text-white shadow-xl hover:scale-[1.02] transition-all"
           >

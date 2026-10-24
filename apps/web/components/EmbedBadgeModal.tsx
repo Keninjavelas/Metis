@@ -72,6 +72,7 @@ export function EmbedBadgeModal({ isOpen, onClose, projectId }: EmbedBadgeModalP
 
         <div className="rounded-xl border border-border/60 bg-slate-950 p-5 text-center">
           {canPreview ? (
+            /* eslint-disable-next-line @next/next/no-img-element -- The badge is a runtime-generated SVG served by the API. */
             <img src={badgePath} alt="Metis badge preview" className="mx-auto h-8" />
           ) : (
             <p className="text-xs text-secondary">Preview appears when a project is selected.</p>

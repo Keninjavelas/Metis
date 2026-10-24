@@ -298,6 +298,7 @@ function ArtifactPreview({ artifact, onOpen }: { artifact: Artifact; onOpen: () 
   if (state.kind === "image" && state.url) {
     return (
       <div className="flex h-full items-center justify-center overflow-auto p-4">
+        {/* eslint-disable-next-line @next/next/no-img-element -- Blob URLs cannot be routed through the Next.js image optimizer. */}
         <img src={state.url} alt={artifact.file_name} className="max-h-full max-w-full rounded-lg object-contain" />
       </div>
     );

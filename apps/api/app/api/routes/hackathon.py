@@ -9,7 +9,6 @@ from sqlalchemy.orm import Session
 from app.api.deps import get_current_user
 from app.db.session import get_db
 from app.models.entities import AgentOutput, Organization, Project, User, UserRole, WorkflowRun
-from app.services import entitlements
 from app.schemas.domain import (
     ADROutput,
     ArchitectureHealthScores,
@@ -29,6 +28,7 @@ from app.schemas.domain import (
     ThreatItem,
     ThreatModelOutput,
 )
+from app.services import entitlements
 from app.services.artifacts import ArtifactService, build_payload
 
 router = APIRouter(prefix="/api/hackathon", tags=["hackathon"])

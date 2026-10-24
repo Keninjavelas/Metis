@@ -31,7 +31,7 @@ def validate_jira_base_url(base_url: str) -> str:
     if parsed.path not in ("", "/"):
         raise ValueError("Jira base URL must not include a path.")
     try:
-        parsed.port
+        _ = parsed.port
     except ValueError as exc:
         raise ValueError("Jira base URL contains an invalid port.") from exc
 

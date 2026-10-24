@@ -123,7 +123,7 @@ def issue_session_token(
 def revoke_user_sessions(db: Session, *, user_id: str, except_jti: str | None = None) -> int:
     query = select(UserSession).where(
         UserSession.user_id == user_id,
-        UserSession.is_active == True,  # noqa: E712
+        UserSession.is_active == True,
     )
     sessions = db.scalars(query).all()
     now = datetime.now(UTC)

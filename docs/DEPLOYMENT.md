@@ -48,11 +48,42 @@ requires an Admin or Architect role.
 
 ### Billing (Lemon Squeezy)
 
-Paid subscriptions use Lemon Squeezy hosted checkout. Set the API key, store
-ID, variant IDs, and webhook signing secret in the backend environment, then
-point the Lemon Squeezy webhook at
-`https://<api-host>/api/webhooks/lemonsqueezy` and subscribe it to the
-subscription and order events.
+Paid subscriptions use Lemon Squeezy hosted checkout. The store bills in INR:
+Metis Pro is ₹665/month and Metis Team is ₹2,375/month.
+
+The current test-mode store (`506135`) uses:
+
+| Setting | Value |
+| --- | --- |
+| Pro product / variant | `1468748` / `2290546` |
+| Team product / variant | `1468960` / `2290857` |
+| Webhook | `145877` → `https://metis-api-jwos.onrender.com/api/webhooks/lemonsqueezy` |
+| Webhook events | `order_created`, `subscription_created`, `subscription_updated`, `subscription_resumed`, `subscription_unpaused`, `subscription_expired`, `subscription_paused` |
+
+Production backend values:
+
+```dotenv
+FRONTEND_URL=https://web-five-silk-59.vercel.app
+BACKEND_URL=https://metis-api-jwos.onrender.com
+ALLOWED_ORIGINS=https://web-five-silk-59.vercel.app
+LEMONSQUEEZY_API_KEY=<from Lemon Squeezy API settings>
+LEMONSQUEEZY_STORE_ID=506135
+LEMONSQUEEZY_PRO_PRODUCT_ID=1468748
+LEMONSQUEEZY_TEAM_PRODUCT_ID=1468960
+LEMONSQUEEZY_PRO_VARIANT_ID=2290546
+LEMONSQUEEZY_TEAM_VARIANT_ID=2290857
+LEMONSQUEEZY_WEBHOOK_SECRET=<webhook signing secret>
+```
+
+The API key and signing secret are secrets: set them in the Render dashboard
+(they stay `sync: false` in `render.yaml`) and never commit them. The store is
+in test mode until Lemon Squeezy approves activation and identity verification;
+test-mode checkouts render real hosted pages but do not move money. Switch the
+API key and variant IDs to their live-mode counterparts after approval.
+
+The backend must be publicly reachable for webhook deliveries. Point the
+Lemon Squeezy webhook at `https://<api-host>/api/webhooks/lemonsqueezy` and
+subscribe it to the subscription and order events.
 
 - `FRONTEND_URL` is used as the checkout return URL, so it must be the public
   origin. Buyers land on `/settings/billing?checkout=success`, where the UI
@@ -76,9 +107,9 @@ variables (redeploy after changing them, since Next.js inlines them):
 
 | Variable | Example |
 | --- | --- |
-| `NEXT_PUBLIC_API_BASE_URL` | `https://metis-api.onrender.com` |
-| `NEXT_PUBLIC_APP_URL` | `https://metis.vercel.app` |
-| `NEXT_PUBLIC_ENABLE_BILLING` | `true` only when Lemon Squeezy is configured |
+| `NEXT_PUBLIC_API_BASE_URL` | `https://metis-api-jwos.onrender.com` |
+| `NEXT_PUBLIC_APP_URL` | `https://web-five-silk-59.vercel.app` |
+| `NEXT_PUBLIC_ENABLE_BILLING` | `true` — the backend has Lemon Squeezy configured |
 
 `vercel.json` keeps the monorepo build pointed at `apps/web`.
 

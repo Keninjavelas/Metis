@@ -9,7 +9,11 @@ COPY apps/api/requirements.txt /tmp/requirements.txt
 RUN apt-get update \
     && apt-get install -y --no-install-recommends postgresql-client \
     && rm -rf /var/lib/apt/lists/*
-RUN pip install --no-cache-dir -r /tmp/requirements.txt
+# Optional build-only secret for networks that TLS-intercept package downloads.
+# It is mounted for this step only and never written into an image layer.
+RUN --mount=type=secret,id=corp_ca,required=false \
+    if [ -f /run/secrets/corp_ca ]; then export PIP_CERT=/run/secrets/corp_ca; fi \
+    && pip install --no-cache-dir -r /tmp/requirements.txt
 
 COPY . /app
 

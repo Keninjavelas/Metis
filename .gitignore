@@ -50,6 +50,7 @@ out/
 Thumbs.db
 
 # Local scratch / debug scripts
+scratch/
 scratch_*.py
 apps/api/scratch_*.py
 test-results/

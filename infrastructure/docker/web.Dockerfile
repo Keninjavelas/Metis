@@ -6,7 +6,11 @@ WORKDIR /app
 COPY package.json package-lock.json ./
 COPY apps/web/package.json ./apps/web/
 
-RUN npm ci
+# Optional build-only secret for networks that TLS-intercept package downloads.
+# It is mounted for this step only and never written into an image layer.
+RUN --mount=type=secret,id=corp_ca,required=false \
+    if [ -f /run/secrets/corp_ca ]; then export NODE_EXTRA_CA_CERTS=/run/secrets/corp_ca; fi \
+    && npm ci
 
 # Copy source
 COPY apps/web ./apps/web

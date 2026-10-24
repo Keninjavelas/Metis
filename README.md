@@ -63,6 +63,7 @@ You can test-drive Metis immediately without setting up API keys or external ser
    ```bash
    docker compose up -d --build
    ```
+   > If image builds fail with `CERTIFICATE_VERIFY_FAILED` or `UNABLE_TO_VERIFY_LEAF_SIGNATURE`, run `./scripts/build_docker.sh` first, then `docker compose up -d`.
 2. **Access the Web Dashboard**: Open `http://localhost:3000` in your browser.
 3. **Log in**: click **Demo workspace**, or use the seeded guest account `guest@metis.local` / `metis-guest`.
 4. **Select a Demo Project**: Click on **SaaS Analytics Platform** or create a new project with a simple prompt like *"Build a high-availability e-commerce engine on AWS"*.
@@ -129,7 +130,7 @@ Choose the setup path that best fits your environment:
 
 ### Path 1: Try the Live Demo (Instant)
 - **URL**: `http://localhost:3000`
-- **Credentials**: `a` / `a`
+- **Credentials**: click **Demo workspace**, or use `guest@metis.local` / `metis-guest`
 - Zero installation required when running docker compose or local dev setup.
 
 ### Path 2: Docker Compose (Recommended)
@@ -139,6 +140,12 @@ docker compose up -d --build
 ```
 - Web Application: `http://localhost:3000`
 - API Backend & Swagger Docs: `http://localhost:8000/docs`
+
+If your network intercepts TLS (antivirus SSL scanning or a corporate proxy), image builds fail certificate verification. Build through the helper, which forwards your host root CA as a build-only secret that never enters an image layer, then start the prebuilt images:
+```bash
+./scripts/build_docker.sh
+docker compose up -d
+```
 
 ### Path 3: Local CLI & Development Setup
 **1. Backend (FastAPI)**

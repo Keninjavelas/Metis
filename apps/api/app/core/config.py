@@ -52,6 +52,9 @@ class Settings(BaseSettings):
     minio_secure: bool = False
     workflow_execution_mode: str = "inline"
     provider_fallback: bool = True
+    # When true, deploys replay a labelled simulation instead of calling a
+    # cloud provider. Intended for demos and air-gapped environments.
+    simulation_mode_enabled: bool = False
     allowed_origins: list[str] = Field(default_factory=lambda: ["*"])
 
     # ---- Auth / JWT (Phase A) ----

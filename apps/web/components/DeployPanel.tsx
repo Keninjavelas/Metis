@@ -1,23 +1,24 @@
 'use client';
 
 import { useState, useRef, useEffect } from 'react';
-import { Rocket, Server, Cloud, Database, Box, Terminal, ExternalLink, CheckCircle2, ChevronDown } from 'lucide-react';
+import { Rocket, Server, Cloud, Database, Box, Terminal, ExternalLink, ChevronDown, FlaskConical } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui';
 import { authenticatedFetch } from '@/lib/api/client';
 
 const CLOUD_PROVIDERS = [
-  { value: 'aws', label: 'Amazon Web Services', icon: Cloud },
-  { value: 'azure', label: 'Microsoft Azure', icon: Server },
-  { value: 'gcp', label: 'Google Cloud Platform', icon: Database },
-  { value: 'kubernetes', label: 'Kubernetes Cluster', icon: Box },
-  { value: 'local', label: 'Local Docker Environment', icon: Terminal },
+  { value: 'aws', label: 'Amazon Web Services (real Terraform)', icon: Cloud },
+  { value: 'azure', label: 'Microsoft Azure (simulated)', icon: Server },
+  { value: 'gcp', label: 'Google Cloud Platform (simulated)', icon: Database },
+  { value: 'kubernetes', label: 'Kubernetes Cluster (simulated)', icon: Box },
+  { value: 'local', label: 'Local Docker Environment (simulated)', icon: Terminal },
+  { value: 'simulation', label: 'Simulation Mode (no cloud calls)', icon: FlaskConical },
 ];
 
 export function DeployPanel({ projectId, tfCode }: { projectId: string; tfCode?: string }) {
   const [targetCloud, setTargetCloud] = useState('aws');
   const [isDeploying, setIsDeploying] = useState(false);
-  const [deployLog, setDeployLog] = useState<{message: string, isSuccess?: boolean, url?: string}[]>([]);
+  const [deployLog, setDeployLog] = useState<{message: string, isSuccess?: boolean, url?: string, simulated?: boolean}[]>([]);
   const logEndRef = useRef<HTMLDivElement>(null);
 
   // Auto-scroll to bottom of logs
@@ -66,15 +67,12 @@ export function DeployPanel({ projectId, tfCode }: { projectId: string; tfCode?:
           if (line.startsWith('data: ')) {
             try {
               const data = JSON.parse(line.slice(6));
-              setDeployLog(prev => [...prev, { 
+              setDeployLog(prev => [...prev, {
                 message: data.message ?? data.content ?? 'Deployment update received.',
-                isSuccess: !!data.url, 
-                url: data.url 
+                isSuccess: !!data.url || data.type === 'complete',
+                url: data.url,
+                simulated: !!data.simulated,
               }]);
-              
-              if (data.url) {
-                setDeployLog(prev => [...prev, { message: '✅ SUCCESS! System is online.', isSuccess: true }]);
-              }
             } catch (e) {
               console.error('Failed to parse SSE line:', line);
             }
@@ -89,6 +87,7 @@ export function DeployPanel({ projectId, tfCode }: { projectId: string; tfCode?:
   };
 
   const hasSuccessUrl = deployLog.find(log => log.url)?.url;
+  const wasSimulated = deployLog.some(log => log.simulated);
 
   return (
     <div className="panel p-6 space-y-6 bg-white dark:bg-white/[0.02]">
@@ -113,6 +112,11 @@ export function DeployPanel({ projectId, tfCode }: { projectId: string; tfCode?:
             </select>
             <ChevronDown className="absolute right-4 top-1/2 -translate-y-1/2 h-4 w-4 text-secondary/60 pointer-events-none" />
           </div>
+          {targetCloud !== 'aws' && (
+            <p className="text-[11px] leading-relaxed text-amber-600 dark:text-amber-400">
+              Only AWS runs real Terraform. This target replays a clearly-labelled simulation and creates no cloud resources.
+            </p>
+          )}
         </div>
 
         {!hasSuccessUrl ? (
@@ -144,7 +148,7 @@ export function DeployPanel({ projectId, tfCode }: { projectId: string; tfCode?:
             className="w-full rounded-xl gap-3 font-black uppercase tracking-widest text-xs h-14 bg-gradient-to-r from-green-500 to-emerald-600 text-white shadow-xl hover:scale-[1.02] transition-all"
           >
             <ExternalLink className="h-4 w-4" />
-            View Live Application
+            {wasSimulated ? 'View Simulation Result' : 'View Live Application'}
           </Button>
         )}
       </div>

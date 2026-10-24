@@ -47,6 +47,21 @@ services:
         sync: false
       - key: TRUST_PROXY_HEADERS
         value: "true"
+      # Transactional email for verification and password resets. When
+      # SMTP_HOST is unset these messages are logged instead of sent, which is
+      # only appropriate for demos and local development.
+      - key: SMTP_HOST
+        sync: false
+      - key: SMTP_PORT
+        value: "587"
+      - key: SMTP_USERNAME
+        sync: false
+      - key: SMTP_PASSWORD
+        sync: false
+      - key: SMTP_FROM
+        sync: false
+      - key: SMTP_STARTTLS
+        value: "true"
       # Enables the seeded guest workspace used by the "Demo workspace" button.
       # Set to false for a private deployment with no demo accounts.
       - key: SEED_DEMO_DATA

@@ -34,14 +34,14 @@ const PLAN_COPY = [
   {
     tier: "pro",
     name: "Pro",
-    price: "$7",
+    price: "₹665",
     description: "For solo architects who need more projects and run history.",
     features: ["5 members", "100 projects", "100 runs per project", "Knowledge search"],
   },
   {
     tier: "team",
     name: "Team",
-    price: "$25",
+    price: "₹2,375",
     description: "For architecture teams that need shared capacity and governance.",
     features: ["15 members", "500 projects", "500 runs per project", "Governance reviews"],
   },

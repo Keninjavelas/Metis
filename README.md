@@ -207,12 +207,12 @@ Metis is committed to open-source software. The core deterministic engine is fre
 
 | Tier | Price | Highlights |
 | :--- | :--- | :--- |
-| **Free (Community)** | **$0 / month** | 10 Monte Carlo runs, manual Guardian drift check, local CLI, 1 seat. |
-| **Pro** | **$7 / month** ($5 annual) | Unlimited Monte Carlo, Daily Guardian, BYOK LLMs, 5 team seats. |
-| **Team** | **$25 / month** ($20 annual) | Realtime Hourly Guardian, Slack approval webhooks, 15 team seats. |
-| **Enterprise** | **$99 / month** ($60 annual) | Sentinel VPC Agent, SSO / SAML, continuous Guardian, 1h SLA, unlimited seats. |
+| **Free (Community)** | **₹0 / month** | 10 Monte Carlo runs, manual Guardian drift check, local CLI, 1 seat. |
+| **Pro** | **₹665 / month** | Unlimited Monte Carlo, Daily Guardian, BYOK LLMs, 5 team seats. |
+| **Team** | **₹2,375 / month** | Realtime Hourly Guardian, Slack approval webhooks, 15 team seats. |
+| **Enterprise** | **Custom** | Sentinel VPC Agent, SSO / SAML, continuous Guardian, custom SLA, unlimited seats. |
 
-> *"Stop paying for AI tokens. Pay for intelligence that prevents cloud disasters. From **$7/month**, with no hidden usage fees."*
+> *"Stop paying for AI tokens. Pay for intelligence that prevents cloud disasters. From **₹665/month**, with no hidden usage fees."*
 
 Learn more on the `/pricing` page in the web dashboard.
 

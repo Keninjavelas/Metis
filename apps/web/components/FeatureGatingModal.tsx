@@ -43,7 +43,7 @@ export function FeatureGatingModal({
 
         <div className="p-4 rounded-xl border border-primary/20 bg-primary/[0.04] space-y-2 text-xs">
           <p className="font-bold text-foreground flex items-center gap-1.5">
-            <Sparkles className="h-4 w-4 text-primary" /> What's included in Pro ($7/mo):
+            <Sparkles className="h-4 w-4 text-primary" /> What's included in Pro (₹665/mo):
           </p>
           <ul className="space-y-1.5 text-secondary pt-1">
             <li className="flex items-center gap-2">
@@ -67,7 +67,7 @@ export function FeatureGatingModal({
           </Button>
           <Link href="/pricing">
             <Button onClick={onClose} className="inline-flex items-center gap-2 font-bold">
-              <span>Upgrade for $7/mo</span>
+              <span>Upgrade for ₹665/mo</span>
               <ArrowRight className="h-4 w-4" />
             </Button>
           </Link>

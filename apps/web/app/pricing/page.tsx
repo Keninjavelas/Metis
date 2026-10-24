@@ -42,7 +42,7 @@ const PLANS: Plan[] = [
   {
     name: "Pro",
     tier: "pro",
-    price: "$7",
+    price: "₹665",
     period: "/month",
     description: "For solo architects and freelancers.",
     cta: "Upgrade to Pro",
@@ -59,7 +59,7 @@ const PLANS: Plan[] = [
   {
     name: "Team",
     tier: "team",
-    price: "$25",
+    price: "₹2,375",
     period: "/month",
     description: "For teams that need shared review and governance.",
     cta: "Upgrade to Team",
@@ -369,7 +369,7 @@ export default function PricingPage() {
           <h2 className="text-sm font-semibold text-foreground">How billing works</h2>
           <div className="mt-2 space-y-2 text-sm leading-relaxed text-secondary">
             <p>
-              Paid plans are billed monthly in USD through Lemon Squeezy. You can cancel from the billing portal, and
+              Paid plans are billed monthly in INR through Lemon Squeezy. You can cancel from the billing portal, and
               the workspace returns to the Starter limits at the end of the billing period.
             </p>
             <p>

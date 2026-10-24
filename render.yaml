@@ -2,17 +2,13 @@ services:
   - type: web
     name: metis-api
     runtime: docker
-    plan: starter
+    plan: free
     region: oregon
     dockerfilePath: ./infrastructure/docker/api.Dockerfile
     dockerContext: .
     healthCheckPath: /ready
     autoDeployTrigger: commit
     dockerCommand: sh -c "alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-10000}"
-    disk:
-      name: metis-data
-      mountPath: /var/data
-      sizeGB: 5
     envVars:
       - key: APP_ENV
         value: production
@@ -28,9 +24,9 @@ services:
       - key: ARTIFACT_STORAGE_MODE
         value: local
       - key: ARTIFACT_DIR
-        value: /var/data/artifacts
+        value: /tmp/metis-artifacts
       - key: BACKUP_DIR
-        value: /var/data/backups
+        value: /tmp/metis-backups
       - key: WORKFLOW_EXECUTION_MODE
         value: inline
       - key: LLM_PROVIDER
@@ -103,17 +99,15 @@ services:
 
   - type: keyvalue
     name: metis-cache
-    plan: starter
+    plan: free
     maxmemoryPolicy: allkeys-lru
-    persistenceMode: journal-snapshot
     ipAllowList: []
 
 databases:
   - name: metis-db
-    plan: basic-256mb
+    plan: free
     region: oregon
     postgresMajorVersion: "18"
     databaseName: metis
     user: metis
     ipAllowList: []
-    connectionPool: pgbouncer

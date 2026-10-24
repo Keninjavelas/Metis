@@ -35,6 +35,13 @@ then starts Uvicorn.
 `render.yaml` sets `TRUST_PROXY_HEADERS=true` and provisions managed Redis. Set
 the `sync: false` values in the Render dashboard before the first deploy.
 
+The blueprint currently requests Render's free plans so it can deploy on a Hobby
+workspace without a card. Free instances spin down after 15 minutes of idle
+traffic, Key Value is in-memory only, free PostgreSQL expires after 30 days,
+and `/tmp/metis-artifacts` plus `/tmp/metis-backups` are ephemeral. Upgrade the
+service, Key Value, and database plans (and restore a persistent disk) before
+relying on this for durable production data.
+
 ### Demo workspace
 
 The login page's **Demo workspace** button needs the seeded guest account. The

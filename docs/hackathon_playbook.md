@@ -29,7 +29,7 @@ This playbook is designed for the 5-minute final presentation stage. When you ar
 ### Step 5: The Universal Launchpad & Grand Finale (4:00 - 5:00)
 - **Action**: Stay in the **Artifacts** tab and scroll to the **Universal Launchpad** in the right-hand column. Choose **Simulation Mode (no cloud calls)** and click **Launch to Simulation Mode**.
 - **Talking Point**: Only AWS produces executable Terraform today; every other target replays a clearly labelled simulation, and the log lines are prefixed `[SIMULATION]`. That honesty is the point — no cloud credentials are used and no resources are created.
-- **Action**: When the run completes, click **View Simulation Result** (or **View Live Application** after a real AWS apply).
+- **Action**: When the run completes, click **View Simulation Result** (or **View Deployment Summary** after a real AWS apply).
 - **Impact**: The browser opens the **Success Screen**, displaying the final optimized cost and risk score. This is your "Ta-Da!" moment.
 
 ---

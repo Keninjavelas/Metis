@@ -151,7 +151,7 @@ export function DeployPanel({ projectId, tfCode }: { projectId: string; tfCode?:
             className="w-full rounded-xl gap-3 font-black uppercase tracking-widest text-xs h-14 bg-gradient-to-r from-green-500 to-emerald-600 text-white shadow-xl hover:scale-[1.02] transition-all"
           >
             <ExternalLink className="h-4 w-4" />
-            {wasSimulated ? 'View Simulation Result' : 'View Live Application'}
+            {wasSimulated ? 'View Simulation Result' : 'View Deployment Summary'}
           </Button>
         )}
       </div>

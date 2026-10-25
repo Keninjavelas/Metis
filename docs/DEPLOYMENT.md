@@ -1,16 +1,17 @@
 # Deployment Architecture
 
 Metis deploys as a Next.js frontend on Vercel and a FastAPI service on Render,
-with PostgreSQL provided either by Neon or by Render's managed Postgres.
-`render.yaml` is the source of truth for the API service; `railway.toml` is an
-alternative container target for the same image.
+with PostgreSQL hosted on Neon's free plan. Neon free projects do not expire;
+Render's free Postgres is deleted 30 days after creation, so it is only suitable
+for short-lived previews. `render.yaml` is the source of truth for the API
+service; `railway.toml` is an alternative container target for the same image.
 
 ```mermaid
 graph TD
     Developer[Developer / GitHub] -->|push main| Vercel[Vercel — Next.js]
     Developer -->|push main| Render[Render — FastAPI Docker service]
     Vercel -->|API requests| Render
-    Render --> Postgres[(PostgreSQL — Neon or Render)]
+    Render --> Postgres[(PostgreSQL — Neon free)]
 ```
 
 ## Backend (Render)
@@ -24,7 +25,7 @@ then starts Uvicorn.
 | Variable | Purpose |
 | --- | --- |
 | `APP_ENV` | Must be `production`. |
-| `DATABASE_URL` | PostgreSQL connection string (Neon or Render Postgres). |
+| `DATABASE_URL` | PostgreSQL connection string. Use a Neon free project (no expiry), direct endpoint, with `?sslmode=require`. |
 | `JWT_SECRET` | Stable signing secret; rotating it logs everyone out. |
 | `METIS_ENCRYPTION_KEY` | Fernet key for BYOK credentials. Required in production; rotating it makes stored keys unreadable. Generate with `python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"`. |
 | `FRONTEND_URL` | Public frontend origin, used for CORS and OAuth redirects. |
@@ -41,12 +42,43 @@ blueprint edits do not propagate to it. Keep its Dockerfile path
 (`infrastructure/docker/api.Dockerfile`), health check (`/ready`), and
 environment variables in sync manually.
 
-The blueprint currently requests Render's free plans so it can deploy on a Hobby
-workspace without a card. Free instances spin down after 15 minutes of idle
-traffic, Key Value is in-memory only, free PostgreSQL expires after 30 days,
-and `/tmp/metis-artifacts` plus `/tmp/metis-backups` are ephemeral. Upgrade the
-service, Key Value, and database plans (and restore a persistent disk) before
-relying on this for durable production data.
+### Database (Neon)
+
+Production uses the Neon free project `metis-prod-sg`
+(`morning-breeze-89645388`, `aws-ap-southeast-1` / Singapore), branch
+`br-orange-rain-a1ninhf0`, database `neondb`. `DATABASE_URL` is set directly on
+the Render service; the blueprint declares it as `sync: false`, so there is no
+Render database to provision or expire. Neon's free plan does not expire.
+
+Render's free Postgres (`metis-db`, created 2026-10-25) expires on
+**2026-11-24**. The API stopped using it on 2026-10-25; leave it in place until
+the Neon cutover has been stable for a few days, then delete it from the Render
+dashboard.
+
+To recreate this setup elsewhere:
+
+1. Create (or open) a Neon project in the same region as the API service
+   (Singapore for the live Render service). Keep the default branch and database.
+2. In **Connect**, copy the **direct** connection string — the host without
+   `-pooler` — and keep `?sslmode=require`. The pooled endpoint is meant for
+   serverless clients; the long-running Uvicorn process uses the direct one.
+3. Set `DATABASE_URL` on the Render service. The blueprint declares it as
+   `sync: false`, so there is no Render database to provision or expire.
+4. Redeploy. The image entrypoint runs `alembic upgrade head`, seeds the guest
+   workspace when `SEED_DEMO_DATA=true`, and starts Uvicorn.
+
+Neon's free plan is permanent (not a trial), with 1 GB of storage per project and
+a 6-hour restore history. Compute suspends after five minutes of inactivity; the
+first query wakes it in roughly a second. Six hours is not a disaster-recovery
+window, so keep logical dumps with `scripts/backup.py` for anything that matters.
+Migrations are additive and reversible; never point `alembic` at the wrong
+branch.
+
+The blueprint requests Render's free web and Key Value plans so it can deploy on
+a Hobby workspace without a card. Free web instances spin down after 15 minutes
+of idle traffic, Key Value is in-memory only, and `/tmp/metis-artifacts` plus
+`/tmp/metis-backups` are ephemeral. Upgrade the service and Key Value plans (and
+restore a persistent disk) before relying on this for durable production data.
 
 ### Demo workspace
 

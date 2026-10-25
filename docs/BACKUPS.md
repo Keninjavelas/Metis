@@ -20,9 +20,10 @@ The default `BACKUP_DIR` is `./data/backups`. Override with the `BACKUP_DIR`
 env var. The API container installs `postgresql-client`, so `pg_dump` is
 available inside the deployed image.
 
-For production PostgreSQL, Render's managed Postgres also offers platform
-backups on paid plans; verify the retention window in the Render dashboard.
-The script below is for self-managed snapshots on the service disk.
+For production PostgreSQL, the database is hosted on Neon. Its free plan keeps a
+6-hour restore history; verify the current window in the Neon console. Logical
+dumps from `scripts/backup.py` remain the portable backup and are the only copy
+you control, especially because free Render services lose `/tmp` on restart.
 
 ## Automated daily backup (cron)
 
@@ -51,12 +52,14 @@ For Docker deployments, add a sibling service to `docker-compose.yml`:
     restart: unless-stopped
 ```
 
-On Render, `BACKUP_DIR=/var/data/backups` writes to the mounted disk. Render
-does not schedule this script automatically; choose one of:
+On Render, `BACKUP_DIR=/tmp/metis-backups` is wiped whenever the free instance
+restarts, so upload dumps to external object storage (or move the API to a paid
+plan with a persistent disk) if the backup must survive. Render does not schedule
+this script automatically; choose one of:
 
-- a Render cron job that runs `python scripts/backup.py` on the same disk,
-- an external scheduler that triggers the job, or
-- Render's managed Postgres backups.
+- a Render cron job that writes to durable object storage,
+- an external scheduler that runs the job and uploads the dump, or
+- Neon's built-in restore window for routine recovery.
 
 ## Retention
 

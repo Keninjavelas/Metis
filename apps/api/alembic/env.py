@@ -8,7 +8,9 @@ from app.db.session import Base
 from app.models import entities  # noqa: F401
 
 config = context.config
-db_url = settings.database_url
+db_url = config.get_main_option("sqlalchemy.url") or settings.database_url
+if db_url == "OVERRIDDEN_BY_ENV_PY":
+    db_url = settings.database_url
 if db_url.startswith("postgresql://"):
     db_url = db_url.replace("postgresql://", "postgresql+psycopg://", 1)
 elif db_url.startswith("postgres://"):

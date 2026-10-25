@@ -94,7 +94,7 @@ export default function BenchmarksPage() {
   if (runsQuery.isError) {
     return (
       <div className="flex flex-1 items-center justify-center p-6">
-        <div className="max-w-md border border-primary/30 bg-primary/5 p-6 text-sm text-primary">
+        <div className="max-w-md rounded-2xl border border-primary/25 bg-primary/[0.04] p-6 text-sm text-primary shadow-card">
           {(runsQuery.error as Error)?.message || "Quality benchmarks require an admin session."}
         </div>
       </div>
@@ -112,7 +112,7 @@ export default function BenchmarksPage() {
           meta={stats.latest ? `Latest ${new Date(stats.latest).toLocaleDateString()}` : "No baseline yet"}
         />
 
-        <section className="grid grid-cols-2 gap-px border border-border bg-border lg:grid-cols-4">
+        <section className="grid grid-cols-2 gap-4 lg:grid-cols-4">
           <Stat
             label="Average score"
             value={stats.average == null ? "—" : `${Math.round(stats.average * 100)}%`}
@@ -128,36 +128,37 @@ export default function BenchmarksPage() {
           />
         </section>
 
-        <div className="grid gap-8 lg:grid-cols-3">
-          <section className="space-y-5 lg:col-span-2">
+        <div className="grid grid-cols-1 gap-8 lg:grid-cols-3">
+          <section className="min-w-0 space-y-5 lg:col-span-2">
             <SectionHeading index="01" title="Benchmark runs" meta="Newest first" />
 
-            <div className="overflow-x-auto border-y border-border">
+            {runs.length === 0 ? (
+              <div className="rounded-2xl border border-dashed border-border bg-surface/60 px-6 py-16 text-center">
+                <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-primary/10 text-primary">
+                  <Target className="h-5 w-5" />
+                </span>
+                <p className="mt-4 font-display text-2xl text-foreground">No runs on record.</p>
+                <p className="mx-auto mt-1.5 max-w-sm text-[13px] leading-relaxed text-secondary">
+                  Trigger a scenario to establish a baseline.
+                </p>
+              </div>
+            ) : (
+            <div className="overflow-x-auto rounded-2xl border border-border bg-surface shadow-card">
               <table className="w-full min-w-[680px] text-left text-sm">
-                <thead className="border-b border-border">
-                  <tr className="font-mono text-[9px] uppercase tracking-[0.16em] text-secondary">
-                    <th className="py-3 pr-4 font-normal">Scenario</th>
-                    <th className="px-4 py-3 font-normal">Provider</th>
-                    <th className="px-4 py-3 font-normal">Score</th>
-                    <th className="px-4 py-3 font-normal">Regression</th>
-                    <th className="px-4 py-3 font-normal">Date</th>
-                    <th className="py-3 pl-4" />
+                <thead className="border-b border-border bg-background/60">
+                  <tr className="text-[11px] font-medium uppercase tracking-[0.12em] text-secondary">
+                    <th className="py-3.5 pl-5 pr-4 font-medium">Scenario</th>
+                    <th className="px-4 py-3.5 font-medium">Provider</th>
+                    <th className="px-4 py-3.5 font-medium">Score</th>
+                    <th className="px-4 py-3.5 font-medium">Regression</th>
+                    <th className="px-4 py-3.5 font-medium">Date</th>
+                    <th className="py-3.5 pl-4 pr-5" />
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border">
-                  {runs.length === 0 ? (
-                    <tr>
-                      <td colSpan={6} className="px-4 py-16 text-center">
-                        <p className="font-display text-2xl text-foreground">No runs on record.</p>
-                        <p className="mt-1 text-sm text-secondary">
-                          Trigger a scenario to establish a baseline.
-                        </p>
-                      </td>
-                    </tr>
-                  ) : (
-                    runs.map((run) => (
-                      <tr key={run.id} className="transition-colors hover:bg-surface">
-                        <td className="py-4 pr-4 font-display text-lg leading-tight text-foreground">
+                  {runs.map((run) => (
+                      <tr key={run.id} className="transition-colors hover:bg-background/70">
+                        <td className="py-4 pl-5 pr-4 font-display text-lg leading-tight text-foreground">
                           {scenarioTitles.get(run.scenario_id) ?? run.scenario_id}
                         </td>
                         <td className="px-4 py-4">
@@ -180,24 +181,24 @@ export default function BenchmarksPage() {
                         <td className="px-4 py-4 font-mono text-2xs tabular-nums text-secondary">
                           {new Date(run.created_at).toLocaleDateString()}
                         </td>
-                        <td className="py-4 pl-4 text-right">
+                        <td className="py-4 pl-4 pr-5 text-right">
                           <button
                             onClick={() => setSelectedRun(run)}
-                            className="link-arrow text-primary"
+                            className="link-arrow rounded-full px-2 py-1 text-primary transition-colors hover:bg-primary/5"
                           >
                             Rubric
                           </button>
                         </td>
                       </tr>
-                    ))
-                  )}
+                    ))}
                 </tbody>
               </table>
             </div>
+            )}
           </section>
 
           <aside className="space-y-6">
-            <section className="border border-border bg-surface p-5">
+            <section className="rounded-2xl border border-border bg-surface p-5 shadow-card">
               <div className="flex items-center gap-2 border-b border-border pb-3">
                 <RefreshCcw className="h-4 w-4 text-primary" />
                 <h2 className="font-display text-2xl leading-none text-foreground">Trigger a run</h2>
@@ -211,11 +212,11 @@ export default function BenchmarksPage() {
                   <Loader2 className="h-3.5 w-3.5 animate-spin" /> Loading scenarios
                 </div>
               ) : scenarios.length === 0 ? (
-                <p className="mt-4 border border-dashed border-border px-3 py-4 text-xs text-secondary">
+                <p className="mt-4 rounded-xl border border-dashed border-border px-3 py-4 text-xs text-secondary">
                   No benchmark scenarios are available on this deployment.
                 </p>
               ) : (
-                <div className="mt-4 divide-y divide-border border-y border-border">
+                <div className="mt-2 divide-y divide-border/70">
                   {scenarios.map((scenario, index) => (
                     <button
                       key={scenario.id}
@@ -224,10 +225,10 @@ export default function BenchmarksPage() {
                         runMutation.mutate(scenario.id);
                       }}
                       disabled={runMutation.isPending}
-                      className="group flex w-full items-center justify-between gap-3 py-3 text-left transition-colors hover:text-primary disabled:cursor-not-allowed disabled:opacity-50"
+                      className="group -mx-2 flex w-full items-center justify-between gap-3 rounded-lg px-2 py-3 text-left transition-colors hover:bg-background/70 disabled:cursor-not-allowed disabled:opacity-50"
                     >
                       <span className="flex min-w-0 items-baseline gap-3">
-                        <span className="font-mono text-[9px] text-secondary/60">
+                        <span className="text-[11px] font-medium tabular-nums text-secondary/60">
                           {String(index + 1).padStart(2, "0")}
                         </span>
                         <span className="min-w-0">
@@ -261,7 +262,7 @@ export default function BenchmarksPage() {
               )}
             </section>
 
-            <section className="border border-border bg-surface p-5">
+            <section className="rounded-2xl border border-border bg-surface p-5 shadow-card">
               <div className="flex items-center gap-2 border-b border-border pb-3">
                 <Activity className="h-4 w-4 text-primary" />
                 <h2 className="font-display text-2xl leading-none text-foreground">The rubric</h2>
@@ -275,7 +276,7 @@ export default function BenchmarksPage() {
                   "Cost reasoning — cost model produced",
                 ].map((line, index) => (
                   <li key={line} className="flex gap-3 py-2.5 text-xs text-secondary">
-                    <span className="font-mono text-[9px] text-primary">{String(index + 1).padStart(2, "0")}</span>
+                    <span className="text-[11px] font-medium text-primary">{String(index + 1).padStart(2, "0")}</span>
                     {line}
                   </li>
                 ))}
@@ -286,8 +287,8 @@ export default function BenchmarksPage() {
       </div>
 
       {selectedRun && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm">
-          <div className="max-h-[85vh] w-full max-w-2xl overflow-y-auto border border-border bg-background p-6 shadow-2xl">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm">
+          <div className="max-h-[85vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-border bg-surface p-6 shadow-float">
             <div className="flex items-start justify-between gap-4 border-b border-border pb-4">
               <div>
                 <p className="font-mono text-2xs uppercase tracking-[0.18em] text-primary">Rubric / {selectedRun.provider}</p>
@@ -299,22 +300,22 @@ export default function BenchmarksPage() {
               </div>
               <button
                 onClick={() => setSelectedRun(null)}
-                className="font-mono text-2xs uppercase tracking-[0.14em] text-secondary transition-colors hover:text-foreground"
+                className="rounded-full border border-border bg-background px-3 py-1.5 font-mono text-2xs uppercase tracking-[0.14em] text-secondary transition-colors hover:border-foreground/20 hover:text-foreground"
               >
                 Close
               </button>
             </div>
 
-            <div className="mt-5 flex items-center justify-between border border-border bg-surface p-4">
+            <div className="mt-5 flex items-center justify-between rounded-xl border border-border bg-background p-4">
               <span className="font-mono text-2xs uppercase tracking-[0.16em] text-secondary">Total score</span>
               <span className={cn("stat-value text-4xl", scoreTone(selectedRun.total_score))}>
                 {Math.round(selectedRun.total_score * 100)}%
               </span>
             </div>
 
-            <div className="mt-5 divide-y divide-border border-y border-border">
+            <div className="mt-5 divide-y divide-border overflow-hidden rounded-xl border border-border">
               {Object.entries(selectedRun.scores ?? {}).map(([key, score]) => (
-                <div key={key} className="py-4">
+                <div key={key} className="px-4 py-4">
                   <div className="flex items-center justify-between">
                     <span className="font-display text-lg capitalize text-foreground">{key.replace(/_/g, " ")}</span>
                     <span className="font-mono text-xs tabular-nums text-foreground">
@@ -342,8 +343,13 @@ export default function BenchmarksPage() {
 
 function Stat({ label, value, tone, marked }: { label: string; value: string; tone?: string; marked?: boolean }) {
   return (
-    <div className={cn("min-w-0 bg-background p-5", marked && "border-l-2 border-l-primary")}>
-      <p className="font-mono text-2xs uppercase tracking-[0.18em] text-secondary">{label}</p>
+    <div
+      className={cn(
+        "min-w-0 rounded-2xl border bg-surface p-5 shadow-card",
+        marked ? "border-primary/25" : "border-border"
+      )}
+    >
+      <p className="text-[11px] font-medium uppercase tracking-[0.14em] text-secondary">{label}</p>
       <p className={cn("stat-value mt-3 text-3xl text-foreground", tone)}>{value}</p>
     </div>
   );

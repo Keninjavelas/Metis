@@ -42,8 +42,11 @@ export default function OrganizationsPage() {
 
   if (isLoading) {
     return (
-      <div className="flex flex-1 items-center justify-center">
-        <Loader2 className="h-6 w-6 animate-spin text-primary" />
+      <div className="flex flex-1 items-center justify-center bg-background">
+        <span className="flex items-center gap-2 text-[13px] text-secondary">
+          <Loader2 className="h-4 w-4 animate-spin text-primary" />
+          Loading organization
+        </span>
       </div>
     );
   }
@@ -67,39 +70,41 @@ export default function OrganizationsPage() {
           }
         />
 
-        <section className="grid grid-cols-2 gap-px border border-border bg-border lg:grid-cols-4">
+        <section className="grid grid-cols-2 gap-3 lg:grid-cols-4">
           {stats.map((stat) => (
-            <div key={stat.label} className="bg-background p-5">
+            <div key={stat.label} className="rounded-2xl border border-border bg-surface p-5 shadow-card">
               <div className="flex items-center justify-between">
-                <span className="font-mono text-2xs uppercase tracking-[0.18em] text-secondary">{stat.label}</span>
-                <stat.icon className="h-4 w-4 text-secondary/40" />
+                <span className="text-[12px] font-medium text-secondary">{stat.label}</span>
+                <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary/[0.07] text-primary">
+                  <stat.icon className="h-4 w-4" />
+                </span>
               </div>
-              <p className="stat-value mt-4 text-3xl text-foreground">{stat.value}</p>
+              <p className="stat-value mt-3 text-3xl text-foreground">{stat.value}</p>
             </div>
           ))}
         </section>
 
-        <div className="grid gap-8 lg:grid-cols-3">
-          <section className="space-y-5 lg:col-span-2">
+        <div className="grid grid-cols-1 gap-8 lg:grid-cols-3">
+          <section className="min-w-0 space-y-5 lg:col-span-2">
             <SectionHeading index="01" title="Projects" meta={`${projects.length} on file`} />
             {projects.length === 0 ? (
-              <div className="border border-dashed border-border px-6 py-12 text-center">
+              <div className="rounded-2xl border border-dashed border-border bg-surface/60 px-6 py-12 text-center">
                 <p className="font-display text-2xl text-foreground">Nothing on file yet.</p>
-                <p className="mt-1 text-sm text-secondary">No projects in this organization yet.</p>
+                <p className="mt-1 text-[13px] text-secondary">No projects in this organization yet.</p>
               </div>
             ) : (
-              <div className="divide-y divide-border border-y border-border">
+              <div className="space-y-2">
                 {projects.map((project) => {
                   const latestRun = project.workflow_runs?.[0];
                   return (
                     <Link
                       key={project.id}
                       href={`/projects/${project.id}${latestRun ? `?run=${latestRun.id}` : ""}`}
-                      className="group flex items-center gap-4 py-4 transition-colors hover:bg-surface"
+                      className="group flex items-center gap-4 rounded-xl border border-border bg-surface p-4 shadow-xs transition-all duration-200 hover:border-foreground/15 hover:shadow-card"
                     >
                       <div className="min-w-0 flex-1">
-                        <p className="truncate font-display text-xl leading-tight text-foreground">{project.name}</p>
-                        <p className="mt-1 truncate text-xs text-secondary">{project.description}</p>
+                        <p className="truncate font-display text-lg leading-tight text-foreground">{project.name}</p>
+                        <p className="mt-1 truncate text-[12px] text-secondary">{project.description}</p>
                       </div>
                       <div className="hidden items-center gap-1.5 sm:flex">
                         {(project.frameworks ?? []).slice(0, 3).map((framework) => (
@@ -112,7 +117,7 @@ export default function OrganizationsPage() {
                         <p className={cn("font-display text-xl tabular-nums leading-none", scoreColor(latestRun?.health_score))}>
                           {latestRun?.health_score ?? "—"}
                         </p>
-                        <p className="mt-1.5 font-mono text-[9px] uppercase tracking-[0.16em] text-secondary/60">
+                        <p className="mt-1.5 text-[10px] font-medium uppercase tracking-[0.08em] text-secondary/60">
                           Health
                         </p>
                       </div>
@@ -124,27 +129,27 @@ export default function OrganizationsPage() {
             )}
           </section>
 
-          <aside className="space-y-6">
-            <section className="border border-border bg-surface p-5">
+          <aside className="space-y-5">
+            <section className="rounded-2xl border border-border bg-surface p-5 shadow-card">
               <div className="flex items-baseline justify-between border-b border-border pb-3">
-                <h2 className="font-display text-2xl leading-none text-foreground">Members</h2>
-                <span className="font-mono text-2xs uppercase tracking-[0.16em] text-secondary">{members.length}</span>
+                <h2 className="font-display text-xl leading-none text-foreground">Members</h2>
+                <span className="rounded-full bg-background px-2 py-0.5 text-[11px] font-semibold text-secondary">{members.length}</span>
               </div>
               {members.length === 0 ? (
-                <p className="pt-4 text-sm text-secondary">No members found.</p>
+                <p className="pt-4 text-[13px] text-secondary">No members found.</p>
               ) : (
                 <div className="divide-y divide-border/70">
                   {members.map((member, index) => (
                     <div key={member.id} className="flex items-center gap-3 py-3">
-                      <div className="flex h-9 w-9 shrink-0 items-center justify-center border border-border bg-background font-display text-base text-primary">
+                      <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary/10 font-display text-base text-primary">
                         {member.full_name.charAt(0).toUpperCase()}
                       </div>
                       <div className="min-w-0 flex-1">
-                        <p className="truncate text-sm font-medium text-foreground">{member.full_name}</p>
-                        <p className="truncate text-xs text-secondary">{member.email}</p>
+                        <p className="truncate text-[13px] font-medium text-foreground">{member.full_name}</p>
+                        <p className="truncate text-[11px] text-secondary">{member.email}</p>
                       </div>
                       <span className="tag">{member.role}</span>
-                      <span className="hidden font-mono text-[9px] text-secondary/40 sm:inline">
+                      <span className="hidden text-[10px] font-medium text-secondary/50 sm:inline">
                         {String(index + 1).padStart(2, "0")}
                       </span>
                     </div>
@@ -153,10 +158,12 @@ export default function OrganizationsPage() {
               )}
             </section>
 
-            <section className="border border-border bg-surface p-5">
+            <section className="rounded-2xl border border-border bg-surface p-5 shadow-card">
               <div className="flex items-center gap-2 border-b border-border pb-3">
-                <ShieldCheck className="h-4 w-4 text-primary" />
-                <h2 className="font-display text-2xl leading-none text-foreground">Governance</h2>
+                <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                  <ShieldCheck className="h-3.5 w-3.5" />
+                </span>
+                <h2 className="font-display text-xl leading-none text-foreground">Governance</h2>
               </div>
               <div className="divide-y divide-border/70">
                 {[
@@ -169,10 +176,10 @@ export default function OrganizationsPage() {
                   <Link
                     key={item.href}
                     href={item.href}
-                    className="group flex items-center justify-between gap-3 py-3 text-sm text-secondary transition-colors hover:text-foreground"
+                    className="group flex items-center justify-between gap-3 py-3 text-[13px] text-secondary transition-colors hover:text-foreground"
                   >
                     <span className="flex items-baseline gap-3">
-                      <span className="font-mono text-[9px] text-primary">{String(index + 1).padStart(2, "0")}</span>
+                      <span className="text-[10px] font-medium text-primary">{String(index + 1).padStart(2, "0")}</span>
                       {item.label}
                     </span>
                     <ArrowUpRight className="h-3.5 w-3.5 text-secondary/40 transition-transform duration-300 group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-primary" />

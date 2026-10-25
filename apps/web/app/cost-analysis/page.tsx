@@ -110,8 +110,11 @@ export default function CostAnalysisPage() {
 
   if (isLoading) {
     return (
-      <div className="flex flex-1 items-center justify-center">
-        <Loader2 className="h-6 w-6 animate-spin text-primary" />
+      <div className="flex flex-1 items-center justify-center bg-background">
+        <span className="flex items-center gap-2 text-[13px] text-secondary">
+          <Loader2 className="h-4 w-4 animate-spin text-primary" />
+          Loading cost models
+        </span>
       </div>
     );
   }
@@ -127,7 +130,7 @@ export default function CostAnalysisPage() {
           meta={`${modeled} project${modeled === 1 ? "" : "s"} modeled`}
         />
 
-        <section className="grid grid-cols-2 gap-px border border-border bg-border lg:grid-cols-4">
+        <section className="grid grid-cols-2 gap-3 lg:grid-cols-4">
           <Stat label="Monthly total" value={`$${Math.round(totalMonthly).toLocaleString()}`} marked />
           <Stat label="Annual total" value={`$${Math.round(totalAnnual).toLocaleString()}`} />
           <Stat label="Projects modeled" value={`${modeled}`} />
@@ -137,56 +140,59 @@ export default function CostAnalysisPage() {
           />
         </section>
 
-        <div className="grid gap-8 lg:grid-cols-3">
-          <section className="space-y-5 lg:col-span-2">
+        <div className="grid grid-cols-1 gap-8 lg:grid-cols-3">
+          <section className="min-w-0 space-y-5 lg:col-span-2">
             <SectionHeading index="01" title="Portfolio ledger" meta="Monthly / annual" />
 
             <div className="relative max-w-sm">
-              <Search className="absolute left-0 top-1/2 h-4 w-4 -translate-y-1/2 text-secondary/50" />
+              <Search className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-secondary/50" />
               <input
                 value={search}
                 onChange={(event) => setSearch(event.target.value)}
                 placeholder="Search projects"
-                className="input-line pl-7"
+                aria-label="Search cost models by project"
+                className="h-10 w-full rounded-xl border border-border bg-surface pl-10 pr-3 text-[13px] text-foreground shadow-xs outline-none transition-all placeholder:text-secondary/45 focus:border-primary/50 focus:ring-4 focus:ring-primary/10"
               />
             </div>
 
             {filtered.length === 0 ? (
-              <div className="border border-dashed border-border px-6 py-16 text-center">
-                <DollarSign className="mx-auto h-6 w-6 text-secondary/40" />
-                <h2 className="mt-3 font-display text-2xl text-foreground">
+              <div className="rounded-2xl border border-dashed border-border bg-surface/60 px-6 py-16 text-center">
+                <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-primary/10 text-primary">
+                  <DollarSign className="h-5 w-5" />
+                </span>
+                <h2 className="mt-4 font-display text-2xl text-foreground">
                   {search ? "No matching projects." : "No cost models yet."}
                 </h2>
-                <p className="mt-1 text-sm text-secondary">
+                <p className="mx-auto mt-1.5 max-w-sm text-[13px] leading-relaxed text-secondary">
                   {search ? "Try a different search term." : "Run a project pipeline to generate cost estimates."}
                 </p>
               </div>
             ) : (
-              <div className="divide-y divide-border border-y border-border">
+              <div className="space-y-2">
                 {filtered.map((entry) => (
                   <Link
                     key={entry.projectId}
                     href={`/projects/${entry.projectId}?run=${entry.runId}&tab=cost`}
-                    className="group flex items-center gap-4 py-4 transition-colors hover:bg-surface"
+                    className="group flex items-center gap-4 rounded-xl border border-border bg-surface p-4 shadow-xs transition-all duration-200 hover:border-foreground/15 hover:shadow-card"
                   >
                     <div className="min-w-0 flex-1">
-                      <p className="truncate font-display text-xl leading-tight text-foreground">
+                      <p className="truncate font-display text-lg leading-tight text-foreground">
                         {entry.projectName}
                       </p>
-                      <p className="mt-1 truncate font-mono text-2xs uppercase tracking-[0.12em] text-secondary">
+                      <p className="mt-1 truncate text-[11px] font-medium text-secondary">
                         {entry.providers.map((provider) => provider.provider).join(" / ") || "No provider breakdown"}
                       </p>
                     </div>
                     <div className="shrink-0 text-right">
-                      <p className="font-mono text-sm tabular-nums text-foreground">
+                      <p className="text-sm font-semibold tabular-nums text-foreground">
                         ${Math.round(entry.monthly).toLocaleString()}
-                        <span className="text-2xs text-secondary">/mo</span>
+                        <span className="text-[10px] font-normal text-secondary">/mo</span>
                       </p>
-                      <p className="mt-0.5 font-mono text-2xs tabular-nums text-secondary/70">
+                      <p className="mt-0.5 text-[11px] tabular-nums text-secondary/70">
                         ${Math.round(entry.annual).toLocaleString()}/yr
                       </p>
                     </div>
-                    <div className="hidden w-20 shrink-0 text-right sm:block">
+                    <div className="hidden w-16 shrink-0 text-right sm:block">
                       <p
                         className={cn(
                           "font-display text-xl tabular-nums leading-none",
@@ -201,7 +207,7 @@ export default function CostAnalysisPage() {
                       >
                         {entry.costEfficiency ?? "—"}
                       </p>
-                      <p className="mt-1.5 font-mono text-[9px] uppercase tracking-[0.16em] text-secondary/60">
+                      <p className="mt-1.5 text-[10px] font-medium uppercase tracking-[0.08em] text-secondary/60">
                         Efficiency
                       </p>
                     </div>
@@ -212,24 +218,24 @@ export default function CostAnalysisPage() {
             )}
           </section>
 
-          <aside className="space-y-6">
-            <section className="border border-border bg-surface p-5">
+          <aside className="space-y-5">
+            <section className="rounded-2xl border border-border bg-surface p-5 shadow-card">
               <div className="flex items-baseline justify-between border-b border-border pb-3">
-                <h2 className="font-display text-2xl leading-none text-foreground">Service mix</h2>
-                <span className="font-mono text-2xs uppercase tracking-[0.16em] text-secondary">Share</span>
+                <h2 className="font-display text-xl leading-none text-foreground">Service mix</h2>
+                <span className="text-[10px] font-medium uppercase tracking-[0.08em] text-secondary">Share</span>
               </div>
               {serviceBreakdown.length === 0 ? (
-                <p className="pt-4 text-sm text-secondary">No provider breakdown available.</p>
+                <p className="pt-4 text-[13px] text-secondary">No provider breakdown available.</p>
               ) : (
                 <div className="space-y-4 pt-4">
                   {serviceBreakdown.map((item) => (
                     <div key={item.label}>
-                      <div className="flex items-center justify-between font-mono text-2xs uppercase tracking-[0.12em]">
-                        <span className="text-secondary">{item.label.replace(/_/g, " ")}</span>
+                      <div className="flex items-center justify-between text-[11px] font-medium">
+                        <span className="capitalize text-secondary">{item.label.replace(/_/g, " ")}</span>
                         <span className="text-foreground">{item.value}%</span>
                       </div>
-                      <div className="mt-2 h-px bg-border">
-                        <div className="h-px bg-primary" style={{ width: `${item.value}%` }} />
+                      <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-border/70">
+                        <div className="h-full rounded-full bg-primary" style={{ width: `${item.value}%` }} />
                       </div>
                     </div>
                   ))}
@@ -237,21 +243,26 @@ export default function CostAnalysisPage() {
               )}
             </section>
 
-            <section className="border border-border bg-surface p-5">
+            <section className="rounded-2xl border border-border bg-surface p-5 shadow-card">
               <div className="flex items-center gap-2 border-b border-border pb-3">
-                <Lightbulb className="h-4 w-4 text-primary" />
-                <h2 className="font-display text-2xl leading-none text-foreground">Optimizations</h2>
+                <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-amber-500/10 text-amber-600 dark:text-amber-400">
+                  <Lightbulb className="h-3.5 w-3.5" />
+                </span>
+                <h2 className="font-display text-xl leading-none text-foreground">Optimizations</h2>
               </div>
               {optimizations.length === 0 ? (
-                <p className="pt-4 text-sm text-secondary">No optimization opportunities recorded.</p>
+                <p className="pt-4 text-[13px] text-secondary">No optimization opportunities recorded.</p>
               ) : (
                 <ul className="divide-y divide-border/70">
                   {optimizations.slice(0, 8).map((item, index) => (
                     <li key={index} className="py-3">
-                      <span className="block font-mono text-[9px] uppercase tracking-[0.16em] text-primary">
-                        {String(index + 1).padStart(2, "0")} / {item.project}
+                      <span className="flex items-center gap-2 text-[10px] font-semibold uppercase tracking-[0.06em] text-primary">
+                        <span className="flex h-4 w-4 items-center justify-center rounded bg-primary/10 tabular-nums">
+                          {index + 1}
+                        </span>
+                        {item.project}
                       </span>
-                      <span className="mt-1 block text-sm text-foreground">{item.text}</span>
+                      <span className="mt-1.5 block text-[12px] leading-relaxed text-foreground">{item.text}</span>
                     </li>
                   ))}
                 </ul>
@@ -266,9 +277,9 @@ export default function CostAnalysisPage() {
 
 function Stat({ label, value, marked }: { label: string; value: string; marked?: boolean }) {
   return (
-    <div className={cn("min-w-0 bg-background p-5", marked && "relative")}>
-      <p className="font-mono text-2xs uppercase tracking-[0.18em] text-secondary">{label}</p>
-      <p className={cn("stat-value mt-3 text-3xl", marked ? "text-primary" : "text-foreground")}>{value}</p>
+    <div className="min-w-0 rounded-2xl border border-border bg-surface p-5 shadow-card">
+      <p className="text-[12px] font-medium text-secondary">{label}</p>
+      <p className={cn("stat-value mt-2 text-3xl", marked ? "text-primary" : "text-foreground")}>{value}</p>
     </div>
   );
 }

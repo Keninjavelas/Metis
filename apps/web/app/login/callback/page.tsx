@@ -87,11 +87,11 @@ export default function OAuthCallbackPage() {
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-background px-6">
-      <div className="w-full max-w-md border border-border bg-background p-8 text-center shadow-plate">
+      <div className="w-full max-w-md rounded-2xl border border-border bg-surface p-8 text-center shadow-float">
         <div className="flex items-baseline justify-center gap-2">
           <span className="font-display text-2xl leading-none tracking-tight text-foreground">Metis</span>
           <span className="h-3 w-px bg-border" aria-hidden />
-          <span className="font-mono text-[9px] uppercase tracking-[0.18em] text-secondary">Access</span>
+          <span className="font-mono text-[10px] uppercase tracking-[0.18em] text-secondary">Access</span>
         </div>
 
         {state.status === "working" && (

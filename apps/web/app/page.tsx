@@ -391,7 +391,7 @@ export default function Home() {
                         aria-hidden
                       />
                     ) : null}
-                    <span className="relative z-10 flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-border bg-surface font-mono text-[9px] text-secondary">
+                    <span className="relative z-10 flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-border bg-surface font-mono text-[10px] text-secondary">
                       {index + 1}
                     </span>
                     <span className="text-[12.5px] text-foreground/85">{step}</span>
@@ -481,7 +481,7 @@ function ProjectRow({ project }: { project: ProjectRead }) {
             {project.name}
           </h3>
           {project.is_demo ? (
-            <span className="hidden rounded-full bg-primary/[0.08] px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-[0.08em] text-primary sm:inline">
+            <span className="hidden rounded-full bg-primary/[0.08] px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-[0.08em] text-primary sm:inline">
               Demo
             </span>
           ) : null}
@@ -569,7 +569,7 @@ function DemoList({
                     {scenario.title}
                   </h3>
                   {scenario.show_first ? (
-                    <span className="shrink-0 rounded-full bg-accent/10 px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-[0.06em] text-accent">
+                    <span className="shrink-0 rounded-full bg-accent/10 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-[0.06em] text-accent">
                       Start here
                     </span>
                   ) : null}

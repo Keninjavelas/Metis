@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { CheckCircle2, Loader2, Minus } from "lucide-react";
+import { Check, CheckCircle2, Loader2, Minus } from "lucide-react";
 import Script from "next/script";
 
 import { PageHeader, Reveal, SectionHeading } from "@/components/editorial";
@@ -29,7 +29,7 @@ const PLANS: Plan[] = [
     name: "Starter",
     index: "01",
     tier: "starter",
-    price: "$0",
+    price: "₹0",
     period: "forever",
     description: "For open-source builders, students, and hackathons.",
     cta: "Start free",
@@ -196,10 +196,12 @@ const INCLUDED = [
 
 function ComparisonCell({ value }: { value: string | boolean }) {
   if (typeof value === "string") {
-    return <span className="font-mono text-xs text-secondary">{value}</span>;
+    return <span className="text-sm font-medium tabular-nums text-foreground/80">{value}</span>;
   }
   return value ? (
-    <CheckCircle2 className="mx-auto h-3.5 w-3.5 text-primary" />
+    <span className="mx-auto flex h-5 w-5 items-center justify-center rounded-full bg-accent/10">
+      <CheckCircle2 className="h-3.5 w-3.5 text-accent" />
+    </span>
   ) : (
     <Minus className="mx-auto h-3.5 w-3.5 text-secondary/30" />
   );
@@ -251,7 +253,7 @@ export default function PricingPage() {
     <div className="flex-1 overflow-y-auto bg-background custom-scrollbar">
       {BILLING_ENABLED && <Script src="https://assets.lemonsqueezy.com/lemon.js" strategy="lazyOnload" />}
 
-      <div className="mx-auto max-w-6xl space-y-14 px-5 py-10 lg:px-8 lg:py-14">
+      <div className="mx-auto max-w-6xl space-y-14 px-5 py-10 lg:px-8 lg:py-16">
         <PageHeader
           index="01"
           kicker="Pricing"
@@ -265,16 +267,18 @@ export default function PricingPage() {
         />
 
         {!BILLING_ENABLED && (
-          <div className="border-l-2 border-amber-500 bg-amber-500/[0.07] px-4 py-3 text-sm text-amber-700 dark:text-amber-400">
+          <div className="rounded-xl border border-amber-500/25 bg-amber-500/[0.06] px-4 py-3 text-[13px] leading-relaxed text-amber-700 dark:text-amber-400">
             Online checkout is not enabled in this deployment. Your workspace stays available on its current plan.
           </div>
         )}
 
         {checkoutError && (
-          <div className="border-l-2 border-primary bg-primary/[0.06] px-4 py-3 text-sm text-primary">{checkoutError}</div>
+          <div className="rounded-xl border border-primary/25 bg-primary/[0.05] px-4 py-3 text-[13px] leading-relaxed text-primary">
+            {checkoutError}
+          </div>
         )}
 
-        <section id="plans" className="grid gap-px border border-border bg-border sm:grid-cols-2 xl:grid-cols-4">
+        <section id="plans" className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
           {PLANS.map((plan) => {
             const isPending = loadingTier === plan.tier;
             const isUnavailable = plan.tier !== "starter" && plan.tier !== "enterprise" && !BILLING_ENABLED;
@@ -282,41 +286,61 @@ export default function PricingPage() {
             return (
               <div
                 key={plan.name}
-                className={`flex flex-col bg-background p-6 ${plan.highlight ? "bg-surface" : ""}`}
+                className={`relative flex flex-col rounded-2xl border bg-surface p-6 transition-all duration-300 ${
+                  plan.highlight
+                    ? "border-primary/35 shadow-card-hover ring-1 ring-primary/15"
+                    : "border-border shadow-card hover:border-foreground/15 hover:shadow-card-hover"
+                }`}
               >
-                <div className="flex items-baseline justify-between gap-2">
-                  <span className="font-mono text-2xs tracking-[0.18em] text-primary">{plan.index}</span>
-                  <span className="eyebrow">{plan.tier === "enterprise" ? "Contract" : "Self-serve"}</span>
-                </div>
-                <h2 className="mt-4 font-display text-2xl text-foreground">{plan.name}</h2>
-                <p className="mt-1 min-h-10 text-xs leading-relaxed text-secondary">{plan.description}</p>
+                {plan.highlight ? (
+                  <span className="absolute -top-3 left-6 rounded-full bg-primary px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.08em] text-primary-foreground shadow-button">
+                    Most popular
+                  </span>
+                ) : null}
 
-                <div className="mt-5 flex items-baseline gap-1 border-y border-border py-4">
-                  <span className="font-display text-4xl leading-none tracking-tight text-foreground">{plan.price}</span>
-                  {plan.period && <span className="font-mono text-[10px] uppercase tracking-[0.16em] text-secondary">{plan.period}</span>}
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[11px] font-semibold uppercase tracking-[0.1em] text-secondary">
+                    {plan.name}
+                  </span>
+                  <span className="font-mono text-[10px] text-secondary/60">{plan.index}</span>
                 </div>
+                <p className="mt-3 min-h-10 text-[13px] leading-relaxed text-secondary">{plan.description}</p>
 
-                {plan.highlight && <span className="mt-4 inline-flex w-fit bg-primary px-2 py-1 font-mono text-[9px] uppercase tracking-[0.18em] text-white">Most popular</span>}
+                <div className="mt-5 flex items-baseline gap-1.5">
+                  <span className="font-display text-[2.6rem] leading-none tracking-[-0.04em] text-foreground">
+                    {plan.price}
+                  </span>
+                  {plan.period && (
+                    <span className="text-[11px] font-medium text-secondary">{plan.period}</span>
+                  )}
+                </div>
 
                 <Button
                   onClick={() => handleSelect(plan)}
                   disabled={isPending || isUnavailable}
                   variant={plan.highlight ? "primary" : "outline"}
-                  className="mt-4 w-full"
+                  className="mt-5 w-full"
                   title={isUnavailable ? "Checkout is not enabled in this deployment" : undefined}
                 >
                   {isPending ? <Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> : null}
                   {isUnavailable ? "Checkout unavailable" : plan.cta}
                 </Button>
 
-                <ul className="mt-5 space-y-2.5 border-t border-border pt-4">
-                  {plan.features.map((feature) => (
-                    <li key={feature} className="flex items-start gap-2 text-xs leading-relaxed text-foreground">
-                      <span className="mt-1.5 h-1 w-1 shrink-0 bg-primary" aria-hidden />
-                      <span>{feature}</span>
-                    </li>
-                  ))}
-                </ul>
+                <div className="mt-6 border-t border-border pt-5">
+                  <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-secondary">
+                    What’s included
+                  </p>
+                  <ul className="mt-3 space-y-2.5">
+                    {plan.features.map((feature) => (
+                      <li key={feature} className="flex items-start gap-2.5 text-[13px] leading-relaxed text-foreground">
+                        <span className="mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-accent/10">
+                          <Check className="h-2.5 w-2.5 text-accent" strokeWidth={3} />
+                        </span>
+                        <span>{feature}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
               </div>
             );
           })}
@@ -325,39 +349,41 @@ export default function PricingPage() {
         <Reveal>
           <section className="space-y-5">
             <SectionHeading index="02" title="Compare plans" meta="Feature ledger" />
-            <div className="overflow-x-auto border border-border bg-background">
-              <table className="w-full min-w-[720px] border-collapse text-left">
-                <thead>
-                  <tr className="border-b border-border">
-                    <th className="p-4 font-mono text-[9px] font-normal uppercase tracking-[0.18em] text-secondary">Feature</th>
-                    <th className="p-4 text-center font-mono text-[9px] font-normal uppercase tracking-[0.18em] text-secondary">Starter</th>
-                    <th className="p-4 text-center font-mono text-[9px] font-normal uppercase tracking-[0.18em] text-primary">Pro</th>
-                    <th className="p-4 text-center font-mono text-[9px] font-normal uppercase tracking-[0.18em] text-secondary">Team</th>
-                    <th className="p-4 text-center font-mono text-[9px] font-normal uppercase tracking-[0.18em] text-secondary">Enterprise</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-border">
-                  {COMPARISON.map((row) => (
-                    <tr key={row.name}>
-                      <td className="p-4 text-sm text-foreground">{row.name}</td>
-                      <td className="p-4 text-center">
-                        <ComparisonCell value={row.starter} />
-                      </td>
-                      <td className="bg-primary/[0.04] p-4 text-center">
-                        <ComparisonCell value={row.pro} />
-                      </td>
-                      <td className="p-4 text-center">
-                        <ComparisonCell value={row.team} />
-                      </td>
-                      <td className="p-4 text-center">
-                        <ComparisonCell value={row.enterprise} />
-                      </td>
+            <div className="overflow-hidden rounded-2xl border border-border bg-surface shadow-card">
+              <div className="overflow-x-auto">
+                <table className="w-full min-w-[720px] border-collapse text-left">
+                  <thead>
+                    <tr className="border-b border-border bg-background/60">
+                      <th className="p-4 text-[11px] font-semibold uppercase tracking-[0.08em] text-secondary">Feature</th>
+                      <th className="p-4 text-center text-[11px] font-semibold uppercase tracking-[0.08em] text-secondary">Starter</th>
+                      <th className="p-4 text-center text-[11px] font-semibold uppercase tracking-[0.08em] text-primary">Pro</th>
+                      <th className="p-4 text-center text-[11px] font-semibold uppercase tracking-[0.08em] text-secondary">Team</th>
+                      <th className="p-4 text-center text-[11px] font-semibold uppercase tracking-[0.08em] text-secondary">Enterprise</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
+                  </thead>
+                  <tbody className="divide-y divide-border/70">
+                    {COMPARISON.map((row) => (
+                      <tr key={row.name} className="transition-colors hover:bg-background/50">
+                        <td className="p-4 text-[13px] font-medium text-foreground">{row.name}</td>
+                        <td className="p-4 text-center">
+                          <ComparisonCell value={row.starter} />
+                        </td>
+                        <td className="bg-primary/[0.035] p-4 text-center">
+                          <ComparisonCell value={row.pro} />
+                        </td>
+                        <td className="p-4 text-center">
+                          <ComparisonCell value={row.team} />
+                        </td>
+                        <td className="p-4 text-center">
+                          <ComparisonCell value={row.enterprise} />
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             </div>
-            <p className="text-xs text-secondary">
+            <p className="text-[12px] leading-relaxed text-secondary">
               Limits are enforced by the API. Guardian drift scans run on demand from the workspace in every plan.
             </p>
           </section>
@@ -366,11 +392,16 @@ export default function PricingPage() {
         <Reveal>
           <section className="space-y-5">
             <SectionHeading index="03" title="Every plan includes" meta="Baseline" />
-            <div className="grid gap-px border border-border bg-border md:grid-cols-2">
-              {INCLUDED.map((item) => (
-                <div key={item.title} className="bg-background p-6">
-                  <h3 className="font-display text-lg text-foreground">{item.title}</h3>
-                  <p className="mt-2 text-sm leading-relaxed text-secondary">{item.body}</p>
+            <div className="grid gap-4 md:grid-cols-2">
+              {INCLUDED.map((item, index) => (
+                <div key={item.title} className="rounded-2xl border border-border bg-surface p-6 shadow-card">
+                  <div className="flex items-center gap-3">
+                    <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary/10 font-mono text-[10px] font-semibold text-primary">
+                      {String(index + 1).padStart(2, "0")}
+                    </span>
+                    <h3 className="font-display text-lg leading-tight text-foreground">{item.title}</h3>
+                  </div>
+                  <p className="mt-3 text-[13px] leading-relaxed text-secondary">{item.body}</p>
                 </div>
               ))}
             </div>
@@ -378,27 +409,29 @@ export default function PricingPage() {
         </Reveal>
 
         <Reveal>
-          <section className="grid gap-8 border-y border-border py-8 lg:grid-cols-[1fr_1.4fr]">
-            <div>
-              <p className="eyebrow">04 / Billing</p>
-              <h2 className="mt-3 font-display text-3xl leading-tight text-foreground">How billing works</h2>
-            </div>
-            <div className="space-y-3 text-sm leading-relaxed text-secondary">
-              <p>
-                Paid plans are billed monthly in INR through Lemon Squeezy. You can cancel from the billing portal, and
-                the workspace returns to the Starter limits at the end of the billing period.
-              </p>
-              <p>
-                LLM usage is not included. With BYOK, requests go to your provider account at their published rates. The
-                deterministic provider needs no key and incurs no model cost.
-              </p>
-              <p>
-                Questions about an invoice or an Enterprise deployment?{" "}
-                <a href={`mailto:${SALES_EMAIL}`} className="link-underline text-primary">
-                  Contact sales
-                </a>
-                .
-              </p>
+          <section className="rounded-2xl border border-border bg-surface p-6 shadow-card lg:p-8">
+            <div className="grid gap-8 lg:grid-cols-[1fr_1.4fr]">
+              <div>
+                <p className="eyebrow">04 / Billing</p>
+                <h2 className="mt-3 font-display text-3xl leading-tight text-foreground">How billing works</h2>
+              </div>
+              <div className="space-y-3 text-[13px] leading-relaxed text-secondary">
+                <p>
+                  Paid plans are billed monthly in INR through Lemon Squeezy. You can cancel from the billing portal, and
+                  the workspace returns to the Starter limits at the end of the billing period.
+                </p>
+                <p>
+                  LLM usage is not included. With BYOK, requests go to your provider account at their published rates. The
+                  deterministic provider needs no key and incurs no model cost.
+                </p>
+                <p>
+                  Questions about an invoice or an Enterprise deployment?{" "}
+                  <a href={`mailto:${SALES_EMAIL}`} className="link-underline font-medium text-primary">
+                    Contact sales
+                  </a>
+                  .
+                </p>
+              </div>
             </div>
           </section>
         </Reveal>

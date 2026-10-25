@@ -82,14 +82,14 @@ export default function ReviewDashboardPage() {
           description="Manage and review architecture proposals across your organization."
           meta="Review ledger"
           actions={
-            <div className="relative">
-              <Search className="absolute left-0 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-secondary/50" />
+            <div className="relative w-full sm:w-64">
+              <Search className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-secondary/50" />
               <input
                 placeholder="Search reviews…"
                 value={search}
                 onChange={(event) => setSearch(event.target.value)}
                 aria-label="Search reviews"
-                className="h-9 w-56 border-b border-border bg-transparent pl-6 pr-2 text-xs text-foreground outline-none transition-colors placeholder:text-secondary/40 focus:border-primary"
+                className="h-10 w-full rounded-full border border-border bg-surface pl-10 pr-4 text-sm text-foreground shadow-xs outline-none transition-all placeholder:text-secondary/45 focus:border-primary/60 focus:ring-4 focus:ring-primary/10"
               />
             </div>
           }
@@ -109,28 +109,28 @@ export default function ReviewDashboardPage() {
 
         <div>
           {isLoading ? (
-            <div className="h-24 animate-pulse border border-border bg-surface/40" />
+            <div className="h-24 animate-pulse rounded-2xl border border-border bg-surface/60" />
           ) : isError ? (
-            <div className="border-l-2 border-primary bg-primary/[0.06] p-4 text-sm text-primary">
+            <div className="rounded-2xl border border-primary/20 bg-primary/[0.05] p-4 text-sm text-primary">
               Reviews could not be loaded for this organization.
             </div>
           ) : filteredReviews.length === 0 ? (
-            <div className="flex flex-col items-center justify-center border border-dashed border-border py-16 text-center">
-              <span className="font-mono text-2xs uppercase tracking-[0.2em] text-secondary/50">00 / Empty ledger</span>
+            <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-border bg-surface/40 py-16 text-center">
+              <span className="text-[11px] font-medium uppercase tracking-[0.14em] text-secondary/60">00 / Empty ledger</span>
               <p className="mt-2 font-display text-xl text-foreground">
                 {search || filter !== "all" ? "No reviews match this filter." : "No reviews found."}
               </p>
             </div>
           ) : (
-            <div className="border-t border-border">
+            <div className="space-y-3">
               {filteredReviews.map((review: any, index: number) => (
                 <Reveal key={review.id} delay={Math.min(index * 0.03, 0.2)}>
-                  <div className="group grid gap-4 border-b border-border py-5 transition-colors hover:bg-surface/40 sm:grid-cols-[auto_1fr_auto] sm:items-center">
+                  <div className="group grid gap-4 rounded-2xl border border-border bg-surface p-5 shadow-card transition-shadow hover:shadow-card-hover sm:grid-cols-[auto_1fr_auto] sm:items-center">
                     <div className="flex items-center gap-4">
-                      <span className="font-mono text-2xs tracking-[0.16em] text-secondary/50">
+                      <span className="text-[11px] font-medium tabular-nums text-secondary/60">
                         {String(index + 1).padStart(2, "0")}
                       </span>
-                      <span className={cn("border border-border p-2", getStatusColor(review.status))}>
+                      <span className={cn("flex h-10 w-10 items-center justify-center rounded-xl border border-border bg-background", getStatusColor(review.status))}>
                         {getStatusIcon(review.status)}
                       </span>
                     </div>
@@ -138,11 +138,11 @@ export default function ReviewDashboardPage() {
                       <h3 className="truncate font-display text-xl leading-tight text-foreground">
                         {projectNames.get(review.project_id) ?? `Project ${review.project_id.substring(0, 8)}…`}
                       </h3>
-                      <div className="mt-1 flex flex-wrap items-center gap-2 font-mono text-[9px] uppercase tracking-[0.14em] text-secondary/60">
+                      <div className="mt-1.5 flex flex-wrap items-center gap-2 text-xs text-secondary/70">
                         <span>{new Date(review.created_at).toLocaleDateString()}</span>
-                        <span className="h-1 w-1 bg-secondary/40" aria-hidden />
+                        <span className="h-1 w-1 rounded-full bg-secondary/40" aria-hidden />
                         <span>Run {review.workflow_run_id.substring(0, 8)}</span>
-                        <span className="h-1 w-1 bg-secondary/40" aria-hidden />
+                        <span className="h-1 w-1 rounded-full bg-secondary/40" aria-hidden />
                         <span className={getStatusColor(review.status)}>{review.status.replace("_", " ")}</span>
                       </div>
                     </div>

@@ -68,7 +68,7 @@ export default function KnowledgeBasePage() {
         />
 
         <Reveal>
-          <section className="ink-invert relative overflow-hidden px-6 py-10 sm:px-10 sm:py-14">
+          <section className="ink-invert relative overflow-hidden rounded-3xl px-6 py-10 shadow-float sm:px-10 sm:py-14">
             <span className="pointer-events-none absolute -right-10 -top-16 font-display text-[13rem] leading-none opacity-[0.06]" aria-hidden>
               ?
             </span>
@@ -77,15 +77,15 @@ export default function KnowledgeBasePage() {
               What has already been decided?
             </h2>
 
-            <form onSubmit={handleSearch} className="relative z-10 mt-8 flex flex-col gap-4 sm:flex-row">
+            <form onSubmit={handleSearch} className="relative z-10 mt-8 flex flex-col gap-2 rounded-2xl border border-background/15 bg-background/[0.06] p-2 backdrop-blur-sm sm:flex-row sm:items-center">
               <div className="relative flex-1">
-                <Search className="absolute left-0 top-1/2 h-5 w-5 -translate-y-1/2 opacity-50" />
+                <Search className="absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 opacity-50" />
                 <input
                   value={query}
                   onChange={(event) => setQuery(event.target.value)}
                   placeholder="e.g. How do we handle payment processing?"
                   aria-label="Search the knowledge base"
-                  className="w-full border-0 border-b border-background/30 bg-transparent py-3 pl-8 font-body text-lg outline-none placeholder:opacity-40 focus:border-background"
+                  className="w-full rounded-xl bg-transparent py-3 pl-11 pr-4 font-body text-base outline-none placeholder:opacity-40 focus:bg-background/[0.04]"
                 />
               </div>
               <Button
@@ -98,7 +98,7 @@ export default function KnowledgeBasePage() {
             </form>
 
             <div className="relative z-10 mt-6 flex flex-wrap items-center gap-3">
-              <span className="font-mono text-[9px] uppercase tracking-[0.18em] opacity-50">Try</span>
+              <span className="text-[11px] uppercase tracking-[0.14em] opacity-60">Try</span>
               {SUGGESTIONS.map((suggestion) => (
                 <button
                   key={suggestion.query}
@@ -107,7 +107,7 @@ export default function KnowledgeBasePage() {
                     setQuery(suggestion.query);
                     void runSearch(suggestion.query);
                   }}
-                  className="border border-background/25 px-2.5 py-1 font-mono text-2xs uppercase tracking-[0.12em] opacity-70 transition-opacity hover:border-background/70 hover:opacity-100"
+                  className="rounded-full border border-background/25 px-3 py-1.5 text-xs opacity-80 transition-opacity hover:border-background/70 hover:opacity-100"
                 >
                   {suggestion.label}
                 </button>
@@ -125,25 +125,25 @@ export default function KnowledgeBasePage() {
             />
 
             {loading ? (
-              <div className="flex flex-col items-center gap-4 border border-border py-20">
+              <div className="flex flex-col items-center gap-4 rounded-2xl border border-border bg-surface/40 py-20">
                 <Loader2 className="h-6 w-6 animate-spin text-primary" />
-                <p className="font-mono text-2xs uppercase tracking-[0.16em] text-secondary">
+                <p className="text-[11px] font-medium uppercase tracking-[0.14em] text-secondary">
                   Searching approved knowledge
                 </p>
               </div>
             ) : error ? (
-              <div className="border border-primary/30 bg-primary/5 px-6 py-5 text-sm text-primary">{error}</div>
+              <div className="rounded-2xl border border-primary/25 bg-primary/[0.05] px-6 py-5 text-sm text-primary">{error}</div>
             ) : results.length > 0 ? (
-              <div className="divide-y divide-border border-y border-border">
+              <div className="space-y-3">
                 {results.map((result, index) => (
                   <Reveal key={result.id} delay={Math.min(index * 0.06, 0.3)} y={10}>
-                    <article className="group grid gap-5 py-6 sm:grid-cols-[7rem_1fr]">
+                    <article className="group grid gap-5 rounded-2xl border border-border bg-surface p-6 shadow-card transition-shadow hover:shadow-card-hover sm:grid-cols-[7rem_1fr]">
                       <div>
                         <p className="stat-value text-4xl text-primary">
                           {(result.similarity * 100).toFixed(0)}
                           <span className="font-mono text-sm">%</span>
                         </p>
-                        <p className="mt-2 font-mono text-[9px] uppercase tracking-[0.16em] text-secondary">
+                        <p className="mt-2 text-[11px] font-medium uppercase tracking-[0.12em] text-secondary">
                           Similarity
                         </p>
                         <span className="tag mt-4">{result.resource_type}</span>
@@ -153,7 +153,7 @@ export default function KnowledgeBasePage() {
                           {result.content}
                         </p>
                         <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-border pt-3">
-                          <span className="font-mono text-[9px] uppercase tracking-[0.14em] text-secondary/60">
+                          <span className="text-[11px] font-medium uppercase tracking-[0.12em] text-secondary/70">
                             Project / {result.project_id.split("-")[0]}
                           </span>
                           <a
@@ -170,7 +170,7 @@ export default function KnowledgeBasePage() {
                 ))}
               </div>
             ) : (
-              <div className="border border-dashed border-border px-6 py-16 text-center">
+              <div className="rounded-2xl border border-dashed border-border bg-surface/40 px-6 py-16 text-center">
                 <Sparkles className="mx-auto h-5 w-5 text-secondary/40" />
                 <p className="mt-4 font-display text-2xl text-foreground">No semantic matches.</p>
                 <p className="mt-1 text-sm text-secondary">

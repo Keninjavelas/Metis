@@ -233,7 +233,7 @@ export default function LoginPage() {
               M
             </span>
             <span className="font-display text-[1.6rem] leading-none tracking-[-0.03em]">Metis</span>
-            <span className="ml-1 rounded-full border border-background/20 px-2 py-0.5 text-[9px] font-medium uppercase tracking-[0.08em] text-background/55">
+            <span className="ml-1 rounded-full border border-background/20 px-2 py-0.5 text-[10px] font-medium uppercase tracking-[0.08em] text-background/55">
               Workspace
             </span>
           </div>
@@ -263,7 +263,7 @@ export default function LoginPage() {
                 <span className="h-1.5 w-1.5 rounded-full bg-accent" aria-hidden />
                 Run 04 · E-Commerce
               </div>
-              <span className="rounded-full border border-emerald-400/30 bg-emerald-400/10 px-2 py-0.5 text-[9px] font-semibold uppercase tracking-[0.08em] text-emerald-300">
+              <span className="rounded-full border border-emerald-400/30 bg-emerald-400/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.08em] text-emerald-300">
                 Completed
               </span>
             </div>
@@ -284,7 +284,7 @@ export default function LoginPage() {
                   { label: "Cost efficiency", value: 80 },
                 ].map((metric) => (
                   <div key={metric.label}>
-                    <div className="mb-1 flex items-center justify-between text-[9px] text-background/45">
+                    <div className="mb-1 flex items-center justify-between text-[10px] text-background/45">
                       <span>{metric.label}</span>
                       <span className="font-mono tabular-nums text-background/70">{metric.value}</span>
                     </div>

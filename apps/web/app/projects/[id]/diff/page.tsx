@@ -63,7 +63,7 @@ export default function ArchitectureDiffPage() {
   if (!versions || versions.length < 2) {
     return (
       <div className="flex flex-1 items-center justify-center px-6 py-20">
-        <div className="max-w-md border border-border p-10 text-center">
+        <div className="max-w-md rounded-2xl border border-border bg-surface p-10 text-center shadow-card">
           <GitMerge className="mx-auto h-8 w-8 text-secondary/30" />
           <h2 className="mt-5 font-display text-3xl leading-none text-foreground">Not enough versions.</h2>
           <p className="mt-3 text-sm text-secondary">
@@ -80,7 +80,7 @@ export default function ArchitectureDiffPage() {
   if (diffError) {
     return (
       <div className="flex flex-1 items-center justify-center px-6 py-20">
-        <div className="max-w-md border border-border p-10 text-center">
+        <div className="max-w-md rounded-2xl border border-border bg-surface p-10 text-center shadow-card">
           <GitMerge className="mx-auto h-8 w-8 text-secondary/30" />
           <h2 className="mt-5 font-display text-3xl leading-none text-foreground">Diff unavailable.</h2>
           <p className="mt-3 text-sm text-secondary">
@@ -118,46 +118,46 @@ export default function ArchitectureDiffPage() {
           <div className="space-y-10 lg:col-span-7">
             <section className="space-y-5">
               <SectionHeading index="01" title="Topology changes" meta="Added / removed" />
-              <div className="divide-y divide-border border-y border-border">
+              <div className="overflow-hidden rounded-2xl border border-border bg-surface shadow-card">
                 {diff.added_services?.length === 0 && diff.removed_services?.length === 0 ? (
-                  <p className="py-10 text-center text-sm text-secondary">
+                  <p className="px-5 py-10 text-center text-sm text-secondary">
                     No structural changes between these versions.
                   </p>
                 ) : (
-                  <>
+                  <div className="divide-y divide-border">
                     {diff.added_services?.map((svc: string) => (
-                      <div key={`added-${svc}`} className="flex items-center gap-4 py-4">
+                      <div key={`added-${svc}`} className="flex items-center gap-4 px-5 py-4">
                         <PlusCircle className="h-4 w-4 shrink-0 text-accent" />
                         <span className="flex-1 font-display text-xl leading-tight text-foreground">{svc}</span>
-                        <span className="font-mono text-[9px] uppercase tracking-[0.16em] text-accent">Added</span>
+                        <span className="rounded-full bg-accent/10 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.1em] text-accent">Added</span>
                       </div>
                     ))}
                     {diff.removed_services?.map((svc: string) => (
-                      <div key={`removed-${svc}`} className="flex items-center gap-4 py-4">
+                      <div key={`removed-${svc}`} className="flex items-center gap-4 px-5 py-4">
                         <MinusCircle className="h-4 w-4 shrink-0 text-primary" />
                         <span className="flex-1 font-display text-xl leading-tight text-foreground line-through decoration-primary/40">
                           {svc}
                         </span>
-                        <span className="font-mono text-[9px] uppercase tracking-[0.16em] text-primary">Removed</span>
+                        <span className="rounded-full bg-primary/10 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.1em] text-primary">Removed</span>
                       </div>
                     ))}
-                  </>
+                  </div>
                 )}
               </div>
             </section>
 
             <section className="space-y-5">
               <SectionHeading index="02" title="Threat landscape" meta="Security delta" />
-              <div className="grid gap-px border border-border bg-border sm:grid-cols-2">
-                <div className="bg-background p-6">
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div className="rounded-2xl border border-border bg-surface p-6 shadow-card">
                   <p className="stat-value text-5xl text-primary">+{diff.threats_added}</p>
-                  <p className="mt-3 font-mono text-[9px] uppercase tracking-[0.16em] text-secondary">
+                  <p className="mt-3 text-[11px] font-medium uppercase tracking-[0.12em] text-secondary">
                     New threats introduced
                   </p>
                 </div>
-                <div className="bg-background p-6">
+                <div className="rounded-2xl border border-border bg-surface p-6 shadow-card">
                   <p className="stat-value text-5xl text-accent">-{diff.threats_removed}</p>
-                  <p className="mt-3 font-mono text-[9px] uppercase tracking-[0.16em] text-secondary">
+                  <p className="mt-3 text-[11px] font-medium uppercase tracking-[0.12em] text-secondary">
                     Threats mitigated
                   </p>
                 </div>
@@ -168,15 +168,16 @@ export default function ArchitectureDiffPage() {
           <div className="space-y-10 lg:col-span-5">
             <section className="space-y-5">
               <SectionHeading index="03" title="Score impact" meta="Before → after" />
-              <div className="divide-y divide-border border-y border-border">
+              <div className="overflow-hidden rounded-2xl border border-border bg-surface shadow-card">
                 {Object.keys(diff.score_changes || {}).length === 0 ? (
-                  <p className="py-8 text-center text-sm text-secondary">No score changes.</p>
+                  <p className="px-5 py-8 text-center text-sm text-secondary">No score changes.</p>
                 ) : (
-                  Object.entries(diff.score_changes).map(([metric, change]: any) => {
+                  <div className="divide-y divide-border">
+                    {Object.entries(diff.score_changes).map(([metric, change]: any) => {
                     const diffVal = change.to - change.from;
                     const isPositive = diffVal > 0;
                     return (
-                      <div key={metric} className="flex flex-wrap items-center justify-between gap-3 py-4">
+                      <div key={metric} className="flex flex-wrap items-center justify-between gap-3 px-5 py-4">
                         <span className="font-display text-lg capitalize text-foreground">
                           {metric.replace(/_/g, " ")}
                         </span>
@@ -186,7 +187,7 @@ export default function ArchitectureDiffPage() {
                           <span className="font-medium text-foreground">{change.to}</span>
                           <span
                             className={cn(
-                              "inline-flex items-center gap-1 px-1.5 py-0.5 text-2xs",
+                              "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold",
                               isPositive ? "bg-accent/10 text-accent" : "bg-primary/10 text-primary"
                             )}
                           >
@@ -196,16 +197,17 @@ export default function ArchitectureDiffPage() {
                         </div>
                       </div>
                     );
-                  })
+                  })}
+                  </div>
                 )}
               </div>
             </section>
 
             {diff.cost_change_usd !== null && (
-              <section className="ink-invert relative overflow-hidden p-6">
+              <section className="ink-invert relative overflow-hidden rounded-2xl p-6 shadow-card">
                 <div className="flex items-center gap-2">
                   <TrendingUp className="h-4 w-4" />
-                  <h2 className="font-mono text-2xs uppercase tracking-[0.18em]">Monthly cost delta</h2>
+                  <h2 className="text-[11px] font-medium uppercase tracking-[0.14em]">Monthly cost delta</h2>
                 </div>
                 <div className="mt-6 flex items-baseline gap-2">
                   <span
@@ -225,7 +227,7 @@ export default function ArchitectureDiffPage() {
               </section>
             )}
 
-            <section className="border border-border bg-surface p-5">
+            <section className="rounded-2xl border border-border bg-surface p-5 shadow-card">
               <div className="flex items-center gap-2 border-b border-border pb-3">
                 <ShieldCheck className="h-4 w-4 text-primary" />
                 <h2 className="font-display text-2xl leading-none text-foreground">Reading the diff</h2>

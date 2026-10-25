@@ -230,7 +230,7 @@ export default function SettingsBillingPage() {
                       <h3 className="font-display text-xl text-foreground">{plan.name}</h3>
                       {plan.tier === "pro" && <span className="tag tag-accent">Popular</span>}
                     </div>
-                    <div className="mt-3 flex items-baseline gap-1 border-y border-border py-3">
+                    <div className="mt-3 flex items-baseline gap-1 rounded-xl bg-background/70 px-3 py-2.5">
                       <span className="font-display text-3xl leading-none text-foreground">{plan.price}</span>
                       {plan.price !== "Custom" && <span className="text-[11px] text-secondary">/month</span>}
                     </div>

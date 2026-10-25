@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
-import { Search, Loader2, ChevronDown, ChevronRight, AlertCircle, CheckCircle2, XCircle } from "lucide-react";
+import { Search, Loader2, ChevronDown, ChevronRight, AlertCircle, CheckCircle2, XCircle, FileText } from "lucide-react";
 import { PageHeader } from "@/components/editorial";
 import { fetchProjects } from "@/lib/api";
 import { cn } from "@/lib/utils";
@@ -65,15 +65,18 @@ export default function DecisionsPage() {
 
   if (isLoading) {
     return (
-      <div className="flex flex-1 items-center justify-center">
-        <Loader2 className="h-6 w-6 animate-spin text-primary" />
+      <div className="flex flex-1 items-center justify-center bg-background">
+        <span className="flex items-center gap-2 text-[13px] text-secondary">
+          <Loader2 className="h-4 w-4 animate-spin text-primary" />
+          Loading decisions
+        </span>
       </div>
     );
   }
 
   return (
     <div className="flex-1 overflow-y-auto bg-background custom-scrollbar">
-      <div className="mx-auto max-w-6xl space-y-10 px-5 py-10 lg:px-8 lg:py-14">
+      <div className="mx-auto max-w-5xl space-y-8 px-5 py-10 lg:px-8 lg:py-14">
         <PageHeader
           index="01"
           kicker="Architecture decisions"
@@ -86,84 +89,99 @@ export default function DecisionsPage() {
           meta="ADR ledger"
         />
 
-        <div className="flex flex-wrap items-end justify-between gap-4 border-y border-border py-3">
-          <div className="relative max-w-sm flex-1">
-            <Search className="absolute left-0 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-secondary/50" />
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="relative w-full max-w-sm">
+            <Search className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-secondary/50" />
             <input
               value={search}
               onChange={(event) => setSearch(event.target.value)}
               placeholder="Search decisions…"
               aria-label="Search decision records"
-              className="w-full border-b border-border bg-transparent py-2 pl-6 pr-3 text-xs text-foreground outline-none transition-colors placeholder:text-secondary/50 focus:border-primary"
+              className="h-10 w-full rounded-xl border border-border bg-surface pl-10 pr-3 text-[13px] text-foreground shadow-xs outline-none transition-all placeholder:text-secondary/45 focus:border-primary/50 focus:ring-4 focus:ring-primary/10"
             />
           </div>
-          <span className="font-mono text-2xs uppercase tracking-[0.18em] text-secondary">
-            {entries.length} recorded
+          <span className="text-[11px] font-medium text-secondary">
+            {filtered.length} of {entries.length} shown
           </span>
         </div>
 
         {filtered.length === 0 ? (
-          <div className="border border-dashed border-border px-6 py-16 text-center">
-            <span className="font-mono text-2xs uppercase tracking-[0.2em] text-secondary/50">00 / No records</span>
-            <h2 className="mt-2 font-display text-xl text-foreground">
+          <div className="rounded-2xl border border-dashed border-border bg-surface/60 px-6 py-16 text-center">
+            <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-primary/10 text-primary">
+              <FileText className="h-5 w-5" />
+            </span>
+            <h2 className="mt-4 font-display text-2xl text-foreground">
               {search ? "No matching decisions" : "No decisions recorded yet"}
             </h2>
-            <p className="mt-1 text-sm text-secondary">
+            <p className="mx-auto mt-1.5 max-w-sm text-[13px] leading-relaxed text-secondary">
               {search
                 ? "Try a different search term."
                 : "Run a project pipeline to generate architecture decision records."}
             </p>
             {!search && (
-              <Link href="/" className="link-arrow mt-4 font-mono text-[10px] uppercase tracking-[0.18em]">
+              <Link
+                href="/"
+                className="mt-5 inline-flex items-center gap-1.5 rounded-full border border-border bg-surface px-3.5 py-1.5 text-[12px] font-semibold text-foreground transition-colors hover:border-foreground/25"
+              >
                 Go to projects
+                <ChevronRight className="h-3.5 w-3.5" />
               </Link>
             )}
           </div>
         ) : (
-          <div className="border-t border-border">
+          <div className="space-y-3">
             {filtered.map((entry) => {
               const isOpen = expanded === entry.key;
               return (
-                <section key={entry.key} className="border-b border-border bg-background transition-colors hover:bg-surface/30">
+                <section
+                  key={entry.key}
+                  className={`overflow-hidden rounded-2xl border bg-surface transition-all duration-200 ${
+                    isOpen ? "border-primary/30 shadow-card-hover" : "border-border shadow-card hover:border-foreground/15"
+                  }`}
+                >
                   <button
                     type="button"
                     onClick={() => setExpanded(isOpen ? null : entry.key)}
-                    className="flex w-full items-start gap-4 px-1 py-5 text-left"
+                    aria-expanded={isOpen}
+                    className="flex w-full items-start gap-3 p-5 text-left"
                   >
-                    {isOpen ? (
-                      <ChevronDown className="mt-0.5 h-4 w-4 shrink-0 text-secondary" />
-                    ) : (
-                      <ChevronRight className="mt-0.5 h-4 w-4 shrink-0 text-secondary" />
-                    )}
+                    <span
+                      className={`mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg transition-colors ${
+                        isOpen ? "bg-primary/10 text-primary" : "bg-foreground/[0.04] text-secondary"
+                      }`}
+                    >
+                      {isOpen ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
+                    </span>
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-2">
-                        <h2 className="font-display text-xl leading-tight text-foreground">{entry.decision}</h2>
-                        <span className="tag">
-                          v{entry.runVersion}
-                        </span>
+                        <h2 className="font-display text-lg leading-snug text-foreground">{entry.decision}</h2>
+                        <span className="tag">v{entry.runVersion}</span>
                       </div>
-                      {entry.context && <p className="mt-1.5 line-clamp-2 text-sm leading-relaxed text-secondary">{entry.context}</p>}
-                      <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-[9px] uppercase tracking-[0.14em] text-secondary/60">
-                        <span>{entry.projectName}</span>
+                      {entry.context && <p className="mt-1.5 line-clamp-2 text-[13px] leading-relaxed text-secondary">{entry.context}</p>}
+                      <div className="mt-2.5 flex flex-wrap items-center gap-2 text-[11px] text-secondary/70">
+                        <span className="font-medium text-foreground/70">{entry.projectName}</span>
                         {entry.date && (
-                          <span>
-                            {new Date(entry.date).toLocaleDateString(undefined, {
-                              month: "short",
-                              day: "numeric",
-                              year: "numeric",
-                            })}
-                          </span>
+                          <>
+                            <span className="h-0.5 w-0.5 rounded-full bg-secondary/50" aria-hidden />
+                            <span>
+                              {new Date(entry.date).toLocaleDateString(undefined, {
+                                month: "short",
+                                day: "numeric",
+                                year: "numeric",
+                              })}
+                            </span>
+                          </>
                         )}
                       </div>
                     </div>
                   </button>
 
                   {isOpen && (
-                    <div className="space-y-5 border-t border-border px-1 py-5 pl-9">
+                    <div className="space-y-5 border-t border-border bg-background/40 px-5 py-5">
                       {entry.recommendation && (
-                        <div>
-                          <p className="font-mono text-[9px] uppercase tracking-[0.16em] text-secondary">Recommendation</p>
-                          <p className="mt-1.5 border-l-2 border-primary bg-primary/[0.05] px-3 py-2 text-sm text-foreground">{entry.recommendation}</p>
+                        <div className="rounded-xl border border-primary/20 bg-primary/[0.04] p-4">
+                          <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-primary">Recommendation</p>
+                          <p className="mt-1.5 text-[13px] leading-relaxed text-foreground">{entry.recommendation}</p>
                         </div>
                       )}
 
@@ -184,9 +202,10 @@ export default function DecisionsPage() {
 
                       <Link
                         href={`/projects/${entry.projectId}?run=${entry.runId}&tab=decisions`}
-                        className="link-arrow font-mono text-[10px] uppercase tracking-[0.18em]"
+                        className="inline-flex items-center gap-1.5 text-[12px] font-semibold text-primary hover:underline"
                       >
                         Open in project workspace
+                        <ChevronRight className="h-3.5 w-3.5" />
                       </Link>
                     </div>
                   )}
@@ -212,11 +231,11 @@ function DecisionList({
   if (items.length === 0) return null;
   const Icon = tone === "green" ? CheckCircle2 : tone === "red" ? XCircle : AlertCircle;
   return (
-    <div>
-      <p className="font-mono text-[9px] uppercase tracking-[0.16em] text-secondary">{title}</p>
-      <ul className="mt-1.5 space-y-1">
+    <div className="rounded-xl border border-border bg-surface p-4">
+      <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-secondary">{title}</p>
+      <ul className="mt-2.5 space-y-1.5">
         {items.map((item, index) => (
-          <li key={index} className="flex items-start gap-2 text-sm text-foreground">
+          <li key={index} className="flex items-start gap-2 text-[13px] leading-relaxed text-foreground">
             <Icon
               className={cn(
                 "mt-0.5 h-3.5 w-3.5 shrink-0",

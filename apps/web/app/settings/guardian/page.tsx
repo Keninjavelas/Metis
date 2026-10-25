@@ -123,15 +123,15 @@ export default function GuardianSettingsPage() {
           />
 
           {isError && (
-            <div className="border-l-2 border-primary bg-primary/[0.06] p-4 text-sm text-primary">
+            <div className="rounded-2xl border border-primary/20 bg-primary/[0.05] p-4 text-sm text-primary">
               Guardian settings could not be loaded for this organization.
             </div>
           )}
 
-          <section className="border border-border bg-surface/40 p-6">
+          <section className="rounded-2xl border border-border bg-surface p-6 shadow-card">
             <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
               <div className="flex items-center gap-4">
-                <div className="border border-border bg-background p-3 text-accent">
+                <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-accent/10 text-accent">
                   <ShieldCheck className="h-5 w-5" />
                 </div>
                 <div>
@@ -146,17 +146,17 @@ export default function GuardianSettingsPage() {
 
               <span
                 className={cn(
-                  "inline-flex items-center gap-2 border px-3 py-1.5 font-mono text-[9px] uppercase tracking-[0.16em]",
+                  "inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-[11px] font-medium uppercase tracking-[0.12em]",
                   statusFailed
-                    ? "border-primary/30 text-primary"
+                    ? "border-primary/25 bg-primary/[0.06] text-primary"
                     : hasRecordedRun
-                      ? "border-accent/40 text-accent"
-                      : "border-border text-secondary"
+                      ? "border-accent/25 bg-accent/[0.08] text-accent"
+                      : "border-border bg-background text-secondary"
                 )}
               >
                 <span
                   className={cn(
-                    "h-1.5 w-1.5",
+                    "h-1.5 w-1.5 rounded-full",
                     statusFailed ? "bg-primary" : hasRecordedRun ? "bg-accent" : "bg-secondary/40"
                   )}
                 />
@@ -167,8 +167,10 @@ export default function GuardianSettingsPage() {
             {runStatus && (
               <div
                 className={cn(
-                  "mt-4 flex items-center gap-2 border-l-2 px-3 py-2 text-xs",
-                  runStatus.type === "success" ? "border-accent text-accent" : "border-primary text-primary"
+                  "mt-4 flex items-center gap-2 rounded-lg border px-3.5 py-2.5 text-xs",
+                  runStatus.type === "success"
+                    ? "border-accent/25 bg-accent/[0.06] text-accent"
+                    : "border-primary/25 bg-primary/[0.06] text-primary"
                 )}
               >
                 {runStatus.type === "success" ? (
@@ -188,9 +190,11 @@ export default function GuardianSettingsPage() {
             </div>
           ) : (
             <div className="space-y-6">
-              <section className="space-y-5 border border-border p-6">
+              <section className="space-y-5 rounded-2xl border border-border bg-surface p-6 shadow-card">
                 <div className="flex items-center gap-3 border-b border-border pb-4">
-                  <Clock className="h-4 w-4 text-primary" />
+                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary/10">
+                    <Clock className="h-4 w-4 text-primary" />
+                  </span>
                   <div>
                     <h2 className="font-display text-xl text-foreground">Drift detection schedule</h2>
                     <p className="mt-0.5 text-xs text-secondary">Set how often Guardian inspects cloud infrastructure against design baselines.</p>
@@ -204,7 +208,7 @@ export default function GuardianSettingsPage() {
                       id="guardian-frequency"
                       value={frequency}
                       onChange={(e) => setFrequency(e.target.value)}
-                      className="w-full border-b border-border bg-transparent py-2.5 text-sm text-foreground outline-none transition-colors focus:border-primary"
+                      className="input-base"
                     >
                       <option value="daily">Daily — recommended for active production</option>
                       <option value="weekly">Weekly — recommended for staging environments</option>
@@ -221,23 +225,25 @@ export default function GuardianSettingsPage() {
                         type="time"
                         value={runTime}
                         onChange={(e) => setRunTime(e.target.value)}
-                        className="w-full border-b border-border bg-transparent py-2 text-sm text-foreground outline-none transition-colors focus:border-primary"
+                        className="input-base"
                       />
                     </div>
                   )}
                 </div>
               </section>
 
-              <section className="space-y-5 border border-border p-6">
+              <section className="space-y-5 rounded-2xl border border-border bg-surface p-6 shadow-card">
                 <div className="flex items-center gap-3 border-b border-border pb-4">
-                  <Sliders className="h-4 w-4 text-primary" />
+                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary/10">
+                    <Sliders className="h-4 w-4 text-primary" />
+                  </span>
                   <div>
                     <h2 className="font-display text-xl text-foreground">Pull request & approval workflow</h2>
                     <p className="mt-0.5 text-xs text-secondary">Control whether automated PRs are generated or require human review.</p>
                   </div>
                 </div>
 
-                <div className="flex items-center justify-between gap-6 border border-border bg-surface/40 p-4">
+                <div className="flex items-center justify-between gap-6 rounded-xl border border-border bg-background/60 p-4">
                   <div className="space-y-1">
                     <p className="text-sm font-medium text-foreground">Require manual approval before PR creation</p>
                     <p className="text-xs leading-relaxed text-secondary">
@@ -252,23 +258,25 @@ export default function GuardianSettingsPage() {
                     aria-label="Require manual approval before pull request creation"
                     onClick={() => setRequireApproval(!requireApproval)}
                     className={cn(
-                      "relative inline-flex h-5 w-10 shrink-0 cursor-pointer border transition-colors duration-200",
+                      "relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border p-0.5 transition-colors duration-200",
                       requireApproval ? "border-primary bg-primary" : "border-border bg-secondary/20"
                     )}
                   >
                     <span
                       className={cn(
-                        "pointer-events-none inline-block h-4 w-4 transform bg-white transition duration-200 ease-in-out",
-                        requireApproval ? "translate-x-[22px]" : "translate-x-0.5"
+                        "pointer-events-none inline-block h-5 w-5 rounded-full bg-white shadow-sm transition duration-200 ease-in-out",
+                        requireApproval ? "translate-x-5" : "translate-x-0"
                       )}
                     />
                   </button>
                 </div>
               </section>
 
-              <section className="space-y-5 border border-border p-6">
+              <section className="space-y-5 rounded-2xl border border-border bg-surface p-6 shadow-card">
                 <div className="flex items-center gap-3 border-b border-border pb-4">
-                  <Bell className="h-4 w-4 text-primary" />
+                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary/10">
+                    <Bell className="h-4 w-4 text-primary" />
+                  </span>
                   <div>
                     <h2 className="font-display text-xl text-foreground">Slack notifications</h2>
                     <p className="mt-0.5 text-xs text-secondary">Receive real-time alerts when infrastructure drift is detected.</p>
@@ -284,7 +292,7 @@ export default function GuardianSettingsPage() {
                       placeholder="https://hooks.slack.com/services/T00000000/B00000000/…"
                       value={slackWebhookUrl}
                       onChange={(e) => setSlackWebhookUrl(e.target.value)}
-                      className="input-line flex-1 font-mono"
+                      className="input-base flex-1 font-mono"
                     />
                     <Button
                       type="button"
@@ -301,8 +309,10 @@ export default function GuardianSettingsPage() {
                   {slackTestStatus && (
                     <div
                       className={cn(
-                        "flex items-center gap-2 border-l-2 px-3 py-2 text-xs",
-                        slackTestStatus.type === "success" ? "border-accent text-accent" : "border-primary text-primary"
+                        "flex items-center gap-2 rounded-lg border px-3.5 py-2.5 text-xs",
+                        slackTestStatus.type === "success"
+                          ? "border-accent/25 bg-accent/[0.06] text-accent"
+                          : "border-primary/25 bg-primary/[0.06] text-primary"
                       )}
                     >
                       {slackTestStatus.type === "success" ? (

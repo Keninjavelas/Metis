@@ -93,15 +93,18 @@ export default function ThreatModelsPage() {
 
   if (isLoading) {
     return (
-      <div className="flex flex-1 items-center justify-center">
-        <Loader2 className="h-6 w-6 animate-spin text-primary" />
+      <div className="flex flex-1 items-center justify-center bg-background">
+        <span className="flex items-center gap-2 text-[13px] text-secondary">
+          <Loader2 className="h-4 w-4 animate-spin text-primary" />
+          Loading threat inventory
+        </span>
       </div>
     );
   }
 
   return (
     <div className="flex-1 overflow-y-auto bg-background custom-scrollbar">
-      <div className="mx-auto max-w-6xl space-y-6 px-5 py-8 lg:px-8">
+      <div className="mx-auto max-w-6xl space-y-8 px-5 py-10 lg:px-8 lg:py-14">
         <PageHeader
           index="01"
           kicker="Security"
@@ -114,46 +117,52 @@ export default function ThreatModelsPage() {
           meta="STRIDE inventory"
         />
 
-        <section className="grid grid-cols-2 gap-px border border-border bg-border lg:grid-cols-4">
+        <section className="grid grid-cols-2 gap-3 lg:grid-cols-4">
           <Stat label="Threats" value={threats.length} />
           <Stat label="High / critical" value={highOrCritical} tone="text-primary" />
           <Stat label="With mitigation" value={withMitigation} tone="text-accent" />
           <Stat label="Projects covered" value={coveredProjects} />
         </section>
 
-        <div className="grid gap-5 lg:grid-cols-3">
-          <div className="space-y-3 lg:col-span-2">
+        <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
+          <div className="min-w-0 space-y-4 lg:col-span-2">
             <div className="relative max-w-sm">
-              <Search className="absolute left-0 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-secondary/50" />
+              <Search className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-secondary/50" />
               <input
                 value={search}
                 onChange={(event) => setSearch(event.target.value)}
                 placeholder="Search threats…"
-                className="w-full border-b border-border bg-transparent py-2 pl-6 pr-3 text-xs text-foreground outline-none transition-colors placeholder:text-secondary/50 focus:border-primary"
+                aria-label="Search threats"
+                className="h-10 w-full rounded-xl border border-border bg-surface pl-10 pr-3 text-[13px] text-foreground shadow-xs outline-none transition-all placeholder:text-secondary/45 focus:border-primary/50 focus:ring-4 focus:ring-primary/10"
               />
             </div>
 
             {filtered.length === 0 ? (
-              <div className="border border-dashed border-border px-6 py-16 text-center">
-                <ShieldCheck className="mx-auto h-6 w-6 text-secondary/40" />
-                <h2 className="mt-2 font-display text-xl text-foreground">
+              <div className="rounded-2xl border border-dashed border-border bg-surface/60 px-6 py-16 text-center">
+                <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-accent/10 text-accent">
+                  <ShieldCheck className="h-5 w-5" />
+                </span>
+                <h2 className="mt-4 font-display text-2xl text-foreground">
                   {search ? "No matching threats" : "No threat models yet"}
                 </h2>
-                <p className="mt-1 text-sm text-secondary">
+                <p className="mx-auto mt-1.5 max-w-sm text-[13px] leading-relaxed text-secondary">
                   {search ? "Try a different search term." : "Run a project pipeline to generate the threat inventory."}
                 </p>
               </div>
             ) : (
-              <div className="space-y-2">
+              <div className="space-y-3">
                 {filtered.map((threat) => (
-                  <article key={threat.key} className="border border-border bg-background p-4">
-                    <div className="flex flex-wrap items-start justify-between gap-2">
+                  <article
+                    key={threat.key}
+                    className="rounded-2xl border border-border bg-surface p-5 shadow-card transition-all duration-200 hover:border-foreground/15 hover:shadow-card-hover"
+                  >
+                    <div className="flex flex-wrap items-start justify-between gap-3">
                       <div className="min-w-0">
                         <div className="flex flex-wrap items-center gap-2">
-                          <h2 className="font-display text-lg leading-tight text-foreground">{threat.title}</h2>
+                          <h2 className="font-display text-lg leading-snug text-foreground">{threat.title}</h2>
                           <span
                             className={cn(
-                              "rounded border px-1.5 py-0.5 text-[10px] font-semibold uppercase",
+                              "rounded-full border px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.06em]",
                               severityClass(threat.severity)
                             )}
                           >
@@ -161,20 +170,20 @@ export default function ThreatModelsPage() {
                           </span>
                         </div>
                         {threat.description && (
-                          <p className="mt-1 text-sm text-secondary">{threat.description}</p>
+                          <p className="mt-1.5 text-[13px] leading-relaxed text-secondary">{threat.description}</p>
                         )}
                       </div>
                       <Link
                         href={`/projects/${threat.projectId}?run=${threat.runId}&tab=risks`}
-                        className="flex shrink-0 items-center gap-1 text-xs font-medium text-primary hover:underline"
+                        className="inline-flex shrink-0 items-center gap-1 rounded-full border border-border bg-background px-2.5 py-1 text-[11px] font-medium text-secondary transition-colors hover:border-primary/30 hover:text-primary"
                       >
                         {threat.projectName}
                         <ArrowUpRight className="h-3 w-3" />
                       </Link>
                     </div>
 
-                    <div className="mt-3 grid gap-2 text-xs text-secondary sm:grid-cols-2">
-                      <div className="flex items-start gap-1.5">
+                    <div className="mt-4 grid gap-3 border-t border-border/70 pt-4 text-[12px] text-secondary sm:grid-cols-2">
+                      <div className="flex items-start gap-2">
                         <Target className="mt-0.5 h-3.5 w-3.5 shrink-0 text-secondary/50" />
                         <span>
                           <span className="font-medium text-foreground">Likelihood:</span> {threat.likelihood} ·{" "}
@@ -182,7 +191,7 @@ export default function ThreatModelsPage() {
                         </span>
                       </div>
                       {threat.ownership && (
-                        <div className="flex items-start gap-1.5">
+                        <div className="flex items-start gap-2">
                           <Lock className="mt-0.5 h-3.5 w-3.5 shrink-0 text-secondary/50" />
                           <span>
                             <span className="font-medium text-foreground">Owner:</span> {threat.ownership}
@@ -190,7 +199,7 @@ export default function ThreatModelsPage() {
                         </div>
                       )}
                       {threat.detection && (
-                        <div className="flex items-start gap-1.5 sm:col-span-2">
+                        <div className="flex items-start gap-2 sm:col-span-2">
                           <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-secondary/50" />
                           <span>
                             <span className="font-medium text-foreground">Detection:</span> {threat.detection}
@@ -198,7 +207,7 @@ export default function ThreatModelsPage() {
                         </div>
                       )}
                       {threat.mitigation && (
-                        <div className="flex items-start gap-1.5 sm:col-span-2">
+                        <div className="flex items-start gap-2 sm:col-span-2">
                           <ShieldCheck className="mt-0.5 h-3.5 w-3.5 shrink-0 text-accent" />
                           <span>
                             <span className="font-medium text-foreground">Mitigation:</span> {threat.mitigation}
@@ -210,10 +219,7 @@ export default function ThreatModelsPage() {
                     {threat.mapping.length > 0 && (
                       <div className="mt-3 flex flex-wrap gap-1.5">
                         {threat.mapping.map((tag) => (
-                          <span
-                            key={tag}
-                            className="tag"
-                          >
+                          <span key={tag} className="tag">
                             {tag}
                           </span>
                         ))}
@@ -226,12 +232,12 @@ export default function ThreatModelsPage() {
           </div>
 
           <aside className="space-y-5">
-            <section className="border border-border bg-background p-4">
-              <div className="mb-3 flex items-center justify-between">
+            <section className="rounded-2xl border border-border bg-surface p-5 shadow-card">
+              <div className="mb-4 flex items-center justify-between">
                 <h2 className="font-display text-xl text-foreground">Risk matrix</h2>
-                <span className="text-[10px] uppercase tracking-wider text-secondary/60">Impact ↓</span>
+                <span className="text-[10px] font-medium uppercase tracking-[0.08em] text-secondary/60">Impact ↓</span>
               </div>
-              <div className="grid grid-cols-3 gap-1.5">
+              <div className="grid grid-cols-3 gap-2">
                 {["high", "medium", "low"].map((impact) =>
                   ["low", "medium", "high"].map((likelihood) => {
                     const count = matrix[`${likelihood}:${impact}`] ?? 0;
@@ -239,7 +245,7 @@ export default function ThreatModelsPage() {
                       <div
                         key={`${likelihood}:${impact}`}
                         className={cn(
-                          "flex aspect-square flex-col items-center justify-center border border-border/60 text-center",
+                          "flex aspect-square flex-col items-center justify-center rounded-lg border border-border/50 text-center",
                           cellTone(count)
                         )}
                         title={`Likelihood ${likelihood}, impact ${impact}`}
@@ -251,24 +257,25 @@ export default function ThreatModelsPage() {
                   })
                 )}
               </div>
-              <p className="mt-2 text-[10px] uppercase tracking-wider text-secondary/60">Likelihood →</p>
+              <p className="mt-2.5 text-[10px] font-medium uppercase tracking-[0.08em] text-secondary/60">Likelihood →</p>
             </section>
 
-            <section className="border border-border bg-background p-4">
-              <h2 className="mb-3 font-display text-xl text-foreground">Coverage by project</h2>
-              <div className="space-y-2">
+            <section className="rounded-2xl border border-border bg-surface p-5 shadow-card">
+              <h2 className="mb-1 font-display text-xl text-foreground">Coverage by project</h2>
+              <p className="mb-4 text-[11px] text-secondary">Threats recorded in the latest run.</p>
+              <div className="space-y-2.5">
                 {Array.from(new Set(threats.map((threat) => threat.projectId))).map((projectId) => {
                   const projectThreats = threats.filter((threat) => threat.projectId === projectId);
                   return (
-                    <div key={projectId} className="flex items-center justify-between gap-3 text-sm">
+                    <div key={projectId} className="flex items-center justify-between gap-3 text-[12px]">
                       <span className="truncate text-secondary">{projectThreats[0].projectName}</span>
-                      <span className="shrink-0 font-semibold tabular-nums text-foreground">
+                      <span className="shrink-0 rounded-full bg-background px-2 py-0.5 font-semibold tabular-nums text-foreground">
                         {projectThreats.length}
                       </span>
                     </div>
                   );
                 })}
-                {threats.length === 0 && <p className="text-sm text-secondary">No covered projects yet.</p>}
+                {threats.length === 0 && <p className="text-[13px] text-secondary">No covered projects yet.</p>}
               </div>
             </section>
           </aside>
@@ -280,9 +287,9 @@ export default function ThreatModelsPage() {
 
 function Stat({ label, value, tone }: { label: string; value: number; tone?: string }) {
   return (
-    <div className="border border-border bg-background p-4">
-      <p className="text-xs font-medium text-secondary">{label}</p>
-      <p className={cn("mt-2 text-2xl font-semibold tabular-nums text-foreground", tone)}>{value}</p>
+    <div className="rounded-2xl border border-border bg-surface p-5 shadow-card">
+      <p className="text-[12px] font-medium text-secondary">{label}</p>
+      <p className={cn("stat-value mt-2 text-3xl text-foreground", tone)}>{value}</p>
     </div>
   );
 }

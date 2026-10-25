@@ -83,10 +83,10 @@ export function ArchitectureCanvasLoader({ artifactId, projectId, readOnly = fal
 
   if (isLoading) {
     return (
-      <div className="flex h-full w-full items-center justify-center border border-[#2e2a25] bg-[#0b0a09]">
+      <div className="flex h-full w-full items-center justify-center rounded-xl border border-white/10 bg-[#0b0a09]">
         <div className="flex flex-col items-center gap-4 text-[#ff5e46]">
           <Loader2 className="h-7 w-7 animate-spin" />
-          <span className="font-mono text-[9px] uppercase tracking-[0.18em] text-[#9b9284]">
+          <span className="text-xs font-medium text-[#9b9284]">
             Loading architecture
           </span>
         </div>
@@ -96,8 +96,8 @@ export function ArchitectureCanvasLoader({ artifactId, projectId, readOnly = fal
 
   if (error) {
     return (
-      <div className="flex h-full w-full items-center justify-center border border-[#ff5e46]/30 bg-[#1e0f0d] p-6">
-        <span className="max-w-sm text-center font-mono text-xs leading-relaxed text-[#ff8a76]">{error}</span>
+      <div className="flex h-full w-full items-center justify-center rounded-xl border border-[#ff5e46]/30 bg-[#1e0f0d] p-6">
+        <span className="max-w-sm text-center text-sm leading-relaxed text-[#ff8a76]">{error}</span>
       </div>
     );
   }

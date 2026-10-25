@@ -117,7 +117,7 @@ export default function SettingsBillingPage() {
         />
 
         {!BILLING_ENABLED && (
-          <div className="flex items-start gap-3 border-l-2 border-amber-500 bg-amber-500/[0.07] px-4 py-3 text-sm text-amber-700 dark:text-amber-400">
+          <div className="flex items-start gap-3 rounded-r-xl border-l-2 border-amber-500 bg-amber-500/[0.07] px-4 py-3 text-sm text-amber-700 dark:text-amber-400">
             <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
             <p>
               Paid checkout is not configured on this deployment. Your workspace stays on the Starter limits; contact{" "}
@@ -130,16 +130,16 @@ export default function SettingsBillingPage() {
         )}
 
         {isError && (
-          <div className="border-l-2 border-primary bg-primary/[0.06] px-4 py-3 text-sm text-primary">
+          <div className="rounded-r-xl border-l-2 border-primary bg-primary/[0.06] px-4 py-3 text-sm text-primary">
             Usage and plan limits could not be loaded.
           </div>
         )}
 
         {checkoutError && (
-          <div className="border-l-2 border-primary bg-primary/[0.06] px-4 py-3 text-sm text-primary">{checkoutError}</div>
+          <div className="rounded-r-xl border-l-2 border-primary bg-primary/[0.06] px-4 py-3 text-sm text-primary">{checkoutError}</div>
         )}
 
-        <section className="border border-border p-6">
+        <section className="rounded-2xl border border-border bg-surface p-6 shadow-card">
           <div className="flex flex-wrap items-start justify-between gap-4 border-b border-border pb-5">
             <div>
               <p className="eyebrow">Current plan</p>
@@ -158,7 +158,7 @@ export default function SettingsBillingPage() {
                 href="https://app.lemonsqueezy.com/my-orders"
                 target="_blank"
                 rel="noreferrer"
-                className="link-arrow font-mono text-[10px] uppercase tracking-[0.18em]"
+                className="inline-flex items-center gap-1.5 rounded-full border border-border px-3 py-1.5 text-xs font-semibold text-foreground transition-colors hover:border-primary/40 hover:text-primary"
               >
                 <ExternalLink className="h-3.5 w-3.5" />
                 Manage billing
@@ -182,8 +182,8 @@ export default function SettingsBillingPage() {
 
                   return (
                     <div key={feature.feature}>
-                      <p className="font-mono text-[9px] uppercase tracking-[0.16em] text-secondary">{label}</p>
-                      <p className="mt-1 font-display text-xl leading-none text-foreground">
+                      <p className="text-xs font-medium text-secondary">{label}</p>
+                      <p className="mt-1.5 font-display text-2xl leading-none text-foreground">
                         {isBoolean
                           ? feature.allowed
                             ? "Included"
@@ -193,9 +193,9 @@ export default function SettingsBillingPage() {
                             : "Not set"}
                       </p>
                       {!isBoolean && feature.limit != null && (
-                        <div className="mt-2 h-px w-full bg-border">
+                        <div className="mt-2.5 h-1.5 w-full overflow-hidden rounded-full bg-border/70">
                           <div
-                            className={`h-px ${
+                            className={`h-full rounded-full ${
                               feature.exceeded ? "bg-primary" : feature.warning ? "bg-amber-500" : "bg-accent"
                             }`}
                             style={{ width: `${Math.min(100, Math.max(0, percentage))}%` }}
@@ -203,7 +203,7 @@ export default function SettingsBillingPage() {
                         </div>
                       )}
                       {feature.warning && (
-                        <p className={`mt-1.5 text-[10px] uppercase tracking-[0.14em] ${feature.exceeded ? "text-primary" : "text-amber-600 dark:text-amber-400"}`}>
+                        <p className={`mt-1.5 text-[11px] font-medium ${feature.exceeded ? "text-primary" : "text-amber-600 dark:text-amber-400"}`}>
                           {feature.exceeded ? "Limit reached" : "Approaching limit"}
                         </p>
                       )}
@@ -217,7 +217,7 @@ export default function SettingsBillingPage() {
 
         <section className="space-y-5">
           <SectionHeading index="02" title="Upgrade" meta="Monthly · INR" />
-          <div className="grid gap-px border border-border bg-border md:grid-cols-3">
+          <div className="grid gap-4 md:grid-cols-3">
             {PLAN_COPY.map((plan) => {
               const isCurrent = currentTier === plan.tier;
               const isPending = loadingTier === plan.tier;
@@ -225,14 +225,14 @@ export default function SettingsBillingPage() {
 
               return (
                 <Reveal key={plan.tier}>
-                  <div className="flex h-full flex-col bg-background p-5">
+                  <div className="flex h-full flex-col rounded-2xl border border-border bg-surface p-6 shadow-card">
                     <div className="flex items-center justify-between gap-2">
                       <h3 className="font-display text-xl text-foreground">{plan.name}</h3>
                       {plan.tier === "pro" && <span className="tag tag-accent">Popular</span>}
                     </div>
                     <div className="mt-3 flex items-baseline gap-1 border-y border-border py-3">
                       <span className="font-display text-3xl leading-none text-foreground">{plan.price}</span>
-                      {plan.price !== "Custom" && <span className="font-mono text-[9px] uppercase tracking-[0.14em] text-secondary">/month</span>}
+                      {plan.price !== "Custom" && <span className="text-[11px] text-secondary">/month</span>}
                     </div>
                     <p className="mt-3 min-h-10 text-xs leading-relaxed text-secondary">{plan.description}</p>
 

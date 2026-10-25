@@ -131,8 +131,8 @@ export default function ArchitectureReviewPage() {
                 handleFile(event.dataTransfer.files?.[0] ?? null);
               }}
               className={cn(
-                "border border-dashed p-8 text-center transition-colors",
-                isDragging ? "border-primary bg-primary/[0.05]" : "border-border bg-surface/40"
+                "rounded-2xl border border-dashed p-8 text-center transition-colors",
+                isDragging ? "border-primary bg-primary/[0.05]" : "border-border bg-surface"
               )}
             >
               <input
@@ -144,11 +144,11 @@ export default function ArchitectureReviewPage() {
               />
               {file ? (
                 <div className="flex flex-col items-center gap-3">
-                  <div className="flex items-center gap-3 border border-border bg-background px-4 py-3">
+                  <div className="flex items-center gap-3 rounded-xl border border-border bg-background px-4 py-3">
                     <FileText className="h-5 w-5 text-primary" />
                     <div className="text-left">
                       <p className="text-sm font-medium text-foreground">{file.name}</p>
-                      <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-secondary">
+                      <p className="text-xs text-secondary">
                         {(file.size / 1024).toFixed(1)} KB
                       </p>
                     </div>
@@ -174,12 +174,12 @@ export default function ArchitectureReviewPage() {
                 </div>
               ) : (
                 <div className="flex flex-col items-center gap-4">
-                  <div className="border border-border bg-background p-4">
+                  <div className="rounded-xl border border-border bg-background p-4">
                     <Upload className="h-5 w-5 text-secondary" />
                   </div>
                   <div>
                     <p className="font-display text-lg text-foreground">Drop an architecture artifact here</p>
-                    <p className="mt-1 font-mono text-[10px] uppercase tracking-[0.16em] text-secondary">
+                    <p className="mt-1 text-xs text-secondary">
                       PDF · PNG · JPG · DOCX · MD · TXT · JSON
                     </p>
                   </div>
@@ -190,7 +190,7 @@ export default function ArchitectureReviewPage() {
               )}
             </div>
 
-            <div className="space-y-5 border border-border bg-background p-5">
+            <div className="space-y-5 rounded-2xl border border-border bg-surface p-6 shadow-card">
               <SectionHeading index="01" title="Review brief" />
               <div className="space-y-2">
                 <label htmlFor="review-name" className="field-label">
@@ -237,7 +237,7 @@ export default function ArchitectureReviewPage() {
               </div>
 
               {error && (
-                <div className="border-l-2 border-primary bg-primary/[0.06] px-3 py-2 text-sm text-primary">{error}</div>
+                <div className="rounded-r-lg border-l-2 border-primary bg-primary/[0.06] px-3 py-2 text-sm text-primary">{error}</div>
               )}
 
               <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4">
@@ -263,10 +263,10 @@ export default function ArchitectureReviewPage() {
 
           <aside className="space-y-8">
             <Reveal>
-              <section className="border border-border bg-surface/40 p-5">
+              <section className="rounded-2xl border border-border bg-surface p-6 shadow-card">
                 <p className="eyebrow">02 / Output</p>
                 <h2 className="mt-2 font-display text-xl text-foreground">What the review returns</h2>
-                <ul className="mt-4 space-y-2.5 text-sm leading-relaxed text-secondary">
+                <ul className="mt-4 space-y-3 text-sm leading-relaxed text-secondary">
                   {[
                     "Pattern and architecture assessment",
                     "STRIDE threat inventory and risk register",
@@ -274,8 +274,10 @@ export default function ArchitectureReviewPage() {
                     "Cost estimate and optimization opportunities",
                     "Decision records and delivery plan",
                   ].map((item, index) => (
-                    <li key={item} className="flex gap-3">
-                      <span className="mt-1 font-mono text-[9px] text-primary">0{index + 1}</span>
+                    <li key={item} className="flex items-start gap-3">
+                      <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary/10 text-[10px] font-semibold text-primary">
+                        {index + 1}
+                      </span>
                       <span>{item}</span>
                     </li>
                   ))}
@@ -287,13 +289,13 @@ export default function ArchitectureReviewPage() {
               <section className="border-t border-border pt-5">
                 <SectionHeading index="03" title="Recent work" />
                 <div className="relative mt-4">
-                  <Search className="absolute left-0 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-secondary/50" />
+                  <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-secondary/50" />
                   <input
                     value={search}
                     onChange={(event) => setSearch(event.target.value)}
                     placeholder="Filter…"
                     aria-label="Filter recent projects"
-                    className="h-9 w-full border-b border-border bg-transparent pl-6 pr-3 text-xs text-foreground outline-none transition-colors focus:border-primary"
+                    className="h-9 w-full rounded-lg border border-border bg-surface pl-8 pr-3 text-xs text-foreground outline-none transition-colors focus:border-primary/50 focus:ring-2 focus:ring-primary/15"
                   />
                 </div>
                 <div className="mt-3">
@@ -302,7 +304,7 @@ export default function ArchitectureReviewPage() {
                       <Loader2 className="h-4 w-4 animate-spin text-primary" />
                     </div>
                   ) : recentReviews.length === 0 ? (
-                    <p className="py-3 font-mono text-[10px] uppercase tracking-[0.16em] text-secondary/60">Nothing on file.</p>
+                    <p className="py-3 text-xs text-secondary">Nothing on file.</p>
                   ) : (
                     recentReviews.map((project) => {
                       const run = project.workflow_runs?.[0];
@@ -310,11 +312,11 @@ export default function ArchitectureReviewPage() {
                         <Link
                           key={project.id}
                           href={`/projects/${project.id}${run ? `?run=${run.id}` : ""}`}
-                          className="group flex items-center gap-2 border-b border-border py-3 last:border-b-0"
+                          className="group flex items-center gap-2 rounded-lg px-2 py-3 transition-colors hover:bg-surface"
                         >
                           <div className="min-w-0 flex-1">
                             <p className="truncate font-display text-base leading-tight text-foreground group-hover:text-primary">{project.name}</p>
-                            <p className="mt-0.5 font-mono text-[9px] uppercase tracking-[0.14em] text-secondary">
+                            <p className="mt-0.5 text-[11px] capitalize text-secondary">
                               {run ? `${run.status} · ${new Date(run.started_at).toLocaleDateString()}` : "No runs yet"}
                             </p>
                           </div>

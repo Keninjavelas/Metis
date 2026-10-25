@@ -76,18 +76,19 @@ export function PageHeader({
 }) {
   return (
     <header className={cn("relative", className)}>
-      <div className="flex items-center justify-between gap-6 border-b border-border pb-3">
-        <div className="flex items-center gap-3">
-          <span className="font-mono text-2xs tracking-[0.16em] text-primary">{index}</span>
-          <span className="h-px w-8 bg-border" aria-hidden />
-          <span className="eyebrow">{kicker}</span>
+      <div className="flex items-center justify-between gap-6">
+        <div className="flex items-center gap-2.5 text-[11px] font-medium text-secondary">
+          <span className="flex h-5 min-w-5 items-center justify-center rounded-md bg-primary/10 px-1 font-mono text-[9px] text-primary">
+            {index}
+          </span>
+          <span className="uppercase tracking-[0.12em]">{kicker}</span>
         </div>
-        {meta ? <div className="eyebrow hidden shrink-0 sm:block">{meta}</div> : null}
+        {meta ? <div className="hidden shrink-0 text-[11px] text-secondary/70 sm:block">{meta}</div> : null}
       </div>
-      <div className="mt-6 flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
+      <div className="mt-4 flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
         <div className="min-w-0">
           <h1 className="display-section text-foreground">{title}</h1>
-          {description ? <p className="lede mt-4">{description}</p> : null}
+          {description ? <p className="lede mt-3">{description}</p> : null}
         </div>
         {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}
       </div>
@@ -109,11 +110,15 @@ export function SectionHeading({
   className?: string;
 }) {
   return (
-    <div className={cn("flex flex-wrap items-end justify-between gap-4 border-b border-border pb-3", className)}>
-      <div className="flex items-baseline gap-4">
-        <span className="font-mono text-2xs tracking-[0.16em] text-primary">{index}</span>
-        <h2 className="font-display text-2xl leading-none text-foreground sm:text-3xl">{title}</h2>
-        {meta ? <span className="eyebrow hidden sm:inline">{meta}</span> : null}
+    <div className={cn("flex flex-wrap items-end justify-between gap-4", className)}>
+      <div className="min-w-0">
+        <div className="flex items-center gap-2 text-[10px] font-semibold uppercase tracking-[0.12em] text-secondary/70">
+          <span className="text-primary">{index}</span>
+          {meta ? <span>{meta}</span> : null}
+        </div>
+        <h2 className="mt-1.5 font-display text-[24px] leading-tight tracking-[-0.02em] text-foreground">
+          {title}
+        </h2>
       </div>
       {action}
     </div>

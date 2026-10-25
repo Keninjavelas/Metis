@@ -74,7 +74,7 @@ export function Input(props: InputHTMLAttributes<HTMLInputElement>) {
     <input
       {...props}
       className={clsx(
-        "w-full border border-border bg-background px-4 py-3 font-body text-base text-foreground outline-none transition-colors placeholder:text-secondary/45 focus:border-foreground",
+        "w-full rounded-xl border border-border bg-surface px-4 py-3 font-body text-base text-foreground shadow-xs outline-none transition-all placeholder:text-secondary/45 focus:border-primary/60 focus:ring-4 focus:ring-primary/10",
         props.className,
       )}
     />
@@ -86,7 +86,7 @@ export function Textarea(props: TextareaHTMLAttributes<HTMLTextAreaElement>) {
     <textarea
       {...props}
       className={clsx(
-        "w-full border border-border bg-background px-4 py-3.5 font-body text-base text-foreground outline-none transition-colors placeholder:text-secondary/45 focus:border-foreground",
+        "w-full rounded-xl border border-border bg-surface px-4 py-3.5 font-body text-base text-foreground shadow-xs outline-none transition-all placeholder:text-secondary/45 focus:border-primary/60 focus:ring-4 focus:ring-primary/10",
         props.className,
       )}
     />
@@ -105,11 +105,11 @@ export function Badge({
   return (
     <span
       className={clsx(
-        "inline-flex items-center gap-1.5 border px-2 py-1 font-mono text-2xs uppercase tracking-[0.14em]",
-        tone === "default" && "border-border text-secondary",
-        tone === "warm" && "border-amber-600/40 text-amber-700 dark:text-amber-400",
-        tone === "olive" && "border-accent/40 text-accent",
-        tone === "primary" && "border-primary/45 text-primary",
+        "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[10.5px] font-semibold",
+        tone === "default" && "border-border bg-surface text-secondary",
+        tone === "warm" && "border-amber-600/30 bg-amber-500/[0.08] text-amber-700 dark:text-amber-400",
+        tone === "olive" && "border-accent/25 bg-accent/[0.08] text-accent",
+        tone === "primary" && "border-primary/25 bg-primary/[0.08] text-primary",
         className,
       )}
     >

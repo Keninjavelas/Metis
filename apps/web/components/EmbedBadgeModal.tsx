@@ -34,11 +34,11 @@ export function EmbedBadgeModal({ isOpen, onClose, projectId }: EmbedBadgeModalP
   const canPreview = !!projectId;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm">
-      <div className="relative w-full max-w-xl space-y-6 border border-border bg-background p-6">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm">
+      <div className="relative w-full max-w-xl space-y-6 rounded-2xl border border-border bg-surface p-6 shadow-float">
         <button
           onClick={onClose}
-          className="absolute right-4 top-4 p-1.5 text-secondary transition-colors hover:text-foreground"
+          className="absolute right-4 top-4 rounded-lg p-1.5 text-secondary transition-colors hover:bg-background hover:text-foreground"
           aria-label="Close embed badge dialog"
         >
           <X className="h-5 w-5" />
@@ -47,7 +47,7 @@ export function EmbedBadgeModal({ isOpen, onClose, projectId }: EmbedBadgeModalP
         <div className="space-y-2">
           <Badge tone="primary">Embed badge</Badge>
           <h3 className="font-display text-2xl leading-tight text-foreground">Share live Metis metrics</h3>
-          <p className="text-xs text-secondary">
+          <p className="text-sm text-secondary">
             Copy Markdown for a project badge that stays linked to the latest cost or score.
           </p>
         </div>
@@ -71,7 +71,7 @@ export function EmbedBadgeModal({ isOpen, onClose, projectId }: EmbedBadgeModalP
           </button>
         </div>
 
-        <div className="border border-border bg-[#0b0a09] p-5 text-center">
+        <div className="rounded-xl border border-border bg-[#0b0a09] p-5 text-center">
           {canPreview ? (
             /* eslint-disable-next-line @next/next/no-img-element -- The badge is a runtime-generated SVG served by the API. */
             <img src={badgePath} alt="Metis badge preview" className="mx-auto h-8" />
@@ -82,16 +82,16 @@ export function EmbedBadgeModal({ isOpen, onClose, projectId }: EmbedBadgeModalP
 
         <div className="space-y-2">
           <div className="flex items-center justify-between">
-            <span className="font-mono text-[9px] uppercase tracking-[0.16em] text-secondary">Markdown snippet</span>
+            <span className="text-xs font-medium text-secondary">Markdown snippet</span>
             <button
               onClick={copyToClipboard}
-              className="flex items-center gap-1 font-mono text-[9px] uppercase tracking-[0.14em] text-primary hover:underline"
+              className="flex items-center gap-1.5 rounded-lg px-2 py-1 text-xs font-semibold text-primary transition-colors hover:bg-primary/[0.06]"
             >
               {copied ? <CheckCircle2 className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
               <span>{copied ? "Copied" : "Copy"}</span>
             </button>
           </div>
-          <div className="border border-border bg-background p-3 font-mono text-[11px] leading-relaxed text-secondary break-all">
+          <div className="rounded-xl border border-border bg-background p-3 font-mono text-xs leading-relaxed text-secondary break-all">
             {markdownSnippet}
           </div>
         </div>

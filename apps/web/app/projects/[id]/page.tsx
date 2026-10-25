@@ -66,6 +66,13 @@ function scoreColor(value?: number | null): string {
   return "text-primary";
 }
 
+function scoreBar(value?: number | null): string {
+  if (value == null) return "bg-border";
+  if (value >= 80) return "bg-accent";
+  if (value >= 60) return "bg-amber-500";
+  return "bg-primary";
+}
+
 function severityTone(severity?: string): "warm" | "primary" | "olive" | "default" {
   const normalized = (severity || "").toLowerCase();
   if (normalized === "critical" || normalized === "high") return "warm";
@@ -178,39 +185,42 @@ export default function ProjectWorkspace() {
 
   return (
     <div className="flex flex-1 flex-col overflow-hidden">
-      <header className="shrink-0 border-b border-border bg-background/90 backdrop-blur">
-        <div className="mx-auto max-w-6xl px-5 pt-4 lg:px-8">
-          <div className="flex items-center justify-between gap-4 border-b border-border pb-3">
-            <div className="flex min-w-0 items-center gap-2 font-mono text-[8px] uppercase tracking-[0.18em] text-secondary">
+      <header className="shrink-0 border-b border-border bg-background/90 backdrop-blur-xl">
+        <div className="mx-auto max-w-[1180px] px-5 pt-4 lg:px-10">
+          <div className="flex items-center justify-between gap-4">
+            <div className="flex min-w-0 items-center gap-2 text-[11px] text-secondary">
               <Link href="/projects" className="shrink-0 transition-colors hover:text-foreground">
-                Project index
+                Projects
               </Link>
-              <ChevronRight className="h-3 w-3 shrink-0" />
-              <span className="truncate text-foreground/70">{project.name}</span>
+              <ChevronRight className="h-3 w-3 shrink-0 text-border" />
+              <span className="truncate font-medium text-foreground/75">{project.name}</span>
             </div>
-            <span className="hidden shrink-0 font-mono text-[8px] uppercase tracking-[0.18em] text-secondary/60 sm:block">
+            <span className="hidden shrink-0 text-[11px] text-secondary/60 sm:block">
               {run ? `Run v${run.version ?? 1}` : "No run yet"}
               {run?.started_at ? ` · ${formatDate(run.started_at)}` : ""}
             </span>
           </div>
 
-          <div className="flex flex-col gap-5 pt-5 lg:flex-row lg:items-end lg:justify-between">
+          <div className="flex flex-col gap-5 pt-4 lg:flex-row lg:items-end lg:justify-between">
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
-                {project.is_demo && <span className="tag">Demo</span>}
-                {run?.status && (
+                {run?.status ? (
                   <span className={run.status === "completed" ? "tag tag-accent" : "tag"}>
+                    <span className="h-1.5 w-1.5 rounded-full bg-current" aria-hidden />
                     {run.status}
                   </span>
-                )}
-                <span className="font-mono text-[8px] uppercase tracking-[0.18em] text-secondary/50">
-                  {project.frameworks?.length ? project.frameworks.join(" · ") : "No frameworks"}
-                </span>
+                ) : null}
+                {project.is_demo && <span className="tag">Demo</span>}
+                {project.frameworks?.length ? (
+                  <span className="text-[11px] text-secondary/60">
+                    {project.frameworks.join(" · ")}
+                  </span>
+                ) : null}
               </div>
-              <h1 className="mt-3 truncate font-display text-[clamp(2rem,3.4vw,2.9rem)] leading-[0.95] tracking-[-0.03em] text-foreground">
+              <h1 className="mt-2.5 truncate font-display text-[clamp(1.9rem,3.2vw,2.7rem)] leading-[1] tracking-[-0.03em] text-foreground">
                 {project.name}
               </h1>
-              <p className="mt-2 line-clamp-1 text-sm text-secondary">
+              <p className="mt-1.5 line-clamp-1 text-[13px] text-secondary">
                 {project.description || "Architecture workspace"}
               </p>
             </div>
@@ -237,7 +247,7 @@ export default function ProjectWorkspace() {
                     ) : (
                       <Zap className="mr-1.5 h-3.5 w-3.5" />
                     )}
-                    {isRunning ? "Running..." : "Run pipeline"}
+                    {isRunning ? "Running…" : "Run pipeline"}
                   </Button>
                 </>
               )}
@@ -255,7 +265,7 @@ export default function ProjectWorkspace() {
             </div>
           </div>
 
-          <div className="mt-5 grid grid-cols-2 border-l border-t border-border sm:grid-cols-5">
+          <div className="mt-4 grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-5">
             <ScoreCell label="Health" value={run?.health_score} />
             <ScoreCell label="Security" value={run?.security_score} />
             <ScoreCell label="Scalability" value={run?.scalability_score} />
@@ -264,48 +274,41 @@ export default function ProjectWorkspace() {
               value={run?.estimated_monthly_cost}
               format={(value) => `$${Math.round(value).toLocaleString()}`}
             />
-            <div className="col-span-2 border-b border-r border-border px-4 py-3 sm:col-span-1">
-              <p className="font-mono text-[8px] uppercase tracking-[0.16em] text-secondary/60">
-                Provider
-              </p>
-              <p className="mt-1 truncate font-mono text-xs uppercase tracking-[0.08em] text-foreground">
+            <div className="col-span-2 rounded-xl border border-border bg-surface px-4 py-3 shadow-xs sm:col-span-1">
+              <p className="text-[10px] font-medium text-secondary">Provider</p>
+              <p className="mt-1.5 truncate text-[15px] font-medium capitalize text-foreground">
                 {run?.provider_used ?? "—"}
               </p>
             </div>
           </div>
 
           {!isPresentationMode && (
-            <nav className="mt-6 flex overflow-x-auto custom-scrollbar" aria-label="Workspace sections">
-              {TABS.map((tab, index) => (
+            <nav
+              className="mt-4 flex gap-1 overflow-x-auto rounded-xl border border-border bg-surface p-1 custom-scrollbar"
+              aria-label="Workspace sections"
+            >
+              {TABS.map((tab) => (
                 <button
                   key={tab.id}
                   onClick={() => setActiveTab(tab.id)}
                   className={cn(
-                    "flex shrink-0 items-baseline gap-2 border-b-2 px-4 py-3 font-mono text-2xs uppercase tracking-[0.14em] transition-colors",
-                    index === 0 && "pl-0",
+                    "shrink-0 rounded-lg px-3 py-1.5 text-[12px] font-medium transition-all",
                     activeTab === tab.id
-                      ? "border-primary text-foreground"
-                      : "border-transparent text-secondary hover:text-foreground"
+                      ? "bg-primary/[0.08] text-primary shadow-xs"
+                      : "text-secondary hover:bg-surface-elevated hover:text-foreground"
                   )}
                 >
-                  <span
-                    className={cn(
-                      "text-[8px]",
-                      activeTab === tab.id ? "text-primary" : "text-secondary/40"
-                    )}
-                  >
-                    {String(index + 1).padStart(2, "0")}
-                  </span>
                   {tab.label}
                 </button>
               ))}
             </nav>
           )}
+          <div className="h-4" />
         </div>
       </header>
 
       <main className="flex-1 overflow-y-auto custom-scrollbar">
-        <div className="mx-auto max-w-6xl space-y-5 px-5 py-6 lg:px-8">
+        <div className="mx-auto max-w-[1180px] space-y-5 px-5 py-6 lg:px-10">
           {!isPresentationMode && guideOpen && (
             <MetisGuidePanel
               projectId={projectId}
@@ -367,12 +370,23 @@ function ScoreCell({
   value?: number | null;
   format?: (value: number) => string;
 }) {
+  const showBar = !format && value != null;
   return (
-    <div className="border-b border-r border-border px-4 py-3">
-      <p className="font-mono text-[8px] uppercase tracking-[0.16em] text-secondary/60">{label}</p>
-      <p className={cn("stat-value mt-1 text-xl", scoreColor(value))}>
+    <div className="rounded-xl border border-border bg-surface px-4 py-3 shadow-xs">
+      <p className="text-[10px] font-medium text-secondary">{label}</p>
+      <p className={cn("stat-value mt-1.5 text-[22px]", scoreColor(value))}>
         {value == null ? "—" : format ? format(value) : `${value}`}
       </p>
+      {showBar ? (
+        <div className="mt-2 h-1 overflow-hidden rounded-full bg-border/70">
+          <div
+            className={cn("h-full rounded-full", scoreBar(value))}
+            style={{ width: `${Math.max(3, Math.min(100, value))}%` }}
+          />
+        </div>
+      ) : (
+        <div className="mt-2 h-1" aria-hidden />
+      )}
     </div>
   );
 }
@@ -451,13 +465,13 @@ function Card({
   className?: string;
 }) {
   return (
-    <section className={cn("border border-border bg-surface/40", className)}>
+    <section className={cn("overflow-hidden rounded-2xl border border-border bg-surface shadow-card", className)}>
       <div className="flex items-start justify-between gap-4 border-b border-border px-5 py-4">
         <div>
-          <h2 className="font-display text-xl leading-tight tracking-[-0.01em] text-foreground">
+          <h2 className="font-display text-[21px] leading-tight tracking-[-0.015em] text-foreground">
             {title}
           </h2>
-          {description && <p className="mt-1 text-xs leading-relaxed text-secondary">{description}</p>}
+          {description && <p className="mt-1 text-[12px] leading-relaxed text-secondary">{description}</p>}
         </div>
         {action}
       </div>
@@ -476,12 +490,12 @@ function EmptyState({
   action?: React.ReactNode;
 }) {
   return (
-    <div className="flex flex-col items-center justify-center border border-dashed border-border px-6 py-16 text-center">
-      <span className="font-mono text-[8px] uppercase tracking-[0.24em] text-secondary/50">
-        00 / No output
+    <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-border bg-surface/60 px-6 py-16 text-center">
+      <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-primary/10 font-mono text-[10px] font-medium text-primary">
+        00
       </span>
       <h3 className="mt-4 font-display text-2xl leading-tight text-foreground">{title}</h3>
-      <p className="mt-2 max-w-md text-sm leading-relaxed text-secondary">{description}</p>
+      <p className="mt-2 max-w-md text-[13px] leading-relaxed text-secondary">{description}</p>
       {action && <div className="mt-5">{action}</div>}
     </div>
   );
@@ -493,8 +507,8 @@ function StringList({ items, emptyLabel = "None recorded." }: { items: unknown; 
   return (
     <ul className="space-y-2">
       {list.map((item, index) => (
-        <li key={`${index}-${String(item).slice(0, 24)}`} className="flex gap-3 text-sm leading-relaxed text-foreground/85">
-          <span className="mt-2 h-1 w-1 shrink-0 bg-primary" />
+        <li key={`${index}-${String(item).slice(0, 24)}`} className="flex gap-3 text-[13px] leading-relaxed text-foreground/85">
+          <span className="mt-[7px] h-1.5 w-1.5 shrink-0 rounded-full bg-primary/80" />
           <span>{item}</span>
         </li>
       ))}
@@ -554,17 +568,17 @@ function OverviewTab({
               ["Cost efficiency", run.cost_efficiency_score],
               ["Maintainability", run.maintainability_score],
             ].map(([label, value]) => (
-              <div key={label as string}>
-                <div className="flex items-center justify-between text-xs">
-                  <span className="font-mono text-[8px] uppercase tracking-[0.12em] text-secondary">{label}</span>
-                  <span className={cn("font-semibold tabular-nums", scoreColor(value as number | null))}>
+              <div key={label as string} className="rounded-xl border border-border bg-surface-elevated px-3.5 py-3">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[11px] font-medium text-secondary">{label}</span>
+                  <span className={cn("text-[13px] font-semibold tabular-nums", scoreColor(value as number | null))}>
                     {value == null ? "—" : `${value}/100`}
                   </span>
                 </div>
-                <div className="mt-2 h-[2px] overflow-hidden bg-border">
+                <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-border/70">
                   <div
                     className={cn(
-                      "h-full",
+                      "h-full rounded-full",
                       (value as number) >= 80 ? "bg-accent" : (value as number) >= 60 ? "bg-amber-500" : "bg-primary"
                     )}
                     style={{ width: `${Math.max(0, Math.min(100, (value as number) || 0))}%` }}
@@ -592,12 +606,12 @@ function OverviewTab({
       <Card title="Generated outputs" description="Every section below is backed by an agent output.">
         <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
           {counts.map((item) => (
-            <div key={item.label} className="flex items-center justify-between border border-border bg-background px-3 py-2.5">
-              <span className="text-sm text-foreground/85">{item.label}</span>
+            <div key={item.label} className="flex items-center justify-between rounded-xl border border-border bg-surface-elevated px-3.5 py-2.5">
+              <span className="text-[12.5px] text-foreground/85">{item.label}</span>
               {item.value ? (
                 <CheckCircle2 className="h-4 w-4 text-accent" />
               ) : (
-                <span className="font-mono text-[8px] uppercase tracking-[0.12em] text-secondary/50">
+                <span className="text-[10.5px] text-secondary/60">
                   Not generated
                 </span>
               )}
@@ -671,14 +685,14 @@ function PatternsTab({ run, onExplain }: { run: WorkflowRun; onExplain: (topic: 
       >
         <div className="grid gap-3 sm:grid-cols-2">
           {asArray(selection.patterns).map((pattern, index) => (
-            <div key={`${pattern.name}-${index}`} className="border border-border bg-background p-4">
+            <div key={`${pattern.name}-${index}`} className="rounded-xl border border-border bg-surface-elevated p-4">
               <div className="flex items-baseline justify-between gap-3">
                 <h3 className="font-display text-lg leading-tight text-foreground">{pattern.name}</h3>
-                <span className="font-mono text-[8px] text-secondary/40">
+                <span className="font-mono text-[10px] text-secondary/50">
                   P{String(index + 1).padStart(2, "0")}
                 </span>
               </div>
-              <p className="mt-2 text-sm leading-relaxed text-secondary">{pattern.description}</p>
+              <p className="mt-2 text-[12.5px] leading-relaxed text-secondary">{pattern.description}</p>
               {asArray<string>(pattern.required_components).length > 0 && (
                 <div className="mt-3 flex flex-wrap gap-1.5">
                   {asArray<string>(pattern.required_components).map((component) => (
@@ -770,9 +784,9 @@ function ArchitectureTab({ run, onExplain }: { run: WorkflowRun; onExplain: (top
 
 function Fact({ label, value }: { label: string; value: string }) {
   return (
-    <div className="border border-border bg-surface/40 px-4 py-4">
-      <p className="font-mono text-[8px] uppercase tracking-[0.16em] text-secondary/60">{label}</p>
-      <p className="mt-2 font-display text-xl leading-tight text-foreground">{value}</p>
+    <div className="rounded-xl border border-border bg-surface px-4 py-3.5 shadow-xs">
+      <p className="text-[10px] font-medium text-secondary">{label}</p>
+      <p className="mt-1.5 font-display text-xl leading-tight text-foreground">{value}</p>
     </div>
   );
 }
@@ -799,14 +813,14 @@ function RisksTab({ run, onExplain }: { run: WorkflowRun; onExplain: (topic: str
         >
           <div className="space-y-3">
             {risks.map((risk, index) => (
-              <div key={`${risk.title}-${index}`} className="border border-border bg-background p-4">
+              <div key={`${risk.title}-${index}`} className="rounded-xl border border-border bg-surface-elevated p-4">
                 <div className="flex flex-wrap items-center gap-2">
                   <AlertTriangle className="h-4 w-4 text-amber-500" />
                   <h3 className="font-display text-lg leading-tight text-foreground">{risk.title}</h3>
                   <Badge tone={severityTone(risk.severity)}>{risk.severity || "unknown"}</Badge>
                 </div>
-                {risk.impact && <p className="mt-2 text-sm text-secondary">Impact: {risk.impact}</p>}
-                <p className="mt-1 text-sm leading-relaxed text-foreground/85">
+                {risk.impact && <p className="mt-2 text-[12.5px] text-secondary">Impact: {risk.impact}</p>}
+                <p className="mt-1 text-[12.5px] leading-relaxed text-foreground/85">
                   <span className="font-medium">Mitigation:</span> {risk.mitigation}
                 </p>
               </div>
@@ -819,17 +833,17 @@ function RisksTab({ run, onExplain }: { run: WorkflowRun; onExplain: (topic: str
         <Card title="Threat model" description="Structured threats, detection, and ownership.">
           <div className="space-y-3">
             {threats.map((threat, index) => (
-              <div key={`${threat.title}-${index}`} className="border border-border bg-background p-4">
+              <div key={`${threat.title}-${index}`} className="rounded-xl border border-border bg-surface-elevated p-4">
                 <div className="flex flex-wrap items-center gap-2">
                   <h3 className="font-display text-lg leading-tight text-foreground">{threat.title}</h3>
                   <Badge tone={severityTone(threat.severity)}>{threat.severity || "unknown"}</Badge>
                   {threat.ownership && (
-                    <span className="font-mono text-[8px] uppercase tracking-[0.12em] text-secondary">
+                    <span className="text-[10.5px] text-secondary">
                       Owner: {threat.ownership}
                     </span>
                   )}
                 </div>
-                {threat.description && <p className="mt-2 text-sm text-secondary">{threat.description}</p>}
+                {threat.description && <p className="mt-2 text-[12.5px] text-secondary">{threat.description}</p>}
                 {asArray<string>(threat.mapping).length > 0 && (
                   <div className="mt-3 flex flex-wrap gap-1.5">
                     {asArray<string>(threat.mapping).map((item) => (
@@ -839,7 +853,7 @@ function RisksTab({ run, onExplain }: { run: WorkflowRun; onExplain: (topic: str
                     ))}
                   </div>
                 )}
-                <div className="mt-2 grid gap-1 text-sm text-foreground/85 sm:grid-cols-2">
+                <div className="mt-2 grid gap-1 text-[12.5px] text-foreground/85 sm:grid-cols-2">
                   {threat.detection_strategy && <p><span className="font-medium">Detection:</span> {threat.detection_strategy}</p>}
                   {threat.mitigation_strategy && <p><span className="font-medium">Mitigation:</span> {threat.mitigation_strategy}</p>}
                 </div>

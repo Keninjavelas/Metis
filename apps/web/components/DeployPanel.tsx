@@ -90,31 +90,36 @@ export function DeployPanel({ projectId, tfCode }: { projectId: string; tfCode?:
   const wasSimulated = deployLog.some(log => log.simulated);
 
   return (
-    <div data-testid="deploy-panel" className="panel space-y-6 p-5">
-      <div className="flex items-center gap-3 border-b border-border/40 pb-4">
-        <Rocket className="h-5 w-5 text-primary" />
-        <h3 className="font-display text-xl leading-none text-foreground">Universal Launchpad</h3>
+    <div data-testid="deploy-panel" className="space-y-6 rounded-2xl border border-border bg-surface p-5 shadow-card">
+      <div className="flex items-center gap-3 border-b border-border pb-4">
+        <span className="rounded-lg bg-primary/10 p-1.5 text-primary">
+          <Rocket className="h-4 w-4" />
+        </span>
+        <div>
+          <h3 className="font-display text-xl leading-none text-foreground">Universal Launchpad</h3>
+          <p className="mt-1 text-xs text-secondary">Ship the generated plan to your stack.</p>
+        </div>
       </div>
 
       <div className="space-y-4">
         <div className="space-y-2">
-          <label className="font-mono text-[8px] uppercase tracking-[0.18em] text-secondary/60">Target Environment</label>
+          <label className="text-xs font-medium text-secondary">Target environment</label>
           <div className="relative">
             <select 
               data-testid="deploy-target"
               value={targetCloud} 
               onChange={(e) => setTargetCloud(e.target.value)}
               disabled={isDeploying}
-              className="w-full appearance-none border border-border bg-background px-4 py-3 font-mono text-xs uppercase tracking-[0.08em] text-foreground focus:border-foreground focus:outline-none disabled:opacity-50"
+              className="w-full appearance-none rounded-xl border border-border bg-background px-3.5 py-2.5 pr-10 text-sm text-foreground outline-none transition-colors focus:border-primary/50 focus:ring-2 focus:ring-primary/15 disabled:opacity-50"
             >
               {CLOUD_PROVIDERS.map((p) => (
                 <option key={p.value} value={p.value}>{p.label}</option>
               ))}
             </select>
-            <ChevronDown className="absolute right-4 top-1/2 -translate-y-1/2 h-4 w-4 text-secondary/60 pointer-events-none" />
+            <ChevronDown className="absolute right-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-secondary/60 pointer-events-none" />
           </div>
           {targetCloud !== 'aws' && (
-            <p className="text-[11px] leading-relaxed text-amber-600 dark:text-amber-400">
+            <p className="text-xs leading-relaxed text-amber-600 dark:text-amber-400">
               Only AWS runs real Terraform. This target replays a clearly-labelled simulation and creates no cloud resources.
             </p>
           )}
@@ -152,9 +157,9 @@ export function DeployPanel({ projectId, tfCode }: { projectId: string; tfCode?:
       </div>
 
       {deployLog.length > 0 && (
-        <div className="mt-4 overflow-hidden border border-border bg-[#0d0c0b] font-mono text-[11px] text-[#ece5da]">
-          <div className="flex items-center justify-between border-b border-[#2e2a25] px-4 py-2.5">
-            <span className="text-[9px] uppercase tracking-[0.2em] text-[#ff5e46]">Deployment logs</span>
+        <div className="mt-4 overflow-hidden rounded-xl border border-white/10 bg-[#0d0c0b] font-mono text-xs text-[#ece5da]">
+          <div className="flex items-center justify-between border-b border-white/10 px-4 py-2.5">
+            <span className="text-[10px] font-semibold uppercase tracking-[0.14em] text-[#ff8a76]">Deployment logs</span>
             <div className={cn("h-1.5 w-1.5", isDeploying ? "animate-pulse bg-[#ff5e46]" : "bg-[#8fb8a6]")} />
           </div>
           <div className="h-48 overflow-y-auto p-4 space-y-2 custom-scrollbar">

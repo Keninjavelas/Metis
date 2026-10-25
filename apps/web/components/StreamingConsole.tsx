@@ -188,9 +188,9 @@ export function StreamingConsole({ runId, onComplete, onError, hackathonMode = f
   return (
     <div
       data-testid="streaming-console"
-      className="relative w-full overflow-hidden border border-[#2e2a25] bg-[#0d0c0b] font-mono text-[#ece5da]"
+      className="relative w-full overflow-hidden rounded-2xl border border-white/10 bg-[#0d0c0b] font-mono text-[#ece5da] shadow-card"
     >
-      <div className="flex items-center justify-between border-b border-[#2e2a25] px-4 py-2.5">
+      <div className="flex items-center justify-between border-b border-white/10 px-4 py-3">
         <div className="flex items-center gap-3">
           <span
             className={cn(
@@ -204,7 +204,7 @@ export function StreamingConsole({ runId, onComplete, onError, hackathonMode = f
           />
           <span
             className={cn(
-              'text-[9px] font-bold uppercase tracking-[0.2em]',
+              'text-[11px] font-semibold uppercase tracking-[0.12em]',
               isConnected && !isComplete
                 ? 'text-[#ff5e46]'
                 : isComplete
@@ -220,11 +220,11 @@ export function StreamingConsole({ runId, onComplete, onError, hackathonMode = f
                   ? 'Completed'
                   : 'Standby'}
           </span>
-          <span className="text-[9px] uppercase tracking-[0.12em] text-[#6f675c]">
+          <span className="text-[10px] uppercase tracking-[0.08em] text-[#6f675c]">
             {runId ? `Run ${runId.slice(0, 8)}` : 'No run'}
           </span>
         </div>
-        <span className="hidden text-[9px] uppercase tracking-[0.16em] text-[#6f675c] sm:block">
+        <span className="hidden text-[10px] uppercase tracking-[0.1em] text-[#6f675c] sm:block">
           Metis / Agent stream
         </span>
       </div>
@@ -238,7 +238,7 @@ export function StreamingConsole({ runId, onComplete, onError, hackathonMode = f
           ) : (
             summaryCards.map((log, index) => (
               <div key={`${log.stage}-${index}`} className="bg-[#0d0c0b] p-4">
-                <p className="text-[9px] font-bold uppercase tracking-[0.18em] text-[#ff5e46]">
+                <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-[#ff8a76]">
                   {String(index + 1).padStart(2, '0')} / {log.stage?.replace(/_/g, ' ')}
                 </p>
                 <p className="mt-2 text-sm leading-relaxed text-[#ece5da]">{log.content}</p>

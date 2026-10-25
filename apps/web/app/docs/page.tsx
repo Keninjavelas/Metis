@@ -78,21 +78,21 @@ export default function DocsPage() {
           meta="Field manual"
         />
 
-        <div className="grid gap-px border border-border bg-border md:grid-cols-2">
+        <div className="grid gap-4 md:grid-cols-2">
           {GUIDES.map((guide, i) => (
             <Reveal key={guide.title} delay={i * 0.04}>
-              <section className="group h-full bg-background p-6 transition-colors hover:bg-surface/50">
+              <section className="group h-full rounded-2xl border border-border bg-surface p-6 shadow-card transition-all duration-300 hover:-translate-y-0.5 hover:shadow-card-hover">
                 <div className="flex items-center justify-between">
-                  <span className="border border-border p-2 text-primary transition-colors group-hover:border-primary/40">
+                  <span className="rounded-xl bg-primary/10 p-2.5 text-primary transition-colors group-hover:bg-primary/15">
                     <guide.icon className="h-4 w-4" />
                   </span>
-                  <span className="font-mono text-2xs tracking-[0.16em] text-secondary/50">{guide.index}</span>
+                  <span className="text-xs font-medium text-secondary/60">{guide.index}</span>
                 </div>
                 <h2 className="mt-4 font-display text-xl leading-tight text-foreground">{guide.title}</h2>
                 <p className="mt-2 text-sm leading-relaxed text-secondary">{guide.body}</p>
-                <Link href={guide.href} className="link-arrow mt-4 font-mono text-[10px] uppercase tracking-[0.18em]">
+                <Link href={guide.href} className="mt-4 inline-flex items-center gap-1.5 text-xs font-semibold text-primary">
                   {guide.action}
-                  <ArrowUpRight className="h-3 w-3" />
+                  <ArrowUpRight className="h-3.5 w-3.5 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
                 </Link>
               </section>
             </Reveal>
@@ -100,16 +100,16 @@ export default function DocsPage() {
         </div>
 
         <Reveal>
-          <section className="grid gap-6 border-y border-border py-8 lg:grid-cols-[1fr_1.6fr]">
+          <section className="grid gap-6 border-t border-border pt-8 lg:grid-cols-[1fr_1.6fr]">
             <div>
               <p className="eyebrow">02 / Reference</p>
               <h2 className="mt-3 font-display text-3xl text-foreground">API access</h2>
             </div>
             <p className="text-sm leading-relaxed text-secondary">
               The backend exposes an OpenAPI schema at{" "}
-              <code className="border border-border bg-surface/70 px-1.5 py-0.5 font-mono text-[11px] text-foreground">/docs</code> on the
+              <code className="rounded-md border border-border bg-surface px-1.5 py-0.5 font-mono text-[11px] text-foreground">/docs</code> on the
               API host. Requests are authenticated with the bearer token issued by{" "}
-              <code className="border border-border bg-surface/70 px-1.5 py-0.5 font-mono text-[11px] text-foreground">POST /auth/login</code>.
+              <code className="rounded-md border border-border bg-surface px-1.5 py-0.5 font-mono text-[11px] text-foreground">POST /auth/login</code>.
               Organization boundaries and role checks are enforced server-side.
             </p>
           </section>

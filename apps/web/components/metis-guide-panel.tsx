@@ -105,7 +105,7 @@ export function MetisGuidePanel({
   };
 
   return (
-    <section className="border border-border bg-surface/40">
+    <section className="overflow-hidden rounded-2xl border border-border bg-surface shadow-card">
       <header className="flex flex-wrap items-start justify-between gap-3 border-b border-border px-5 py-4">
         <div className="space-y-1">
           <div className="flex items-center gap-2.5 font-display text-2xl leading-none text-foreground">
@@ -133,7 +133,7 @@ export function MetisGuidePanel({
       <div className="grid gap-5 p-5 xl:grid-cols-2">
         <div className="space-y-3">
           <div className="flex items-center justify-between gap-3">
-            <label htmlFor="metis-guide-question" className="flex items-center gap-1.5 font-mono text-2xs uppercase tracking-[0.16em] text-secondary">
+            <label htmlFor="metis-guide-question" className="flex items-center gap-1.5 text-xs font-medium text-secondary">
               <MessageSquareText className="h-3.5 w-3.5" />
               Your question
             </label>
@@ -145,7 +145,7 @@ export function MetisGuidePanel({
                 }
               }}
               value=""
-              className="max-w-[220px] border border-border bg-background px-2 py-1 text-xs text-secondary outline-none focus:border-primary"
+              className="max-w-[220px] rounded-lg border border-border bg-background px-2.5 py-1.5 text-xs text-secondary outline-none transition-colors focus:border-primary/50"
             >
               <option value="" disabled>
                 Suggested questions
@@ -204,9 +204,9 @@ export function MetisGuidePanel({
           )}
         </div>
 
-        <div className="border border-border bg-background p-5">
+        <div className="rounded-xl border border-border bg-background p-5">
           <div className="mb-3 flex items-center justify-between gap-3">
-            <div className="flex items-center gap-1.5 font-mono text-2xs uppercase tracking-[0.16em] text-secondary">
+            <div className="flex items-center gap-1.5 text-xs font-medium text-secondary">
               <Sparkles className="h-3.5 w-3.5 text-primary" />
               Response
             </div>
@@ -227,7 +227,7 @@ export function MetisGuidePanel({
               </p>
             </div>
           ) : errorMessage ? (
-            <div className="border-l-2 border-primary bg-primary/[0.06] px-4 py-3 text-sm text-foreground">
+            <div className="rounded-r-lg border-l-2 border-primary bg-primary/[0.06] px-4 py-3 text-sm text-foreground">
               {errorMessage}
             </div>
           ) : response ? (
@@ -244,7 +244,7 @@ export function MetisGuidePanel({
                     {response.key_points.map((point, index) => (
                       <li
                         key={`${point}-${index}`}
-                        className="border-l border-border bg-surface/60 px-3 py-2 text-sm text-foreground"
+                        className="rounded-r-lg border-l-2 border-border bg-surface/60 px-3 py-2 text-sm text-foreground"
                       >
                         {point}
                       </li>

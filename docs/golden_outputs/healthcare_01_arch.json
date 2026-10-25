@@ -12,5 +12,60 @@
       "responsibility": "Syncs lab results from legacy systems. [Trace: REQ-2]"
     }
   ],
-  "scaling_strategy": "Auto-scaling ECS instances behind an ALB. [Trace: NFR-2]"
+  "scaling_strategy": "Auto-scaling ECS instances behind an ALB. [Trace: NFR-2]",
+  "infrastructure_provider": "Azure",
+  "datastores": [
+    {
+      "name": "Azure SQL",
+      "purpose": "PHI vault with TDE, auditing, and row-level security."
+    },
+    {
+      "name": "Blob Storage",
+      "purpose": "Encrypted clinical documents with immutability policies."
+    }
+  ],
+  "apis": [
+    {
+      "name": "Clinical Records API",
+      "protocol": "FHIR",
+      "description": "Scoped patient record access with SMART auth."
+    },
+    {
+      "name": "Reporting API",
+      "protocol": "HTTPS",
+      "description": "De-identified claims and quality reporting."
+    }
+  ],
+  "connections": [
+    {
+      "source": "Clinical Records API",
+      "target": "Portal Web App",
+      "label": "FHIR reads",
+      "protocol": "HTTPS"
+    },
+    {
+      "source": "Reporting API",
+      "target": "EHR Sync Worker",
+      "label": "report jobs",
+      "protocol": "HTTPS"
+    },
+    {
+      "source": "Portal Web App",
+      "target": "Azure SQL",
+      "label": "patient records",
+      "protocol": "SQL"
+    },
+    {
+      "source": "EHR Sync Worker",
+      "target": "Azure SQL",
+      "label": "sync writes",
+      "protocol": "SQL"
+    },
+    {
+      "source": "EHR Sync Worker",
+      "target": "Blob Storage",
+      "label": "lab documents",
+      "protocol": "HTTPS"
+    }
+  ]
 }

@@ -12,5 +12,60 @@
       "responsibility": "Aggregates metrics for real-time dashboards. [Trace: REQ-2]"
     }
   ],
-  "scaling_strategy": "Kafka partitioning across 50 brokers. [Trace: NFR-1]"
+  "scaling_strategy": "Kafka partitioning across 50 brokers. [Trace: NFR-1]",
+  "infrastructure_provider": "GCP",
+  "datastores": [
+    {
+      "name": "BigQuery",
+      "purpose": "Durable warehouse for product and usage analytics."
+    },
+    {
+      "name": "Redis",
+      "purpose": "Sub-second serving cache for dashboards and metering."
+    }
+  ],
+  "apis": [
+    {
+      "name": "Event Ingestion API",
+      "protocol": "HTTPS",
+      "description": "Collects batched product events from SDKs."
+    },
+    {
+      "name": "Metrics Query API",
+      "protocol": "GraphQL",
+      "description": "Serves dashboard aggregates and tenant usage."
+    }
+  ],
+  "connections": [
+    {
+      "source": "Event Ingestion API",
+      "target": "Ingestion Fleet",
+      "label": "events",
+      "protocol": "HTTPS"
+    },
+    {
+      "source": "Metrics Query API",
+      "target": "Stream Processor",
+      "label": "queries",
+      "protocol": "GraphQL"
+    },
+    {
+      "source": "Ingestion Fleet",
+      "target": "Stream Processor",
+      "label": "Kafka stream",
+      "protocol": "Kafka"
+    },
+    {
+      "source": "Stream Processor",
+      "target": "BigQuery",
+      "label": "aggregates",
+      "protocol": "SQL"
+    },
+    {
+      "source": "Stream Processor",
+      "target": "Redis",
+      "label": "serving cache",
+      "protocol": "RESP"
+    }
+  ]
 }

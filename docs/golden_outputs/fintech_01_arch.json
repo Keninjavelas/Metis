@@ -10,7 +10,68 @@
       "id": "SVC-2",
       "name": "Ledger Service",
       "responsibility": "Maintains immutable transaction history. [Trace: REQ-1]"
+    },
+    {
+      "id": "SVC-3",
+      "name": "Fraud Scoring Service",
+      "responsibility": "Scores authorization risk against device and velocity signals. [Trace: REQ-2]"
     }
   ],
-  "scaling_strategy": "Multi-AZ active-active deployment to hit 99.95% uptime. [Trace: NFR-1]"
+  "scaling_strategy": "Multi-AZ active-active deployment to hit 99.95% uptime. [Trace: NFR-1]",
+  "infrastructure_provider": "AWS",
+  "datastores": [
+    {
+      "name": "Aurora PostgreSQL",
+      "purpose": "Ledger and payment state with point-in-time recovery."
+    },
+    {
+      "name": "Redis",
+      "purpose": "Idempotency keys and hot payment lookups across regions."
+    }
+  ],
+  "apis": [
+    {
+      "name": "Merchant Checkout API",
+      "protocol": "HTTPS",
+      "description": "Tokenized checkout, capture, and refund endpoints."
+    }
+  ],
+  "connections": [
+    {
+      "source": "Merchant Checkout API",
+      "target": "Payment Gateway",
+      "label": "HTTPS",
+      "protocol": "HTTPS"
+    },
+    {
+      "source": "Payment Gateway",
+      "target": "Fraud Scoring Service",
+      "label": "risk check",
+      "protocol": "gRPC"
+    },
+    {
+      "source": "Payment Gateway",
+      "target": "Ledger Service",
+      "label": "authorize",
+      "protocol": "events"
+    },
+    {
+      "source": "Payment Gateway",
+      "target": "Redis",
+      "label": "idempotency",
+      "protocol": "RESP"
+    },
+    {
+      "source": "Ledger Service",
+      "target": "Aurora PostgreSQL",
+      "label": "ledger writes",
+      "protocol": "SQL"
+    },
+    {
+      "source": "Fraud Scoring Service",
+      "target": "Redis",
+      "label": "velocity signals",
+      "protocol": "RESP"
+    }
+  ]
 }

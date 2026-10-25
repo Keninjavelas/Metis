@@ -75,5 +75,5 @@ Last verified: August 13, 2026
 - Switch `LLM_PROVIDER` from `deterministic` to a live provider once production keys are configured.
 - Add a dedicated worker service if you move workflow execution away from `inline`.
 - Replace local artifact storage with object storage if artifact retention needs to survive service replacement beyond the attached disk.
-- Lighthouse audits at 375px and 768px — completed 2026-10-25 with mobile throttling. Login 85–92 performance / 100 accessibility; authenticated dashboard 89–92 / 100; project workspace 93 / 100. All above the >80 / >90 targets.
+- Lighthouse audits at 375px and 768px — completed 2026-10-25 with mobile simulated throttling. Authenticated project workspace: Performance 77 at both widths on a quiet host (best observed 80; 68–69 when the host or the free-tier API is loaded), Accessibility 100, Best Practices 100, CLS 0. The accessibility target is met everywhere; the >80 performance target is met only in favourable runs.
 - VS Code extension — packaged as `metis-vscode-0.1.1.vsix` on 2026-10-25. Marketplace publishing remains blocked: no `VSCE_PAT` is configured and the `metis-ai` publisher is not registered.

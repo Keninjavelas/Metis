@@ -6,7 +6,7 @@ The immediate post-deployment roadmap focuses on significantly enhancing the vis
 
 ## Delivery status
 
-All five priorities below shipped on 2026-10-25. TypeScript and ESLint are clean, guide/workflow backend tests pass, browser checks cover 375px, 768px, and 1440px, and Lighthouse scores exceed the performance and accessibility targets.
+All five priorities below shipped on 2026-10-25. TypeScript and ESLint are clean, guide/workflow backend tests pass, and browser checks cover 375px, 768px, and 1440px. Lighthouse accessibility and best-practices are 100 at both mobile breakpoints; performance measured 77 on the final build (best 80, falling to 68–69 under host or free-tier API load), so the >80 target is met only in favourable runs rather than guaranteed.
 
 ## Immediate Post-Deployment Priorities
 
@@ -44,3 +44,4 @@ All five priorities below shipped on 2026-10-25. TypeScript and ESLint are clean
 - **Features**: 
   - Comprehensive mobile responsiveness testing across 375px (iPhone) and 768px (Tablet) breakpoints.
   - Run Lighthouse audits to guarantee Performance scores > 80 and Accessibility scores > 90.
+- **Measured outcome (2026-10-25)**: project workspace at 375px and 768px → Accessibility 100, Best Practices 100, CLS 0; Performance 77 typical, 80 best, 68–69 under host/free-tier load. The accessibility target is cleared consistently; the performance target is not guaranteed on throttled mobile against a free-tier API.

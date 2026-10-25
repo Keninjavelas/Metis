@@ -1,10 +1,26 @@
+import json
 from pathlib import Path
+from typing import Annotated
 
 from pydantic import Field, field_validator
-from pydantic_settings import BaseSettings, SettingsConfigDict
+from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
 BACKEND_ROOT = Path(__file__).resolve().parents[2]
 _ENV_FILE = BACKEND_ROOT / ".env"
+
+
+def _parse_list(value: str | list[str]) -> list[str]:
+    if isinstance(value, str):
+        stripped = value.strip()
+        if stripped.startswith("["):
+            try:
+                decoded = json.loads(stripped)
+            except json.JSONDecodeError:
+                pass
+            else:
+                return [item.strip() for item in decoded if item.strip()]
+        return [item.strip() for item in stripped.split(",") if item.strip()]
+    return value
 
 
 class Settings(BaseSettings):
@@ -55,7 +71,11 @@ class Settings(BaseSettings):
     # When true, deploys replay a labelled simulation instead of calling a
     # cloud provider. Intended for demos and air-gapped environments.
     simulation_mode_enabled: bool = False
-    allowed_origins: list[str] = Field(default_factory=lambda: ["*"])
+    # Comma-separated in the environment; NoDecode keeps pydantic-settings
+    # from trying to JSON-decode before split_origins runs.
+    allowed_origins: Annotated[list[str], NoDecode] = Field(
+        default_factory=lambda: ["*"]
+    )
 
     # ---- Auth / JWT (Phase A) ----
     # If unset, a stable local dev key is generated and persisted in
@@ -80,7 +100,7 @@ class Settings(BaseSettings):
 
     # ---- Upload limits (Phase A) ----
     max_upload_mb: int = 25
-    allowed_upload_extensions: list[str] = Field(
+    allowed_upload_extensions: Annotated[list[str], NoDecode] = Field(
         default_factory=lambda: [".pdf", ".docx", ".txt", ".md"]
     )
 
@@ -96,7 +116,9 @@ class Settings(BaseSettings):
     # ---- Jira integration ----
     # Only these hosts may be targeted, which prevents SSRF against internal
     # services. Entries starting with "." match subdomains; others match exactly.
-    jira_allowed_hosts: list[str] = Field(default_factory=lambda: [".atlassian.net"])
+    jira_allowed_hosts: Annotated[list[str], NoDecode] = Field(
+        default_factory=lambda: [".atlassian.net"]
+    )
 
     # ---- GitHub remediation PRs (Guardian) ----
     # When set, Guardian opens a real pull request with the proposed Terraform.
@@ -139,26 +161,15 @@ class Settings(BaseSettings):
         path = Path(self.backup_dir)
         return (path if path.is_absolute() else BACKEND_ROOT / path).resolve()
 
-    @field_validator("allowed_origins", mode="before")
+    @field_validator(
+        "allowed_origins",
+        "allowed_upload_extensions",
+        "jira_allowed_hosts",
+        mode="before",
+    )
     @classmethod
-    def split_origins(cls, value: str | list[str]) -> list[str]:
-        if isinstance(value, str):
-            return [item.strip() for item in value.split(",") if item.strip()]
-        return value
-
-    @field_validator("allowed_upload_extensions", mode="before")
-    @classmethod
-    def split_extensions(cls, value: str | list[str]) -> list[str]:
-        if isinstance(value, str):
-            return [item.strip() for item in value.split(",") if item.strip()]
-        return value
-
-    @field_validator("jira_allowed_hosts", mode="before")
-    @classmethod
-    def split_jira_hosts(cls, value: str | list[str]) -> list[str]:
-        if isinstance(value, str):
-            return [item.strip() for item in value.split(",") if item.strip()]
-        return value
+    def split_list_values(cls, value: str | list[str]) -> list[str]:
+        return _parse_list(value)
 
 
 settings = Settings()

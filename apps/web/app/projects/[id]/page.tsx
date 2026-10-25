@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useParams, useSearchParams, useRouter, usePathname } from "next/navigation";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import {
   Activity,
@@ -17,11 +18,8 @@ import {
   Zap,
 } from "lucide-react";
 import { Button } from "@/components/ui";
-import { ArchitectureCanvasLoader } from "@/components/ArchitectureCanvasLoader";
-import { ArtifactCenter } from "@/components/artifact-center";
 import { MetisCopilot, type GuideQuickAction, type GuideRequest } from "@/components/metis-copilot";
 import { OutputEvidence } from "@/components/output-evidence";
-import { ComplianceReport, SecurityRegister } from "@/components/security-register";
 import { StreamingConsole } from "@/components/StreamingConsole";
 import { WorkflowProgress, WorkspaceSkeleton } from "@/components/workflow-progress";
 import { useTheme } from "@/lib/theme-context";
@@ -30,6 +28,26 @@ import { cn } from "@/lib/utils";
 import { getProject } from "@/lib/api/projects";
 import { getWorkflowRun, startWorkflow } from "@/lib/api/workflows";
 import type { WorkflowRun } from "@/lib/api/workflows";
+
+const ArchitectureCanvasLoader = dynamic(
+  () => import("@/components/ArchitectureCanvasLoader").then((mod) => mod.ArchitectureCanvasLoader),
+  { ssr: false, loading: () => <LoadingPanel className="h-full" label="Loading service topology" /> }
+);
+
+const ArtifactCenter = dynamic(
+  () => import("@/components/artifact-center").then((mod) => mod.ArtifactCenter),
+  { ssr: false, loading: () => <LoadingPanel className="min-h-[320px]" label="Loading artifacts" /> }
+);
+
+const SecurityRegister = dynamic(
+  () => import("@/components/security-register").then((mod) => mod.SecurityRegister),
+  { ssr: false, loading: () => <LoadingPanel className="min-h-[180px]" label="Loading security register" /> }
+);
+
+const ComplianceReport = dynamic(
+  () => import("@/components/security-register").then((mod) => mod.ComplianceReport),
+  { ssr: false, loading: () => <LoadingPanel className="min-h-[180px]" label="Loading compliance report" /> }
+);
 
 const TABS = [
   { id: "overview", label: "Overview" },
@@ -209,7 +227,7 @@ export default function ProjectWorkspace() {
         <div className="mx-auto max-w-[1180px] px-5 pt-4 lg:px-10">
           <div className="flex items-center justify-between gap-4">
             <div className="flex min-w-0 items-center gap-2 text-[11px] text-secondary">
-              <Link href="/projects" className="shrink-0 transition-colors hover:text-foreground">
+              <Link href="/projects" prefetch={false} className="shrink-0 transition-colors hover:text-foreground">
                 Projects
               </Link>
               <ChevronRight className="h-3 w-3 shrink-0 text-border" />
@@ -426,6 +444,21 @@ export default function ProjectWorkspace() {
           request={guideRequest}
         />
       )}
+    </div>
+  );
+}
+
+function LoadingPanel({ className, label }: { className?: string; label: string }) {
+  return (
+    <div
+      className={cn(
+        "flex min-h-[160px] items-center justify-center rounded-xl border border-border bg-surface",
+        className
+      )}
+      role="status"
+    >
+      <Loader2 className="h-5 w-5 animate-spin text-secondary" />
+      <span className="sr-only">{label}</span>
     </div>
   );
 }

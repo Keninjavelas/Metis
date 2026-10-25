@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
+import dynamic from "next/dynamic";
 import {
   ArrowRight,
   ArrowUpRight,
@@ -31,10 +32,14 @@ import { createDemoProject, getDemoScenarios, askAboutDemoScenario } from "@/lib
 import type { DemoScenario } from "@/lib/api/demo";
 import type { GuideResponse } from "@/lib/api/guide";
 import type { ProjectRead } from "@/lib/types";
-import { PresentationMode } from "@/components/PresentationMode";
 import { EmbedBadgeModal } from "@/components/EmbedBadgeModal";
 import { useTheme } from "@/lib/theme-context";
 import { cn } from "@/lib/utils";
+
+const PresentationMode = dynamic(
+  () => import("@/components/PresentationMode").then((mod) => mod.PresentationMode),
+  { ssr: false }
+);
 
 const CAPABILITIES = [
   "Requirements",
@@ -429,7 +434,9 @@ export default function Home() {
       {showIntake && <IntakeWizard onClose={() => setShowIntake(false)} />}
       {guideScenario && <ScenarioGuide scenario={guideScenario} onClose={() => setGuideScenario(null)} />}
 
-      <PresentationMode isOpen={isPresentationOpen} onClose={() => setIsPresentationOpen(false)} />
+      {isPresentationOpen && (
+        <PresentationMode isOpen onClose={() => setIsPresentationOpen(false)} />
+      )}
       <EmbedBadgeModal isOpen={isEmbedBadgeOpen} onClose={() => setIsEmbedBadgeOpen(false)} />
     </div>
   );

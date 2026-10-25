@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 
 import { ApiStatusToast } from "@/components/api-status";
 import { BootScreen } from "@/components/boot-screen";
+import { FeedbackTrigger } from "@/components/feedback-trigger";
 import { subscribeToApiStatus, warmupApi } from "@/lib/api/client";
 import { useTheme } from "@/lib/theme-context";
 import { useMetisStore } from "@/lib/store";
@@ -29,42 +30,6 @@ const PostCheckoutSuccessModal = dynamic(
   () => import("@/components/PostCheckoutSuccessModal").then((mod) => mod.PostCheckoutSuccessModal),
   { ssr: false }
 );
-
-const FeedbackModal = dynamic(
-  () => import("@/components/feedback-modal").then((mod) => mod.FeedbackModal),
-  { ssr: false }
-);
-
-function DeferredFeedbackModal() {
-  const [ready, setReady] = useState(false);
-
-  useEffect(() => {
-    if (ready) return;
-    const enable = () => setReady(true);
-    const events: Array<keyof WindowEventMap> = ["pointerdown", "keydown", "scroll"];
-    for (const event of events) {
-      window.addEventListener(event, enable, { once: true, passive: true });
-    }
-
-    let idleHandle: number | undefined;
-    let timer: number | undefined;
-    if (typeof window.requestIdleCallback === "function") {
-      idleHandle = window.requestIdleCallback(enable, { timeout: 6000 });
-    } else {
-      timer = window.setTimeout(enable, 4000);
-    }
-
-    return () => {
-      for (const event of events) {
-        window.removeEventListener(event, enable);
-      }
-      if (idleHandle !== undefined) window.cancelIdleCallback(idleHandle);
-      if (timer !== undefined) window.clearTimeout(timer);
-    };
-  }, [ready]);
-
-  return ready ? <FeedbackModal /> : null;
-}
 
 function TopRail() {
   const pathname = usePathname();
@@ -156,7 +121,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <div className="min-h-screen bg-background">
         {children}
         <ApiStatusToast />
-        <DeferredFeedbackModal />
+        <FeedbackTrigger />
       </div>
     );
   }
@@ -179,7 +144,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </main>
       </div>
       <ApiStatusToast />
-      <DeferredFeedbackModal />
+      <FeedbackTrigger />
     </div>
   );
 }

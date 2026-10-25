@@ -367,7 +367,7 @@ export function Sidebar() {
         >
           <Menu className="h-5 w-5" />
         </button>
-        <Link href="/" className="flex items-center gap-2">
+        <Link href="/" className="flex items-center gap-2" prefetch={false}>
           <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-foreground font-display text-sm text-background">
             M
           </span>
@@ -375,6 +375,7 @@ export function Sidebar() {
         </Link>
         <Link
           href="/projects"
+          prefetch={false}
           className="rounded-full border border-border px-2.5 py-1 text-[11px] font-medium text-secondary"
         >
           Projects

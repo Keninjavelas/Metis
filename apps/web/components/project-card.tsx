@@ -22,7 +22,7 @@ export function ProjectCard({
   return (
     <motion.div 
       whileHover={{ y: -8, borderColor: "var(--primary)" }}
-      className="panel p-8 flex flex-col gap-8 group bg-white dark:bg-white/[0.02]"
+      className="panel p-8 flex flex-col gap-8 group bg-white/[0.02]"
     >
       <div className="flex items-start justify-between">
         <div className="flex gap-5">

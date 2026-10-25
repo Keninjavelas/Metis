@@ -59,7 +59,7 @@ export function SystemTelemetry() {
   };
 
   return (
-    <aside className="w-[340px] shrink-0 px-8 py-10 space-y-10 overflow-y-auto utility-paradigm z-20 border-l border-border/40 bg-white/30 dark:bg-transparent">
+    <aside className="w-[340px] shrink-0 px-8 py-10 space-y-10 overflow-y-auto utility-paradigm z-20 border-l border-border/40 bg-transparent">
       <section className="space-y-6">
         <div className="space-y-1">
           <h3 className="text-[11px] font-black uppercase tracking-[0.2em] text-secondary/40">Architecture Intelligence</h3>
@@ -126,7 +126,7 @@ export function SystemTelemetry() {
 
 function MetricCard({ icon: Icon, label, value, className }: any) {
   return (
-    <div className="p-5 space-y-2 bg-white dark:bg-white/[0.02] border border-border/40 rounded-2xl shadow-sm group hover:border-primary/40 transition-colors">
+    <div className="p-5 space-y-2 bg-white/[0.02] border border-border/40 rounded-2xl shadow-sm group hover:border-primary/40 transition-colors">
       <div className="flex items-center gap-2 text-secondary/40 group-hover:text-primary/60 transition-colors">
         <Icon className="h-3.5 w-3.5" />
         <span className="text-[10px] font-black uppercase tracking-tight">{label}</span>

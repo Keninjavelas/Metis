@@ -81,10 +81,10 @@ export function ApiStatusToast() {
         <span
           className={`mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-xl ${
             connected
-              ? "bg-emerald-500/12 text-emerald-600 dark:text-emerald-400"
+              ? "bg-emerald-500/12 text-emerald-400"
               : waking
                 ? "bg-primary/10 text-primary"
-                : "bg-amber-500/12 text-amber-600 dark:text-amber-400"
+                : "bg-amber-500/12 text-amber-400"
           }`}
         >
           {connected ? (

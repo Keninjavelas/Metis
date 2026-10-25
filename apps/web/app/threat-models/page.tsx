@@ -29,7 +29,7 @@ const LEVELS = ["low", "medium", "high"];
 function severityClass(severity: string) {
   const normalized = severity.toLowerCase();
   if (normalized === "critical") return "bg-primary/10 text-primary border-primary/30";
-  if (normalized === "high") return "bg-amber-500/10 text-amber-600 border-amber-500/30";
+  if (normalized === "high") return "bg-amber-500/10 text-amber-400 border-amber-500/30";
   if (normalized === "medium") return "bg-secondary/10 text-secondary border-border";
   return "bg-secondary/5 text-secondary/70 border-border";
 }

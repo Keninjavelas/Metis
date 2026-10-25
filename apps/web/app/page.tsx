@@ -163,7 +163,7 @@ export default function Home() {
       value: totalRuns,
       detail: "Reviews executed",
       icon: Zap,
-      tone: "bg-amber-500/10 text-amber-600 dark:text-amber-400",
+      tone: "bg-amber-500/10 text-amber-400",
     },
     {
       label: "Average health",
@@ -180,7 +180,7 @@ export default function Home() {
       value: totalArtifacts,
       detail: "Evidence produced",
       icon: FileCheck2,
-      tone: "bg-violet-500/10 text-violet-600 dark:text-violet-400",
+      tone: "bg-violet-500/10 text-violet-400",
     },
   ];
 
@@ -463,7 +463,7 @@ function relativeTime(value?: string | null): string {
 function healthTone(value?: number | null) {
   if (value == null) return "bg-border/60 text-secondary";
   if (value >= 80) return "bg-accent/10 text-accent";
-  if (value >= 60) return "bg-amber-500/10 text-amber-600 dark:text-amber-400";
+  if (value >= 60) return "bg-amber-500/10 text-amber-400";
   return "bg-primary/10 text-primary";
 }
 

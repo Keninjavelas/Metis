@@ -35,7 +35,7 @@ export function ProjectIntakeForm() {
   return (
     <section className={cn(
       "panel p-10 transition-all duration-500",
-      paradigm === "synthesis" && "bg-white dark:bg-white/[0.02]"
+      paradigm === "synthesis" && "bg-white/[0.02]"
     )}>
       <div className="flex items-start justify-between gap-8 mb-10">
         <div className="space-y-4">
@@ -98,7 +98,7 @@ export function ProjectIntakeForm() {
 
         <div className="flex items-center justify-between gap-6 pt-4">
           <div className="flex-1 flex items-center gap-4 p-4 rounded-2xl bg-secondary/5 border border-dashed border-border/40 group/upload cursor-pointer hover:bg-white hover:border-primary/40 transition-all">
-            <div className="h-10 w-10 rounded-xl bg-white dark:bg-white/5 flex items-center justify-center text-secondary/40 group-hover/upload:text-primary transition-colors">
+            <div className="h-10 w-10 rounded-xl bg-white/5 flex items-center justify-center text-secondary/40 group-hover/upload:text-primary transition-colors">
               <FileCode className="h-5 w-5" />
             </div>
             <div className="flex-1">

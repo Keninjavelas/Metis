@@ -40,7 +40,7 @@ export default function ReviewDashboardPage() {
     switch (status) {
       case "approved": return "text-accent";
       case "rejected": return "text-primary";
-      case "changes_requested": return "text-amber-600 dark:text-amber-400";
+      case "changes_requested": return "text-amber-400";
       case "in_review": return "text-secondary";
       case "archived": return "text-secondary/60";
       default: return "text-secondary";

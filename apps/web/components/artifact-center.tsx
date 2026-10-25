@@ -78,20 +78,20 @@ export function ArtifactCenter({ run, presentationMode = false }: ArtifactCenter
 
   if (presentationMode) {
     return (
-      <div className="relative h-[calc(100vh-180px)] min-h-[620px] overflow-hidden rounded-2xl border border-border bg-[#0b0a09] shadow-card">
+      <div className="relative h-[calc(100vh-180px)] min-h-[620px] overflow-hidden rounded-2xl border border-border bg-background shadow-card">
         <div className="absolute left-4 top-4 z-20">
           <Button variant="secondary" size="sm" className="h-9 gap-2 px-3" onClick={() => setIsBadgeModalOpen(true)}>
             <Hash className="h-4 w-4" /> Embed badge
           </Button>
         </div>
-        <div className="h-full bg-[#0b0a09] p-4">
+        <div className="h-full bg-background p-4">
           {selectedArtifact?.file_name === "architecture.json" ? (
             <ArchitectureCanvasLoader artifactId={selectedArtifact.id} projectId={run.project_id} />
           ) : (
             <div className="flex h-full items-center justify-center">
               <Button
                 variant="outline"
-                className="h-12 px-6 border-white/10 text-white hover:bg-white/5"
+                className="h-12 px-6 border-border text-foreground hover:bg-surface-elevated"
                 onClick={handleOpen}
               >
                 <ExternalLink className="mr-2 h-4 w-4" />
@@ -283,7 +283,7 @@ function ArtifactPreview({ artifact, onOpen }: { artifact: Artifact; onOpen: () 
 
   if (state.kind === "loading") {
     return (
-      <div className="flex h-full items-center justify-center gap-3 text-sm text-white/60">
+      <div className="flex h-full items-center justify-center gap-3 text-sm text-secondary">
         <Loader2 className="h-5 w-5 animate-spin text-primary" />
         Loading preview…
       </div>
@@ -307,7 +307,7 @@ function ArtifactPreview({ artifact, onOpen }: { artifact: Artifact; onOpen: () 
 
   if (state.kind === "json" && state.text) {
     return (
-      <pre className="h-full overflow-auto p-4 font-mono text-xs leading-relaxed text-[#ece5da]/85 custom-scrollbar">
+      <pre className="h-full overflow-auto p-4 font-mono text-xs leading-relaxed text-foreground/85 custom-scrollbar">
         {state.text}
       </pre>
     );
@@ -315,16 +315,16 @@ function ArtifactPreview({ artifact, onOpen }: { artifact: Artifact; onOpen: () 
 
   return (
     <div className="flex h-full flex-col items-center justify-center gap-5 p-6 text-center">
-      <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-6">
+      <div className="rounded-2xl border border-border bg-surface-elevated p-6">
         <FileText className="h-12 w-12 text-primary" />
       </div>
       <div className="space-y-1">
-        <h4 className="font-display text-2xl text-white">{artifact.file_name}</h4>
-        <p className="text-xs uppercase tracking-[0.06em] text-white/50">{artifact.artifact_type.replaceAll("_", " ")} document</p>
+        <h4 className="font-display text-2xl text-foreground">{artifact.file_name}</h4>
+        <p className="text-xs uppercase tracking-[0.06em] text-secondary">{artifact.artifact_type.replaceAll("_", " ")} document</p>
       </div>
       <Button
         variant="outline"
-        className="border-white/10 text-white hover:bg-white/5"
+        className="border-border text-foreground hover:bg-surface-elevated"
         onClick={onOpen}
       >
         <ExternalLink className="mr-2 h-4 w-4" />

@@ -39,7 +39,6 @@ import {
 
 import { Button } from '@/components/ui';
 import { fetchClient, API_BASE_URL } from '@/lib/api/client';
-import { useTheme } from '@/lib/theme-context';
 import { cn } from '@/lib/utils';
 
 export type CanvasNodeKind = 'api' | 'service' | 'security' | 'data';
@@ -99,33 +98,18 @@ type Palette = {
   labelBg: string;
 };
 
-const PALETTES: Record<'light' | 'dark', Palette> = {
-  light: {
-    canvas: '#faf8f3',
-    surface: '#fffdf9',
-    border: '#e6dfd4',
-    text: '#181512',
-    muted: '#6c6459',
-    accent: '#b93a22',
-    data: '#0f6b4f',
-    security: '#b45309',
-    grid: '#ded5c6',
-    edge: '#a3947f',
-    labelBg: 'rgba(250, 248, 243, 0.92)',
-  },
-  dark: {
-    canvas: '#11100f',
-    surface: '#181613',
-    border: '#312c27',
-    text: '#f0ebe3',
-    muted: '#a59c8f',
-    accent: '#ff6c52',
-    data: '#5cbf9b',
-    security: '#e0a23a',
-    grid: '#2a2622',
-    edge: '#7a6f61',
-    labelBg: 'rgba(17, 15, 14, 0.92)',
-  },
+const PALETTE: Palette = {
+  canvas: '#11100f',
+  surface: '#181613',
+  border: '#312c27',
+  text: '#f0ebe3',
+  muted: '#a59c8f',
+  accent: '#ff6c52',
+  data: '#5cbf9b',
+  security: '#e0a23a',
+  grid: '#2a2622',
+  edge: '#7a6f61',
+  labelBg: 'rgba(17, 15, 14, 0.92)',
 };
 
 function kindOf(node: CanvasNode): CanvasNodeKind {
@@ -220,7 +204,7 @@ const CustomNode = ({ data, selected }: NodeProps<CanvasNode>) => {
           className={cn(
             'absolute inset-y-3 left-0 w-[3px] rounded-r-full',
             kind === 'api' && 'bg-primary',
-            kind === 'security' && 'bg-amber-600 dark:bg-amber-400',
+            kind === 'security' && 'bg-amber-400',
             kind === 'data' && 'bg-accent',
             kind === 'service' && 'bg-foreground/30',
           )}
@@ -231,7 +215,7 @@ const CustomNode = ({ data, selected }: NodeProps<CanvasNode>) => {
             className={cn(
               'flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border',
               kind === 'api' && 'border-primary/20 bg-primary/[0.07] text-primary',
-              kind === 'security' && 'border-amber-600/25 bg-amber-500/[0.08] text-amber-700 dark:text-amber-400',
+              kind === 'security' && 'border-amber-600/25 bg-amber-500/[0.08] text-amber-400',
               kind === 'data' && 'border-accent/25 bg-accent/[0.08] text-accent',
               kind === 'service' && 'border-border bg-background text-foreground/70',
             )}
@@ -430,8 +414,7 @@ export function ArchitectureCanvas({
   readOnly = false,
   showShareButton = true,
 }: ArchitectureCanvasProps) {
-  const { theme } = useTheme();
-  const palette = PALETTES[theme === 'dark' ? 'dark' : 'light'];
+  const palette = PALETTE;
   const containerRef = useRef<HTMLDivElement>(null);
   const instanceRef = useRef<ReactFlowInstance | null>(null);
 
@@ -825,7 +808,7 @@ export function ArchitectureCanvas({
             pannable
             zoomable
             ariaLabel="Architecture minimap"
-            maskColor={theme === 'dark' ? 'rgba(8,7,6,0.7)' : 'rgba(250,248,243,0.72)'}
+            maskColor="rgba(8,7,6,0.7)"
             nodeColor={(node) => kindColor(kindOf(node.data as CanvasNode), palette)}
             nodeStrokeColor={palette.border}
             nodeBorderRadius={3}
@@ -870,7 +853,7 @@ export function ArchitectureCanvas({
                 <Radio
                   className={cn(
                     'h-3 w-3',
-                    readOnly ? 'text-secondary/50' : isConnected ? 'text-accent' : 'text-amber-600',
+                    readOnly ? 'text-secondary/50' : isConnected ? 'text-accent' : 'text-amber-400',
                   )}
                 />
                 <span>{readOnly ? 'Read only' : isConnected ? 'Live' : 'Offline'}</span>
@@ -941,7 +924,7 @@ export function ArchitectureCanvas({
                 [
                   ['Edge', 'bg-primary'],
                   ['Service', 'bg-foreground/30'],
-                  ['Control', 'bg-amber-600 dark:bg-amber-400'],
+                  ['Control', 'bg-amber-400'],
                   ['Data', 'bg-accent'],
                 ] as const
               ).map(([label, dot]) => (

@@ -1,7 +1,6 @@
 import type { Config } from "tailwindcss";
 
 const config: Config = {
-  darkMode: "class",
   content: ["./app/**/*.{ts,tsx}", "./components/**/*.{ts,tsx}", "./lib/**/*.{ts,tsx}"],
   theme: {
     extend: {
@@ -49,13 +48,13 @@ const config: Config = {
         "8xl": ["6rem", { lineHeight: "0.9" }],
       },
       boxShadow: {
-        xs: "0 1px 2px 0 rgb(24 21 18 / 0.04)",
-        card: "0 1px 2px rgb(24 21 18 / 0.04), 0 12px 32px -24px rgb(24 21 18 / 0.18)",
-        "card-hover": "0 2px 4px rgb(24 21 18 / 0.04), 0 24px 48px -24px rgb(24 21 18 / 0.24)",
-        float: "0 24px 60px -24px rgb(24 21 18 / 0.32)",
-        plate: "0 10px 24px -14px rgb(24 21 18 / 0.35)",
-        "plate-accent": "0 10px 24px -14px rgb(185 58 34 / 0.55)",
-        "plate-soft": "0 8px 20px -16px rgb(24 21 18 / 0.28)",
+        xs: "0 1px 2px 0 rgb(0 0 0 / 0.45)",
+        card: "0 1px 2px rgb(0 0 0 / 0.5), 0 12px 32px -24px rgb(0 0 0 / 0.75)",
+        "card-hover": "0 2px 6px rgb(0 0 0 / 0.5), 0 24px 48px -24px rgb(0 0 0 / 0.8)",
+        float: "0 24px 60px -24px rgb(0 0 0 / 0.85)",
+        plate: "0 10px 24px -14px rgb(0 0 0 / 0.8)",
+        "plate-accent": "0 10px 24px -14px rgb(var(--primary) / 0.5)",
+        "plate-soft": "0 8px 20px -16px rgb(0 0 0 / 0.7)",
       },
       animation: {
         "pulse-slow": "pulse 3s cubic-bezier(0.4, 0, 0.6, 1) infinite",

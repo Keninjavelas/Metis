@@ -49,7 +49,7 @@ const TAB_LABELS: Record<string, string> = {
 
 const CONFIDENCE_STYLE: Record<string, string> = {
   high: "border-accent/25 bg-accent/[0.08] text-accent",
-  medium: "border-amber-600/30 bg-amber-500/[0.08] text-amber-700 dark:text-amber-400",
+  medium: "border-amber-600/30 bg-amber-500/[0.08] text-amber-400",
   low: "border-primary/30 bg-primary/[0.06] text-primary",
 };
 

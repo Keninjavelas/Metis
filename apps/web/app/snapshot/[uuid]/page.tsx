@@ -133,7 +133,7 @@ export default function PublicSnapshotPage() {
       </header>
 
       {copyError && (
-        <p className="border-b border-amber-500/30 bg-amber-500/[0.07] px-5 py-2 text-xs text-amber-700 dark:text-amber-400 lg:px-8">
+        <p className="border-b border-amber-500/30 bg-amber-500/[0.07] px-5 py-2 text-xs text-amber-400 lg:px-8">
           Clipboard access was denied. Copy the address bar URL to share this snapshot.
         </p>
       )}
@@ -172,7 +172,7 @@ export default function PublicSnapshotPage() {
             </div>
             <div className="min-w-24 bg-background p-4 text-center">
               <span className="font-mono text-[8px] uppercase tracking-[0.16em] text-secondary">Risk score</span>
-              <span className="mt-1 block font-display text-2xl leading-none text-amber-600 dark:text-amber-400">
+              <span className="mt-1 block font-display text-2xl leading-none text-amber-400">
                 {risk != null ? risk : "—"}
               </span>
             </div>

@@ -113,7 +113,7 @@ export function Badge({
       className={clsx(
         "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[10.5px] font-semibold",
         tone === "default" && "border-border bg-surface text-secondary",
-        tone === "warm" && "border-amber-600/30 bg-amber-500/[0.08] text-amber-700 dark:text-amber-400",
+        tone === "warm" && "border-amber-600/30 bg-amber-500/[0.08] text-amber-400",
         tone === "olive" && "border-accent/25 bg-accent/[0.08] text-accent",
         tone === "primary" && "border-primary/25 bg-primary/[0.08] text-primary",
         className,

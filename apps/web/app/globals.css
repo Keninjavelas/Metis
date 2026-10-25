@@ -63,19 +63,6 @@
 @tailwind utilities;
 
 :root {
-  --background: 250 248 243;
-  --foreground: 24 21 18;
-  --border: 230 223 212;
-  --primary: 185 58 34;
-  --primary-hover: 168 51 27;
-  --primary-foreground: 255 250 244;
-  --secondary: 108 100 89;
-  --surface: 255 253 249;
-  --surface-elevated: 255 255 255;
-  --accent: 15 107 79;
-}
-
-.dark {
   --background: 17 15 14;
   --foreground: 240 235 227;
   --border: 49 44 39;
@@ -86,6 +73,7 @@
   --surface: 24 21 19;
   --surface-elevated: 31 27 24;
   --accent: 92 191 155;
+  color-scheme: dark;
 }
 
 @layer base {
@@ -107,13 +95,9 @@
     inset: 0;
     z-index: 9999;
     pointer-events: none;
-    opacity: 0.022;
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
-  }
-
-  .dark body::after {
     opacity: 0.04;
     mix-blend-mode: screen;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
   }
 
   ::selection {
@@ -239,18 +223,21 @@
   .editorial-card:hover {
     @apply border-foreground/15;
     transform: translateY(-2px);
-    box-shadow: 0 2px 4px rgb(24 21 18 / 0.04), 0 24px 48px -24px rgb(24 21 18 / 0.22);
+    box-shadow: 0 2px 6px rgb(0 0 0 / 0.45), 0 24px 48px -24px rgb(0 0 0 / 0.7);
   }
 
   .ink-invert {
-    background: rgb(var(--foreground));
-    color: rgb(var(--background));
+    background:
+      radial-gradient(120% 140% at 12% 0%, rgb(var(--foreground) / 0.06), transparent 55%),
+      linear-gradient(180deg, rgb(var(--surface-elevated)), rgb(var(--surface)));
+    color: rgb(var(--foreground));
+    border: 1px solid rgb(var(--foreground) / 0.14);
   }
 
   .ink-invert .text-secondary,
   .ink-invert .eyebrow,
   .ink-invert .index-label {
-    color: rgb(var(--background) / 0.62);
+    color: rgb(var(--foreground) / 0.62);
   }
 
   .link-arrow {
@@ -424,14 +411,6 @@
 
   .hero-wash {
     background:
-      radial-gradient(120% 130% at 0% 0%, rgb(255 255 255 / 0.86) 0%, transparent 58%),
-      radial-gradient(100% 120% at 100% 10%, rgb(185 58 34 / 0.16) 0%, transparent 62%),
-      radial-gradient(80% 120% at 60% 110%, rgb(232 177 92 / 0.2) 0%, transparent 60%),
-      rgb(var(--surface));
-  }
-
-  .dark .hero-wash {
-    background:
       radial-gradient(120% 130% at 0% 0%, rgb(255 255 255 / 0.05) 0%, transparent 58%),
       radial-gradient(100% 120% at 100% 10%, rgb(255 108 82 / 0.16) 0%, transparent 62%),
       radial-gradient(80% 120% at 60% 110%, rgb(232 177 92 / 0.1) 0%, transparent 60%),
@@ -452,7 +431,7 @@
     border: 1px solid rgb(var(--border));
     border-radius: 10px;
     background: rgb(var(--surface));
-    box-shadow: 0 1px 2px rgb(24 21 18 / 0.05);
+    box-shadow: 0 1px 3px rgb(0 0 0 / 0.55);
   }
 
   .metis-canvas .react-flow__controls-button {
@@ -477,7 +456,7 @@
     border: 1px solid rgb(var(--border));
     border-radius: 10px;
     background: rgb(var(--surface));
-    box-shadow: 0 1px 2px rgb(24 21 18 / 0.05);
+    box-shadow: 0 1px 3px rgb(0 0 0 / 0.55);
   }
 
   .metis-canvas .react-flow__attribution {

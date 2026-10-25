@@ -78,7 +78,7 @@ function formatDate(value?: string | null): string {
 function scoreColor(value?: number | null): string {
   if (value == null) return "text-secondary";
   if (value >= 80) return "text-accent";
-  if (value >= 60) return "text-amber-600 dark:text-amber-400";
+  if (value >= 60) return "text-amber-400";
   return "text-primary";
 }
 

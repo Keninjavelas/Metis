@@ -8,6 +8,10 @@ The immediate post-deployment roadmap focuses on significantly enhancing the vis
 
 All five priorities below shipped on 2026-10-25. TypeScript and ESLint are clean, guide/workflow backend tests pass, and browser checks cover 375px, 768px, and 1440px. Lighthouse accessibility and best-practices are 100 at both mobile breakpoints; performance measured 77 on the final build (best 80, falling to 68–69 under host or free-tier API load), so the >80 target is met only in favourable runs rather than guaranteed.
 
+### Theme: dark only
+
+Metis ships a single dark token set in `apps/web/app/globals.css` (`:root`, `color-scheme: dark`). There is no light theme, no `.dark` override block, no `darkMode` Tailwind config, no theme toggle, and no `dark:` variants in the codebase — deliberately, so the two themes cannot drift apart. New surfaces should use the semantic tokens (`background`, `surface`, `surface-elevated`, `foreground`, `secondary`, `border`, `primary`, `accent`); the cream `foreground` fill stays reserved for small inverted devices (brand mark, primary CTA pill, selected chip). Verified 2026-10-25 across 52 route/viewport combinations at 1440px and 375px with zero console errors, and Accessibility 100 / Best Practices 100 on the login page and an authenticated project workspace at 375px and 768px.
+
 ## Immediate Post-Deployment Priorities
 
 ### 1. Richer Architecture Diagram Visualization

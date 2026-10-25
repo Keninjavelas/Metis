@@ -245,7 +245,7 @@ export default function CostAnalysisPage() {
 
             <section className="rounded-2xl border border-border bg-surface p-5 shadow-card">
               <div className="flex items-center gap-2 border-b border-border pb-3">
-                <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-amber-500/10 text-amber-600 dark:text-amber-400">
+                <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-amber-500/10 text-amber-400">
                   <Lightbulb className="h-3.5 w-3.5" />
                 </span>
                 <h2 className="font-display text-xl leading-none text-foreground">Optimizations</h2>

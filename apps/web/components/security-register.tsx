@@ -26,8 +26,8 @@ const SEVERITY_RANK: Record<Severity, number> = {
 
 const SEVERITY_STYLE: Record<Severity, string> = {
   critical: 'border-primary/35 bg-primary/[0.08] text-primary',
-  high: 'border-orange-600/35 bg-orange-500/[0.08] text-orange-700 dark:text-orange-400',
-  medium: 'border-amber-600/30 bg-amber-500/[0.08] text-amber-700 dark:text-amber-400',
+  high: 'border-orange-600/35 bg-orange-500/[0.08] text-orange-400',
+  medium: 'border-amber-600/30 bg-amber-500/[0.08] text-amber-400',
   low: 'border-accent/25 bg-accent/[0.08] text-accent',
   unknown: 'border-border bg-surface text-secondary',
 };
@@ -412,7 +412,7 @@ const COVERAGE_STYLE: Record<CoverageStatus, { label: string; pill: string; dot:
   },
   warning: {
     label: 'Gaps open',
-    pill: 'border-amber-600/30 bg-amber-500/[0.08] text-amber-700 dark:text-amber-400',
+    pill: 'border-amber-600/30 bg-amber-500/[0.08] text-amber-400',
     dot: 'bg-amber-500',
   },
   not_assessed: {
@@ -485,7 +485,7 @@ type FindingStatus = 'in_place' | 'gap';
 function findingStatusStyle(status: FindingStatus): string {
   return status === 'in_place'
     ? 'border-accent/25 bg-accent/[0.08] text-accent'
-    : 'border-amber-600/30 bg-amber-500/[0.08] text-amber-700 dark:text-amber-400';
+    : 'border-amber-600/30 bg-amber-500/[0.08] text-amber-400';
 }
 
 export function ComplianceReport({

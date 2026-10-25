@@ -119,7 +119,7 @@ export function DeployPanel({ projectId, tfCode }: { projectId: string; tfCode?:
             <ChevronDown className="absolute right-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-secondary/60 pointer-events-none" />
           </div>
           {targetCloud !== 'aws' && (
-            <p className="text-xs leading-relaxed text-amber-600 dark:text-amber-400">
+            <p className="text-xs leading-relaxed text-amber-400">
               Only AWS runs real Terraform. This target replays a clearly-labelled simulation and creates no cloud resources.
             </p>
           )}

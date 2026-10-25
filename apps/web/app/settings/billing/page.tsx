@@ -117,7 +117,7 @@ export default function SettingsBillingPage() {
         />
 
         {!BILLING_ENABLED && (
-          <div className="flex items-start gap-3 rounded-r-xl border-l-2 border-amber-500 bg-amber-500/[0.07] px-4 py-3 text-sm text-amber-700 dark:text-amber-400">
+          <div className="flex items-start gap-3 rounded-r-xl border-l-2 border-amber-500 bg-amber-500/[0.07] px-4 py-3 text-sm text-amber-400">
             <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
             <p>
               Paid checkout is not configured on this deployment. Your workspace stays on the Starter limits; contact{" "}
@@ -203,7 +203,7 @@ export default function SettingsBillingPage() {
                         </div>
                       )}
                       {feature.warning && (
-                        <p className={`mt-1.5 text-[11px] font-medium ${feature.exceeded ? "text-primary" : "text-amber-600 dark:text-amber-400"}`}>
+                        <p className={`mt-1.5 text-[11px] font-medium ${feature.exceeded ? "text-primary" : "text-amber-400"}`}>
                           {feature.exceeded ? "Limit reached" : "Approaching limit"}
                         </p>
                       )}

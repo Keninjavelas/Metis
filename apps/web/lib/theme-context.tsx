@@ -4,7 +4,6 @@ import React, { createContext, useContext, useState, useEffect, useCallback } fr
 import { fetchClient, warmupApi } from "./api/client";
 
 export type ThemeParadigm = "synthesis";
-export type ThemeMode = "light" | "dark";
 
 export interface AuthUser {
   id: string;
@@ -22,8 +21,6 @@ interface AuthState {
 
 interface ThemeContextType {
   paradigm: ThemeParadigm;
-  theme: ThemeMode;
-  toggleTheme: () => void;
   user: AuthUser | null;
   accessToken: string | null;
   authLoading: boolean;
@@ -36,31 +33,16 @@ interface ThemeContextType {
 const ThemeContext = createContext<ThemeContextType | undefined>(undefined);
 
 const AUTH_STORAGE_KEY = "metis_auth";
-const THEME_STORAGE_KEY = "metis_theme";
 const API_BASE = process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:8000";
-
-function applyTheme(theme: ThemeMode) {
-  const root = window.document.documentElement;
-  root.classList.toggle("dark", theme === "dark");
-  root.style.colorScheme = theme;
-}
 
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
   const [paradigm] = useState<ThemeParadigm>("synthesis");
-  const [theme, setTheme] = useState<ThemeMode>("light");
   const [auth, setAuth] = useState<AuthState | null>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     let hasSession = false;
     try {
-      const savedTheme = localStorage.getItem(THEME_STORAGE_KEY);
-      if (savedTheme === "light" || savedTheme === "dark") {
-        setTheme(savedTheme);
-        applyTheme(savedTheme);
-      } else {
-        applyTheme("light");
-      }
       const savedAuth = localStorage.getItem(AUTH_STORAGE_KEY);
       if (savedAuth) {
         setAuth(JSON.parse(savedAuth));
@@ -73,15 +55,6 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     // A signed-in tab issues authenticated requests straight away, so the
     // health probe is only useful for visitors who have not signed in yet.
     if (!hasSession) void warmupApi();
-  }, []);
-
-  const toggleTheme = useCallback(() => {
-    setTheme((current) => {
-      const next: ThemeMode = current === "dark" ? "light" : "dark";
-      localStorage.setItem(THEME_STORAGE_KEY, next);
-      applyTheme(next);
-      return next;
-    });
   }, []);
 
   const login = useCallback(async (email: string, password: string) => {
@@ -135,8 +108,6 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     <ThemeContext.Provider
       value={{
         paradigm,
-        theme,
-        toggleTheme,
         user: auth?.user ?? null,
         accessToken: auth?.access_token ?? null,
         authLoading: loading,

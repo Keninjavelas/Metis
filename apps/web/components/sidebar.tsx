@@ -14,10 +14,8 @@ import {
   Gauge,
   LayoutDashboard,
   LogOut,
-  Moon,
   Plug,
   ShieldCheck,
-  Sun,
   Users,
   X,
 } from "lucide-react";
@@ -174,7 +172,6 @@ function UserInfo() {
 
 export function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
   const pathname = usePathname();
-  const { theme, toggleTheme } = useTheme();
   const [isToolsOpen, setIsToolsOpen] = useState(pathname !== "/" && pathname !== "/projects");
 
   const { data: projects = [] } = useQuery({
@@ -322,17 +319,6 @@ export function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
       </div>
 
       <div className="shrink-0 border-t border-border p-3">
-        <div className="mb-2 flex items-center justify-between px-1">
-          <span className="text-[11px] text-secondary">Appearance</span>
-          <button
-            onClick={toggleTheme}
-            className="flex items-center gap-1.5 rounded-full border border-border bg-surface px-2.5 py-1 text-[11px] font-medium text-secondary transition-colors hover:border-foreground/20 hover:text-foreground"
-            aria-label="Toggle color theme"
-          >
-            {theme === "dark" ? <Sun className="h-3 w-3" /> : <Moon className="h-3 w-3" />}
-            {theme === "dark" ? "Light" : "Dark"}
-          </button>
-        </div>
         <UserInfo />
       </div>
     </div>

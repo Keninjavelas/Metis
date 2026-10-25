@@ -162,7 +162,7 @@ export function WorkflowProgress({
                   <span
                     className={cn(
                       'flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-full border text-[8px] font-semibold transition-colors',
-                      state === 'complete' && 'border-accent bg-accent text-white',
+                      state === 'complete' && 'border-accent bg-accent text-background',
                       state === 'running' && 'animate-pulse border-primary bg-primary text-primary-foreground',
                       state === 'error' && 'border-primary bg-primary/[0.08] text-primary',
                       state === 'queued' && 'border-border bg-background text-secondary',

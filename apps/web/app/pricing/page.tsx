@@ -267,7 +267,7 @@ export default function PricingPage() {
         />
 
         {!BILLING_ENABLED && (
-          <div className="rounded-xl border border-amber-500/25 bg-amber-500/[0.06] px-4 py-3 text-[13px] leading-relaxed text-amber-700 dark:text-amber-400">
+          <div className="rounded-xl border border-amber-500/25 bg-amber-500/[0.06] px-4 py-3 text-[13px] leading-relaxed text-amber-400">
             Online checkout is not enabled in this deployment. Your workspace stays available on its current plan.
           </div>
         )}

@@ -217,7 +217,7 @@ export default function ArchitectureDiffPage() {
                         ? "text-primary"
                         : diff.cost_change_usd < 0
                           ? "text-accent"
-                          : "text-background"
+                          : "text-foreground"
                     )}
                   >
                     {diff.cost_change_usd > 0 ? "+" : ""}${diff.cost_change_usd.toLocaleString()}

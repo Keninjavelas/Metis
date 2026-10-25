@@ -77,7 +77,7 @@ export default function KnowledgeBasePage() {
               What has already been decided?
             </h2>
 
-            <form onSubmit={handleSearch} className="relative z-10 mt-8 flex flex-col gap-2 rounded-2xl border border-background/15 bg-background/[0.06] p-2 backdrop-blur-sm sm:flex-row sm:items-center">
+            <form onSubmit={handleSearch} className="relative z-10 mt-8 flex flex-col gap-2 rounded-2xl border border-foreground/15 bg-foreground/[0.06] p-2 backdrop-blur-sm sm:flex-row sm:items-center">
               <div className="relative flex-1">
                 <Search className="absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 opacity-50" />
                 <input
@@ -85,13 +85,13 @@ export default function KnowledgeBasePage() {
                   onChange={(event) => setQuery(event.target.value)}
                   placeholder="e.g. How do we handle payment processing?"
                   aria-label="Search the knowledge base"
-                  className="w-full rounded-xl bg-transparent py-3 pl-11 pr-4 font-body text-base outline-none placeholder:opacity-40 focus:bg-background/[0.04]"
+                  className="w-full rounded-xl bg-transparent py-3 pl-11 pr-4 font-body text-base outline-none placeholder:opacity-40 focus:bg-foreground/[0.04]"
                 />
               </div>
               <Button
                 type="submit"
                 disabled={loading}
-                className="border-background bg-background text-foreground hover:border-primary hover:bg-primary hover:text-primary-foreground"
+                className="border-foreground bg-foreground text-background hover:border-primary hover:bg-primary hover:text-primary-foreground"
               >
                 {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : "Search"}
               </Button>
@@ -107,7 +107,7 @@ export default function KnowledgeBasePage() {
                     setQuery(suggestion.query);
                     void runSearch(suggestion.query);
                   }}
-                  className="rounded-full border border-background/25 px-3 py-1.5 text-xs opacity-80 transition-opacity hover:border-background/70 hover:opacity-100"
+                  className="rounded-full border border-foreground/25 px-3 py-1.5 text-xs opacity-80 transition-opacity hover:border-foreground/70 hover:opacity-100"
                 >
                   {suggestion.label}
                 </button>

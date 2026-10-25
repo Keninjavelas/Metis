@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowRight, ArrowUpRight, CheckCircle2, Loader2, Moon, Sun } from "lucide-react";
+import { ArrowRight, ArrowUpRight, CheckCircle2, Loader2 } from "lucide-react";
 import { useTheme } from "@/lib/theme-context";
 import { fetchClient } from "@/lib/api/client";
 
@@ -49,7 +49,7 @@ const PRINCIPLES = [
 
 export default function LoginPage() {
   const router = useRouter();
-  const { user, login, signup, theme, toggleTheme } = useTheme();
+  const { user, login, signup } = useTheme();
   const [mode, setMode] = useState<AuthMode>("login");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -207,14 +207,14 @@ export default function LoginPage() {
   return (
     <div className="relative min-h-screen bg-background lg:grid lg:grid-cols-[1.08fr_1fr]">
       {/* Manifesto */}
-      <aside className="relative hidden flex-col justify-between overflow-hidden bg-foreground px-12 py-9 text-background lg:flex xl:px-16">
+      <aside className="relative hidden flex-col justify-between overflow-hidden border-r border-border bg-surface px-12 py-9 text-foreground lg:flex xl:px-16">
         <div
           aria-hidden
-          className="pointer-events-none absolute -right-24 -top-28 h-[420px] w-[420px] rounded-full bg-primary/25 blur-[110px]"
+          className="pointer-events-none absolute -right-24 -top-28 h-[420px] w-[420px] rounded-full bg-primary/20 blur-[110px]"
         />
         <div
           aria-hidden
-          className="pointer-events-none absolute -bottom-32 -left-20 h-[360px] w-[360px] rounded-full bg-amber-400/15 blur-[110px]"
+          className="pointer-events-none absolute -bottom-32 -left-20 h-[360px] w-[360px] rounded-full bg-amber-400/[0.07] blur-[110px]"
         />
         <div
           aria-hidden
@@ -228,21 +228,21 @@ export default function LoginPage() {
 
         <div className="relative z-10 flex items-center justify-between">
           <div className="flex items-center gap-2.5">
-            <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-background font-display text-lg leading-none text-foreground">
+            <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-foreground font-display text-lg leading-none text-background">
               M
             </span>
             <span className="font-display text-[1.6rem] leading-none tracking-[-0.03em]">Metis</span>
-            <span className="ml-1 rounded-full border border-background/20 px-2 py-0.5 text-[10px] font-medium uppercase tracking-[0.08em] text-background/55">
+            <span className="ml-1 rounded-full border border-foreground/20 px-2 py-0.5 text-[10px] font-medium uppercase tracking-[0.08em] text-foreground/55">
               Workspace
             </span>
           </div>
-          <span className="text-[10px] font-medium uppercase tracking-[0.14em] text-background/40">
+          <span className="text-[10px] font-medium uppercase tracking-[0.14em] text-foreground/40">
             Architecture intelligence
           </span>
         </div>
 
         <div className="relative z-10 max-w-xl py-10">
-          <div className="inline-flex items-center gap-2 rounded-full border border-background/15 bg-background/[0.06] px-3 py-1.5 text-[10px] font-medium uppercase tracking-[0.12em] text-background/60">
+          <div className="inline-flex items-center gap-2 rounded-full border border-foreground/15 bg-foreground/[0.06] px-3 py-1.5 text-[10px] font-medium uppercase tracking-[0.12em] text-foreground/60">
             <span className="h-1.5 w-1.5 rounded-full bg-primary" aria-hidden />
             Solution engineering workspace
           </div>
@@ -251,14 +251,14 @@ export default function LoginPage() {
             <br />
             <em className="text-primary">considered.</em>
           </h1>
-          <p className="mt-6 max-w-[44ch] text-[15px] leading-relaxed text-background/60">
+          <p className="mt-6 max-w-[44ch] text-[15px] leading-relaxed text-foreground/60">
             Metis turns requirements into validated architecture — reviewed, traceable,
             and ready for the room where decisions get made.
           </p>
 
-          <div className="relative mt-8 rounded-2xl border border-background/15 bg-background/[0.06] p-5 shadow-[0_30px_80px_-20px_rgba(0,0,0,0.55)] backdrop-blur-md">
+          <div className="relative mt-8 rounded-2xl border border-foreground/15 bg-foreground/[0.06] p-5 shadow-[0_30px_80px_-20px_rgba(0,0,0,0.55)] backdrop-blur-md">
             <div className="flex items-center justify-between gap-3">
-              <div className="flex items-center gap-2 text-[10px] font-medium uppercase tracking-[0.1em] text-background/45">
+              <div className="flex items-center gap-2 text-[10px] font-medium uppercase tracking-[0.1em] text-foreground/45">
                 <span className="h-1.5 w-1.5 rounded-full bg-accent" aria-hidden />
                 Run 04 · E-Commerce
               </div>
@@ -269,11 +269,11 @@ export default function LoginPage() {
 
             <div className="mt-4 flex items-end justify-between gap-6">
               <div>
-                <p className="text-[10px] font-medium uppercase tracking-[0.12em] text-background/40">
+                <p className="text-[10px] font-medium uppercase tracking-[0.12em] text-foreground/40">
                   Health index
                 </p>
                 <p className="mt-1 font-display text-[3.4rem] leading-none tracking-[-0.05em]">
-                  85<span className="ml-1 text-sm text-background/35">/100</span>
+                  85<span className="ml-1 text-sm text-foreground/35">/100</span>
                 </p>
               </div>
               <div className="flex-1 space-y-2.5 pb-1">
@@ -283,13 +283,13 @@ export default function LoginPage() {
                   { label: "Cost efficiency", value: 80 },
                 ].map((metric) => (
                   <div key={metric.label}>
-                    <div className="mb-1 flex items-center justify-between text-[10px] text-background/45">
+                    <div className="mb-1 flex items-center justify-between text-[10px] text-foreground/45">
                       <span>{metric.label}</span>
-                      <span className="font-mono tabular-nums text-background/70">{metric.value}</span>
+                      <span className="font-mono tabular-nums text-foreground/70">{metric.value}</span>
                     </div>
-                    <div className="h-1 overflow-hidden rounded-full bg-background/10">
+                    <div className="h-1 overflow-hidden rounded-full bg-foreground/10">
                       <div
-                        className="h-full rounded-full bg-background/70"
+                        className="h-full rounded-full bg-foreground/70"
                         style={{ width: `${metric.value}%` }}
                       />
                     </div>
@@ -298,7 +298,7 @@ export default function LoginPage() {
               </div>
             </div>
 
-            <div className="mt-4 flex items-center justify-between border-t border-background/10 pt-3 text-[10px] text-background/40">
+            <div className="mt-4 flex items-center justify-between border-t border-foreground/10 pt-3 text-[10px] text-foreground/40">
               <span className="inline-flex items-center gap-1.5">
                 <CheckCircle2 className="h-3 w-3 text-emerald-300/80" />
                 12 artifacts reviewed
@@ -306,15 +306,15 @@ export default function LoginPage() {
               <span>PCI DSS · SOC 2</span>
             </div>
 
-            <div className="absolute -right-4 -top-4 hidden items-center gap-1.5 rounded-full border border-background/15 bg-background px-2.5 py-1 text-[10px] font-semibold text-foreground shadow-float xl:inline-flex">
+            <div className="absolute -right-4 -top-4 hidden items-center gap-1.5 rounded-full border border-foreground/15 bg-foreground px-2.5 py-1 text-[10px] font-semibold text-background shadow-float xl:inline-flex">
               <CheckCircle2 className="h-3 w-3 text-accent" />
               Review ready
             </div>
           </div>
         </div>
 
-        <div className="relative z-10 flex items-end justify-between gap-6 border-t border-background/10 pt-5">
-          <div className="flex flex-wrap gap-x-5 gap-y-2 text-[10px] font-medium text-background/40">
+        <div className="relative z-10 flex items-end justify-between gap-6 border-t border-foreground/10 pt-5">
+          <div className="flex flex-wrap gap-x-5 gap-y-2 text-[10px] font-medium text-foreground/40">
             {PRINCIPLES.map((principle) => (
               <span key={principle.index} className="inline-flex items-center gap-1.5">
                 <span className="h-1 w-1 rounded-full bg-primary/70" aria-hidden />
@@ -340,14 +340,6 @@ export default function LoginPage() {
             <span className="text-border">/</span>
             <span>Workspace access</span>
           </div>
-          <button
-            type="button"
-            onClick={toggleTheme}
-            aria-label="Toggle color theme"
-            className="flex h-8 w-8 items-center justify-center rounded-full border border-border text-secondary transition-colors hover:border-foreground/20 hover:bg-surface hover:text-foreground"
-          >
-            {theme === "dark" ? <Sun className="h-3.5 w-3.5" /> : <Moon className="h-3.5 w-3.5" />}
-          </button>
         </div>
 
         <div className="flex flex-1 items-center justify-center px-5 py-12 sm:px-8">
@@ -713,7 +705,7 @@ export default function LoginPage() {
 function BrandSeal() {
   return (
     <div className="relative flex h-20 w-20 items-center justify-center" aria-hidden>
-      <svg viewBox="0 0 200 200" className="seal-spin absolute inset-0 h-full w-full text-background/40">
+      <svg viewBox="0 0 200 200" className="seal-spin absolute inset-0 h-full w-full text-foreground/40">
         <defs>
           <path id="login-seal-ring" d="M100,100 m-78,0 a78,78 0 1,1 156,0 a78,78 0 1,1 -156,0" />
         </defs>

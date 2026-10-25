@@ -237,7 +237,7 @@ export default function TeamSettingsPage() {
                               "inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.06em]",
                               member.status === "Active"
                                 ? "border-accent/25 bg-accent/[0.07] text-accent"
-                                : "border-amber-500/25 bg-amber-500/[0.07] text-amber-600 dark:text-amber-400"
+                                : "border-amber-500/25 bg-amber-500/[0.07] text-amber-400"
                             )}
                           >
                             <span
@@ -308,7 +308,7 @@ export default function TeamSettingsPage() {
                               "inline-flex items-center gap-1.5 rounded-full border px-2 py-1 text-[10px] font-semibold uppercase tracking-[0.06em]",
                               member.status === "Active"
                                 ? "border-accent/25 bg-accent/[0.07] text-accent"
-                                : "border-amber-500/25 bg-amber-500/[0.07] text-amber-600 dark:text-amber-400"
+                                : "border-amber-500/25 bg-amber-500/[0.07] text-amber-400"
                             )}
                           >
                             <span

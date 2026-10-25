@@ -113,7 +113,7 @@ export default function RunSummaryPage() {
                     Number(score.value) >= 80
                       ? "text-accent"
                       : Number(score.value) >= 60
-                        ? "text-amber-600 dark:text-amber-400"
+                        ? "text-amber-400"
                         : "text-primary"
                   )}
                 >

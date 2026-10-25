@@ -76,12 +76,28 @@ type BootPrefetch = {
   runId?: string;
   project?: Promise<unknown> | null;
   run?: Promise<unknown> | null;
+  projectData?: unknown;
+  runData?: unknown;
 };
 
 declare global {
   interface Window {
     __METIS_BOOT__?: BootPrefetch;
   }
+}
+
+/** Read workspace data the inline boot script has already resolved. */
+export function getBootData<T>(kind: "project" | "run", id: string): T | null {
+  if (typeof window === "undefined") return null;
+  const boot = window.__METIS_BOOT__;
+  if (!boot || !boot.token || boot.token !== getAccessToken()) return null;
+  if (kind === "project" && boot.projectId === id && boot.projectData) {
+    return boot.projectData as T;
+  }
+  if (kind === "run" && boot.runId === id && boot.runData) {
+    return boot.runData as T;
+  }
+  return null;
 }
 
 /** Reuse the workspace request the inline boot script started before hydration. */

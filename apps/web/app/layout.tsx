@@ -25,10 +25,10 @@ if(!token)return;
 var api=${JSON.stringify(apiBaseUrl)};
 var headers={Authorization:'Bearer '+token};
 var id=decodeURIComponent(parts[2]);
-function load(path){return fetch(api+path,{headers:headers,cache:'no-store'}).then(function(response){if(!response.ok)throw new Error('prefetch');return response.json()})}
-var boot=window.__METIS_BOOT__={token:token,projectId:id,project:load('/projects/'+encodeURIComponent(id))};
+function load(path,slot){return fetch(api+path,{headers:headers,cache:'no-store'}).then(function(response){if(!response.ok)throw new Error('prefetch');return response.json()}).then(function(data){var b=window.__METIS_BOOT__;if(b)b[slot]=data;return data})}
+var boot=window.__METIS_BOOT__={token:token,projectId:id,project:load('/projects/'+encodeURIComponent(id),'projectData')};
 boot.project.catch(function(){});
-function loadRun(runId){if(!runId)return;boot.runId=runId;boot.run=load('/workflow-runs/'+encodeURIComponent(runId));boot.run.catch(function(){})}
+function loadRun(runId){if(!runId)return;boot.runId=runId;boot.run=load('/workflow-runs/'+encodeURIComponent(runId),'runData');boot.run.catch(function(){})}
 var runId=new URLSearchParams(location.search).get('run');
 if(runId){loadRun(runId)}else{boot.project.then(function(project){var runs=project&&project.workflow_runs;if(runs&&runs.length)loadRun(runs[0].id)}).catch(function(){})}
 }catch(e){}})();`;

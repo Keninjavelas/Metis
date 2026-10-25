@@ -2,11 +2,14 @@
 
 import { useEffect, useState } from "react";
 import dynamic from "next/dynamic";
+import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { Menu } from "lucide-react";
 
 import { ApiStatusToast } from "@/components/api-status";
 import { BootScreen } from "@/components/boot-screen";
 import { FeedbackTrigger } from "@/components/feedback-trigger";
+import { FreeTierUpgradeBanner } from "@/components/UpgradeBanner";
 import { subscribeToApiStatus, warmupApi } from "@/lib/api/client";
 import { useTheme } from "@/lib/theme-context";
 import { useMetisStore } from "@/lib/store";
@@ -21,8 +24,8 @@ const Sidebar = dynamic(() => import("@/components/sidebar").then((mod) => mod.S
   ),
 });
 
-const FreeTierUpgradeBanner = dynamic(
-  () => import("@/components/UpgradeBanner").then((mod) => mod.FreeTierUpgradeBanner),
+const MobileDrawer = dynamic(
+  () => import("@/components/mobile-drawer").then((mod) => mod.MobileDrawer),
   { ssr: false }
 );
 
@@ -113,12 +116,37 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const [mounted, setMounted] = useState(false);
   const [checkoutReturn, setCheckoutReturn] = useState(false);
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const [isDesktop, setIsDesktop] = useState(
+    () => typeof window !== "undefined" && window.matchMedia("(min-width: 1024px)").matches
+  );
   const isPresentationMode = useMetisStore((state) => state.isPresentationMode);
   const isPublicPage = pathname?.startsWith("/login") || pathname?.startsWith("/snapshot/");
 
   useEffect(() => {
     setMounted(true);
   }, []);
+
+  useEffect(() => {
+    setMobileNavOpen(false);
+  }, [pathname]);
+
+  useEffect(() => {
+    const query = window.matchMedia("(min-width: 1024px)");
+    const sync = () => setIsDesktop(query.matches);
+    sync();
+    query.addEventListener("change", sync);
+    return () => query.removeEventListener("change", sync);
+  }, []);
+
+  useEffect(() => {
+    if (!mobileNavOpen) return;
+    const previous = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = previous;
+    };
+  }, [mobileNavOpen]);
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -150,8 +178,35 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     <div className="flex h-screen flex-col overflow-hidden bg-background">
       <FreeTierUpgradeBanner />
       {checkoutReturn ? <PostCheckoutSuccessModal /> : null}
+      {!isPresentationMode && !isDesktop && (
+        <header className="fixed inset-x-0 top-0 z-40 flex h-14 items-center justify-between border-b border-border bg-background/92 px-4 backdrop-blur-xl">
+          <button
+            onClick={() => setMobileNavOpen(true)}
+            className="rounded-lg p-2 text-secondary hover:bg-surface hover:text-foreground"
+            aria-label="Open navigation"
+          >
+            <Menu className="h-5 w-5" />
+          </button>
+          <Link href="/" className="flex items-center gap-2" prefetch={false}>
+            <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-foreground font-display text-sm text-background">
+              M
+            </span>
+            <span className="font-display text-xl leading-none">Metis</span>
+          </Link>
+          <Link
+            href="/projects"
+            prefetch={false}
+            className="rounded-full border border-border px-2.5 py-1 text-[11px] font-medium text-secondary"
+          >
+            Projects
+          </Link>
+        </header>
+      )}
+      {!isPresentationMode && mobileNavOpen && (
+        <MobileDrawer onClose={() => setMobileNavOpen(false)} />
+      )}
       <div className="flex flex-1 overflow-hidden">
-        {!isPresentationMode && <Sidebar />}
+        {!isPresentationMode && isDesktop && <Sidebar />}
         <main className={`relative flex-1 overflow-hidden${!isPresentationMode ? " pt-14 lg:pt-0" : ""}`}>
           <div
             className="pointer-events-none absolute inset-x-0 top-0 h-[420px] bg-[radial-gradient(60%_100%_at_50%_0%,rgb(var(--primary)/0.045),transparent_70%)]"

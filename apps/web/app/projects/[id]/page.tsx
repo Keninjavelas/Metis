@@ -25,7 +25,8 @@ import { asArray, Card, DetailRow, EmptyState, getOutput } from "@/components/wo
 import { useTheme } from "@/lib/theme-context";
 import { useMetisStore } from "@/lib/store";
 import { cn } from "@/lib/utils";
-import { getProject } from "@/lib/api/projects";
+import { getBootData } from "@/lib/api/client";
+import { getProject, type Project } from "@/lib/api/projects";
 import { getWorkflowRun, startWorkflow } from "@/lib/api/workflows";
 import type { WorkflowRun } from "@/lib/api/workflows";
 
@@ -129,6 +130,8 @@ export default function ProjectWorkspace() {
     queryKey: ["project", projectId],
     queryFn: () => getProject(projectId),
     enabled: !!user,
+    initialData: getBootData<Project>("project", projectId) ?? undefined,
+    staleTime: 30_000,
   });
 
   const effectiveRunId = runId || project?.workflow_runs?.[0]?.id || null;
@@ -137,23 +140,36 @@ export default function ProjectWorkspace() {
     queryKey: ["workflowRun", effectiveRunId],
     queryFn: () => getWorkflowRun(effectiveRunId!),
     enabled: !!effectiveRunId,
+    initialData: effectiveRunId
+      ? getBootData<WorkflowRun>("run", effectiveRunId) ?? undefined
+      : undefined,
+    staleTime: 30_000,
   });
 
-  // Paint the workspace header first, then mount the tab tree on the next
-  // frame so the heading is not blocked behind the full workspace render.
+  // Paint the workspace header first, then mount the rest once the main thread
+  // is idle so the heading is not blocked behind the full workspace render.
   useEffect(() => {
     if (!project || detailsReady) return;
     let cancelled = false;
-    let inner = 0;
-    const outer = window.requestAnimationFrame(() => {
-      inner = window.requestAnimationFrame(() => {
-        if (!cancelled) setDetailsReady(true);
-      });
+    let idle = 0;
+    let timer = 0;
+    const reveal = () => {
+      if (!cancelled) setDetailsReady(true);
+    };
+    const frame = window.requestAnimationFrame(() => {
+      timer = window.setTimeout(() => {
+        if (typeof window.requestIdleCallback === "function") {
+          idle = window.requestIdleCallback(reveal, { timeout: 1500 });
+        } else {
+          reveal();
+        }
+      }, 0);
     });
     return () => {
       cancelled = true;
-      window.cancelAnimationFrame(outer);
-      window.cancelAnimationFrame(inner);
+      window.cancelAnimationFrame(frame);
+      window.clearTimeout(timer);
+      if (idle) window.cancelIdleCallback(idle);
     };
   }, [project, detailsReady]);
 

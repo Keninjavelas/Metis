@@ -14,7 +14,6 @@ import {
   Gauge,
   LayoutDashboard,
   LogOut,
-  Menu,
   Moon,
   Plug,
   ShieldCheck,
@@ -27,7 +26,7 @@ import { cn } from "@/lib/utils";
 import { fetchProjects } from "@/lib/api";
 import { fetchClient } from "@/lib/api/client";
 import { useTheme } from "@/lib/theme-context";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 
 const NAV_ITEMS: { label: string; href: string; icon: LucideIcon }[] = [
   { label: "Workspace", href: "/", icon: LayoutDashboard },
@@ -173,7 +172,7 @@ function UserInfo() {
   );
 }
 
-function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
+export function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
   const pathname = usePathname();
   const { theme, toggleTheme } = useTheme();
   const [isToolsOpen, setIsToolsOpen] = useState(pathname !== "/" && pathname !== "/projects");
@@ -341,74 +340,9 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
 }
 
 export function Sidebar() {
-  const pathname = usePathname();
-  const [mobileOpen, setMobileOpen] = useState(false);
-  const [isDesktop, setIsDesktop] = useState(
-    () => typeof window !== "undefined" && window.matchMedia("(min-width: 1024px)").matches
-  );
-
-  useEffect(() => {
-    setMobileOpen(false);
-  }, [pathname]);
-
-  useEffect(() => {
-    const query = window.matchMedia("(min-width: 1024px)");
-    const sync = () => setIsDesktop(query.matches);
-    sync();
-    query.addEventListener("change", sync);
-    return () => query.removeEventListener("change", sync);
-  }, []);
-
-  useEffect(() => {
-    if (!mobileOpen) return;
-    const previous = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    return () => {
-      document.body.style.overflow = previous;
-    };
-  }, [mobileOpen]);
-
   return (
-    <>
-      <header className="fixed inset-x-0 top-0 z-40 flex h-14 items-center justify-between border-b border-border bg-background/92 px-4 backdrop-blur-xl lg:hidden">
-        <button
-          onClick={() => setMobileOpen(true)}
-          className="rounded-lg p-2 text-secondary hover:bg-surface hover:text-foreground"
-          aria-label="Open navigation"
-        >
-          <Menu className="h-5 w-5" />
-        </button>
-        <Link href="/" className="flex items-center gap-2" prefetch={false}>
-          <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-foreground font-display text-sm text-background">
-            M
-          </span>
-          <span className="font-display text-xl leading-none">Metis</span>
-        </Link>
-        <Link
-          href="/projects"
-          prefetch={false}
-          className="rounded-full border border-border px-2.5 py-1 text-[11px] font-medium text-secondary"
-        >
-          Projects
-        </Link>
-      </header>
-
-      {mobileOpen && (
-        <div className="fixed inset-0 z-50 lg:hidden">
-          <div
-            className="absolute inset-0 bg-foreground/35 backdrop-blur-sm"
-            onClick={() => setMobileOpen(false)}
-            aria-hidden
-          />
-          <aside className="absolute inset-y-0 left-0 flex w-[84vw] max-w-[322px] flex-col overflow-hidden border-r border-border bg-background shadow-float">
-            <SidebarContent onNavigate={() => setMobileOpen(false)} />
-          </aside>
-        </div>
-      )}
-
-      <aside className="relative z-40 hidden h-full w-[264px] shrink-0 flex-col overflow-hidden border-r border-border bg-background lg:flex">
-        {isDesktop ? <SidebarContent /> : null}
-      </aside>
-    </>
+    <aside className="relative z-40 hidden h-full w-[264px] shrink-0 flex-col overflow-hidden border-r border-border bg-background lg:flex">
+      <SidebarContent />
+    </aside>
   );
 }

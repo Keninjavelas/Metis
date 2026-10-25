@@ -79,20 +79,20 @@ export default function UserManagementPage() {
         />
 
         {isError && (
-          <div className="border-l-2 border-primary bg-primary/[0.06] p-4 text-sm text-primary">
+          <div className="rounded-2xl border border-primary/20 bg-primary/[0.05] p-4 text-sm text-primary">
             {(error as Error)?.message || "Could not load organization members."}
           </div>
         )}
 
-        <div className="flex flex-wrap items-center gap-4 border-y border-border py-3">
-          <div className="relative max-w-sm flex-1">
-            <Search className="absolute left-0 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-secondary/50" />
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="relative w-full max-w-sm">
+            <Search className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-secondary/50" />
             <input
               value={search}
               onChange={(event) => setSearch(event.target.value)}
               placeholder="Search by name, email, or role…"
               aria-label="Search members"
-              className="h-9 w-full border-b border-border bg-transparent pl-6 pr-3 text-xs text-foreground outline-none transition-colors placeholder:text-secondary/40 focus:border-primary"
+              className="h-10 w-full rounded-full border border-border bg-surface pl-10 pr-4 text-sm text-foreground shadow-xs outline-none transition-all placeholder:text-secondary/45 focus:border-primary/60 focus:ring-4 focus:ring-primary/10"
             />
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -105,55 +105,90 @@ export default function UserManagementPage() {
         </div>
 
         <Reveal>
-          <section className="border border-border">
-            <div className="overflow-x-auto">
+          <section className="overflow-hidden rounded-2xl border border-border bg-surface shadow-card">
+            <ul className="divide-y divide-border md:hidden">
+              {filtered.length === 0 ? (
+                <li className="px-4 py-14 text-center">
+                  <span className="text-[11px] font-medium uppercase tracking-[0.14em] text-secondary/60">
+                    {search ? "No results" : "00 / Empty roster"}
+                  </span>
+                  <p className="mt-2 font-display text-xl text-foreground">
+                    {search ? "No members match your search." : "No members in this organization."}
+                  </p>
+                </li>
+              ) : (
+                filtered.map((member) => (
+                  <li key={member.id} className="flex items-start gap-3 p-4">
+                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary/10 font-mono text-[11px] font-medium text-primary">
+                      {member.full_name.charAt(0).toUpperCase()}
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-[13px] font-medium text-foreground">{member.full_name}</p>
+                      <p className="truncate text-[11px] text-secondary">{member.email}</p>
+                      <div className="mt-2.5 flex flex-wrap items-center gap-2">
+                        <span className={cn("tag", member.role === "admin" ? "tag-accent" : "")}>{member.role}</span>
+                        <span className="text-[11px] text-secondary/80">
+                          Joined{" "}
+                          {new Date(member.created_at).toLocaleDateString(undefined, {
+                            year: "numeric",
+                            month: "short",
+                            day: "numeric",
+                          })}
+                        </span>
+                      </div>
+                    </div>
+                  </li>
+                ))
+              )}
+            </ul>
+            <div className="hidden overflow-x-auto md:block">
               <table className="w-full text-left text-sm">
                 <thead>
-                  <tr className="border-b border-border">
-                    <th className="px-4 py-3 font-mono text-[9px] font-normal uppercase tracking-[0.18em] text-secondary">Member</th>
-                    <th className="px-4 py-3 font-mono text-[9px] font-normal uppercase tracking-[0.18em] text-secondary">Role</th>
-                    <th className="hidden px-4 py-3 font-mono text-[9px] font-normal uppercase tracking-[0.18em] text-secondary md:table-cell">Organization</th>
-                    <th className="px-4 py-3 font-mono text-[9px] font-normal uppercase tracking-[0.18em] text-secondary">Joined</th>
+                  <tr className="border-b border-border bg-background/60">
+                    <th className="px-5 py-3.5 text-[11px] font-medium uppercase tracking-[0.12em] text-secondary">Member</th>
+                    <th className="px-5 py-3.5 text-[11px] font-medium uppercase tracking-[0.12em] text-secondary">Role</th>
+                    <th className="hidden px-5 py-3.5 text-[11px] font-medium uppercase tracking-[0.12em] text-secondary md:table-cell">Organization</th>
+                    <th className="px-5 py-3.5 text-[11px] font-medium uppercase tracking-[0.12em] text-secondary">Joined</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border">
                   {filtered.length === 0 ? (
                     <tr>
                       <td colSpan={4} className="px-4 py-14 text-center">
-                        <span className="font-mono text-2xs uppercase tracking-[0.2em] text-secondary/50">
+                        <span className="text-[11px] font-medium uppercase tracking-[0.14em] text-secondary/60">
                           {search ? "No results" : "00 / Empty roster"}
                         </span>
-                        <p className="mt-2 font-display text-lg text-foreground">
+                        <p className="mt-2 font-display text-xl text-foreground">
                           {search ? "No members match your search." : "No members in this organization."}
                         </p>
                       </td>
                     </tr>
                   ) : (
                     filtered.map((member) => (
-                      <tr key={member.id} className="transition-colors hover:bg-surface/40">
-                        <td className="px-4 py-4">
+                      <tr key={member.id} className="transition-colors hover:bg-background/70">
+                        <td className="px-5 py-4">
                           <div className="flex items-center gap-3">
-                            <span className="flex h-9 w-9 shrink-0 items-center justify-center border border-border font-mono text-[11px] text-primary">
+                            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary/10 font-mono text-[11px] font-medium text-primary">
                               {member.full_name.charAt(0).toUpperCase()}
                             </span>
                             <div className="min-w-0">
                               <p className="truncate font-medium text-foreground">{member.full_name}</p>
-                              <p className="truncate font-mono text-[10px] text-secondary">{member.email}</p>
+                              <p className="truncate text-xs text-secondary">{member.email}</p>
                             </div>
                           </div>
                         </td>
-                        <td className="px-4 py-4">
+                        <td className="px-5 py-4">
                           <div className="space-y-1">
                             <span className={cn("tag", member.role === "admin" ? "tag-accent" : "")}>{member.role}</span>
-                            <p className="max-w-xs text-[11px] leading-relaxed text-secondary">
+                            <p className="max-w-xs text-xs leading-relaxed text-secondary">
                               {ROLE_DESCRIPTIONS[member.role] ?? "Organization member."}
                             </p>
                           </div>
                         </td>
-                        <td className="hidden px-4 py-4 font-mono text-[10px] uppercase tracking-[0.12em] text-secondary md:table-cell">
+                        <td className="hidden px-5 py-4 text-xs text-secondary md:table-cell">
                           {organization?.name}
                         </td>
-                        <td className="px-4 py-4 font-mono text-[10px] uppercase tracking-[0.12em] text-secondary">
+                        <td className="px-5 py-4 text-xs text-secondary">
                           {new Date(member.created_at).toLocaleDateString(undefined, {
                             year: "numeric",
                             month: "short",
@@ -169,10 +204,12 @@ export default function UserManagementPage() {
           </section>
         </Reveal>
 
-        <section className="grid gap-px border border-border bg-border md:grid-cols-2">
-          <div className="bg-background p-6">
-            <div className="flex items-center gap-2 text-primary">
-              <KeyRound className="h-4 w-4" />
+        <section className="grid gap-4 md:grid-cols-2">
+          <div className="rounded-2xl border border-border bg-surface p-6 shadow-card">
+            <div className="flex items-center gap-2.5 text-primary">
+              <span className="flex h-8 w-8 items-center justify-center rounded-full bg-primary/10">
+                <KeyRound className="h-4 w-4" />
+              </span>
               <p className="eyebrow">02 / Access control</p>
             </div>
             <h2 className="mt-3 font-display text-xl text-foreground">Enforced, not just hidden</h2>
@@ -180,14 +217,16 @@ export default function UserManagementPage() {
               Requests are authorized with organization-scoped JWT sessions. Admin-only actions such as member
               management, provider removal, and benchmark runs are enforced by the API, not just hidden in the UI.
             </p>
-            <Link href="/settings/team" className="link-arrow mt-4 font-mono text-[10px] uppercase tracking-[0.18em]">
-              Manage members and roles <ArrowUpRight className="h-3 w-3" />
+            <Link href="/settings/team" className="link-arrow mt-4 text-xs font-semibold text-primary">
+              Manage members and roles <ArrowUpRight className="h-3.5 w-3.5" />
             </Link>
           </div>
 
-          <div className="bg-background p-6">
-            <div className="flex items-center gap-2 text-primary">
-              <Users className="h-4 w-4" />
+          <div className="rounded-2xl border border-border bg-surface p-6 shadow-card">
+            <div className="flex items-center gap-2.5 text-primary">
+              <span className="flex h-8 w-8 items-center justify-center rounded-full bg-primary/10">
+                <Users className="h-4 w-4" />
+              </span>
               <p className="eyebrow">03 / Seats</p>
             </div>
             <h2 className="mt-3 font-display text-xl text-foreground">Planned seats</h2>
@@ -195,8 +234,8 @@ export default function UserManagementPage() {
               Seat limits depend on your subscription tier. The team page shows the enforced limit reported by the
               API for this organization.
             </p>
-            <Link href="/pricing" className="link-arrow mt-4 font-mono text-[10px] uppercase tracking-[0.18em]">
-              Compare plans <ArrowUpRight className="h-3 w-3" />
+            <Link href="/pricing" className="link-arrow mt-4 text-xs font-semibold text-primary">
+              Compare plans <ArrowUpRight className="h-3.5 w-3.5" />
             </Link>
           </div>
         </section>

@@ -2,9 +2,13 @@
   "name": "metis-vscode",
   "displayName": "Metis — AI Architecture Assistant",
   "description": "Generate cloud architectures, Terraform, ADRs, and cost models from a plain-text brief directly inside VS Code.",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "publisher": "metis-ai",
   "icon": "images/icon.png",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Keninjavelas/Metis.git"
+  },
   "engines": {
     "vscode": "^1.85.0"
   },
@@ -37,6 +41,11 @@
           "type": "string",
           "default": "http://localhost:8000",
           "description": "Base URL of the Metis API backend."
+        },
+        "metis.dashboardUrl": {
+          "type": "string",
+          "default": "http://localhost:3000",
+          "description": "Base URL of the Metis web dashboard."
         },
         "metis.apiToken": {
           "type": "string",

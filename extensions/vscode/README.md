@@ -19,14 +19,37 @@ The Metis VS Code Extension lets you trigger architecture generation, view cost 
 | Setting | Default | Description |
 |---|---|---|
 | `metis.apiBaseUrl` | `http://localhost:8000` | Metis API backend URL |
-| `metis.apiToken` | *(empty)* | Bearer token (from Settings → Providers) |
+| `metis.dashboardUrl` | `http://localhost:3000` | Metis web dashboard URL |
+| `metis.apiToken` | *(empty)* | Bearer token from a signed-in Metis session |
 | `metis.defaultProvider` | `aws` | Default cloud provider |
-| `metis.openDashboardOnComplete` | `true` | Auto-open dashboard on workflow completion |
+| `metis.openDashboardOnComplete` | `true` | Open the project after a workflow completes |
+
+### Production
+
+```json
+{
+  "metis.apiBaseUrl": "https://metis-72f9.onrender.com",
+  "metis.dashboardUrl": "https://web-five-silk-59.vercel.app"
+}
+```
+
+The API sleeps on the free tier; the first request can take up to a minute.
 
 ## Packaging
 
 ```bash
+npm install
 npm run package
 ```
 
 This produces a `.vsix` file you can install via `Extensions: Install from VSIX…` in VS Code.
+
+## Publishing
+
+```bash
+vsce login metis-ai
+vsce publish
+```
+
+Publishing requires a Personal Access Token for the `metis-ai` publisher with
+Marketplace manage rights. Never commit the token.

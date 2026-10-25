@@ -38,6 +38,7 @@ node_modules/
 .next/
 .vercel/
 out/
+*.vsix
 
 # IDE / editor
 .idea/

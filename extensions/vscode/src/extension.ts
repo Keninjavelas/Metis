@@ -20,6 +20,7 @@ function getConfig() {
   const cfg = vscode.workspace.getConfiguration("metis");
   return {
     apiBaseUrl: (cfg.get<string>("apiBaseUrl") ?? "http://localhost:8000").replace(/\/$/, ""),
+    dashboardUrl: (cfg.get<string>("dashboardUrl") ?? "http://localhost:3000").replace(/\/$/, ""),
     apiToken: cfg.get<string>("apiToken") ?? "",
     defaultProvider: cfg.get<string>("defaultProvider") ?? "aws",
     openDashboardOnComplete: cfg.get<boolean>("openDashboardOnComplete") ?? true,
@@ -28,14 +29,13 @@ function getConfig() {
 
 async function apiFetch<T>(path: string, options: RequestInit = {}): Promise<T> {
   const { apiBaseUrl, apiToken } = getConfig();
-  const response = await fetch(`${apiBaseUrl}${path}`, {
-    ...options,
-    headers: {
-      "Content-Type": "application/json",
-      ...(apiToken ? { Authorization: `Bearer ${apiToken}` } : {}),
-      ...(options.headers ?? {}),
-    },
-  });
+  const isFormData = typeof FormData !== "undefined" && options.body instanceof FormData;
+  const headers: Record<string, string> = {
+    ...(isFormData ? {} : { "Content-Type": "application/json" }),
+    ...(apiToken ? { Authorization: `Bearer ${apiToken}` } : {}),
+    ...((options.headers as Record<string, string> | undefined) ?? {}),
+  };
+  const response = await fetch(`${apiBaseUrl}${path}`, { ...options, headers });
   if (!response.ok) {
     const text = await response.text().catch(() => response.statusText);
     throw new Error(`Metis API ${response.status}: ${text}`);
@@ -44,19 +44,18 @@ async function apiFetch<T>(path: string, options: RequestInit = {}): Promise<T> 
 }
 
 async function buildFromBrief(brief: string, provider: string): Promise<{ project_id: string; run_id: string }> {
-  const project = await apiFetch<Project>("/projects", {
-    method: "POST",
-    body: JSON.stringify({
-      name: brief.slice(0, 80),
-      requirements_text: brief,
-      frameworks: [],
-      target_provider: provider,
-    }),
-  });
+  // POST /projects is multipart/form-data, not JSON.
+  const form = new FormData();
+  form.append("name", brief.slice(0, 80));
+  form.append("description", "Created from the Metis VS Code extension.");
+  form.append("requirements_text", brief);
+  form.append("frameworks", "");
+
+  const project = await apiFetch<Project>("/projects", { method: "POST", body: form });
 
   const run = await apiFetch<WorkflowRun>("/workflow-runs", {
     method: "POST",
-    body: JSON.stringify({ project_id: project.id }),
+    body: JSON.stringify({ project_id: project.id, provider }),
   });
 
   return { project_id: project.id, run_id: run.id };
@@ -100,7 +99,7 @@ export function activate(context: vscode.ExtensionContext) {
       return;
     }
 
-    const { defaultProvider, openDashboardOnComplete, apiBaseUrl } = getConfig();
+    const { defaultProvider, openDashboardOnComplete, dashboardUrl } = getConfig();
 
     await vscode.window.withProgress(
       {
@@ -137,20 +136,20 @@ export function activate(context: vscode.ExtensionContext) {
 
         progress.report({ message: "Complete!", increment: 100 });
 
-        const dashboardUrl = `${apiBaseUrl.replace(":8000", ":3000")}/projects/${runResult.project_id}`;
+        const projectUrl = `${dashboardUrl}/projects/${runResult.project_id}`;
         const score = finalRun.health_score != null ? ` — Health Score: ${finalRun.health_score}/100` : "";
         const cost = finalRun.estimated_monthly_cost != null
           ? ` | Est. cost: $${finalRun.estimated_monthly_cost.toFixed(2)}/mo`
           : "";
 
         const action = await vscode.window.showInformationMessage(
-          `✅ Metis workflow complete${score}${cost}`,
+          `Metis workflow complete${score}${cost}`,
           "Open Dashboard",
           "Dismiss"
         );
 
-        if (action === "Open Dashboard" || openDashboardOnComplete) {
-          vscode.env.openExternal(vscode.Uri.parse(dashboardUrl));
+        if (action === "Open Dashboard" || (action === undefined && openDashboardOnComplete)) {
+          vscode.env.openExternal(vscode.Uri.parse(projectUrl));
         }
       }
     );
@@ -158,8 +157,7 @@ export function activate(context: vscode.ExtensionContext) {
 
   // ── Command: Open Project in Dashboard ─────────────────────────────────────
   const openCmd = vscode.commands.registerCommand("metis.openProject", async () => {
-    const { apiBaseUrl } = getConfig();
-    const dashboardUrl = apiBaseUrl.replace(":8000", ":3000");
+    const { dashboardUrl } = getConfig();
     vscode.env.openExternal(vscode.Uri.parse(dashboardUrl));
   });
 

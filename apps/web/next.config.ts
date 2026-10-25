@@ -15,6 +15,9 @@ const apiWsOrigin = websocketOrigin(apiBaseUrl);
 
 const nextConfig: NextConfig = {
   output: "standalone",
+  experimental: {
+    inlineCss: true,
+  },
   async headers() {
     return [
       {

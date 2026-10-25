@@ -10,18 +10,18 @@ import {
   AlertTriangle,
   CheckCircle2,
   ChevronRight,
-  Database,
   Loader2,
   MessageSquare,
   Play,
   RefreshCw,
+  Sparkles,
   Zap,
 } from "lucide-react";
 import { Button } from "@/components/ui";
-import { MetisCopilot, type GuideQuickAction, type GuideRequest } from "@/components/metis-copilot";
+import type { GuideQuickAction, GuideRequest } from "@/components/metis-copilot";
 import { OutputEvidence } from "@/components/output-evidence";
-import { StreamingConsole } from "@/components/StreamingConsole";
 import { WorkflowProgress, WorkspaceSkeleton } from "@/components/workflow-progress";
+import { asArray, Card, DetailRow, EmptyState, getOutput } from "@/components/workspace-primitives";
 import { useTheme } from "@/lib/theme-context";
 import { useMetisStore } from "@/lib/store";
 import { cn } from "@/lib/utils";
@@ -29,24 +29,24 @@ import { getProject } from "@/lib/api/projects";
 import { getWorkflowRun, startWorkflow } from "@/lib/api/workflows";
 import type { WorkflowRun } from "@/lib/api/workflows";
 
-const ArchitectureCanvasLoader = dynamic(
-  () => import("@/components/ArchitectureCanvasLoader").then((mod) => mod.ArchitectureCanvasLoader),
-  { ssr: false, loading: () => <LoadingPanel className="h-full" label="Loading service topology" /> }
+const MetisCopilot = dynamic(
+  () => import("@/components/metis-copilot").then((mod) => mod.MetisCopilot),
+  { ssr: false }
+);
+
+const StreamingConsole = dynamic(
+  () => import("@/components/StreamingConsole").then((mod) => mod.StreamingConsole),
+  { ssr: false }
+);
+
+const WorkspaceTabView = dynamic(
+  () => import("@/components/workspace-tab-views").then((mod) => mod.WorkspaceTabView),
+  { ssr: false, loading: () => <WorkspaceSkeleton /> }
 );
 
 const ArtifactCenter = dynamic(
   () => import("@/components/artifact-center").then((mod) => mod.ArtifactCenter),
   { ssr: false, loading: () => <LoadingPanel className="min-h-[320px]" label="Loading artifacts" /> }
-);
-
-const SecurityRegister = dynamic(
-  () => import("@/components/security-register").then((mod) => mod.SecurityRegister),
-  { ssr: false, loading: () => <LoadingPanel className="min-h-[180px]" label="Loading security register" /> }
-);
-
-const ComplianceReport = dynamic(
-  () => import("@/components/security-register").then((mod) => mod.ComplianceReport),
-  { ssr: false, loading: () => <LoadingPanel className="min-h-[180px]" label="Loading compliance report" /> }
 );
 
 const TABS = [
@@ -60,14 +60,6 @@ const TABS = [
   { id: "decisions", label: "ADRs" },
   { id: "artifacts", label: "Artifacts" },
 ];
-
-function getOutput(run: WorkflowRun | undefined, agentName: string): any {
-  return run?.agent_outputs?.find((output) => output.agent_name === agentName)?.json_output ?? null;
-}
-
-function asArray<T = any>(value: unknown): T[] {
-  return Array.isArray(value) ? (value as T[]) : [];
-}
 
 function formatDate(value?: string | null): string {
   if (!value) return "—";
@@ -113,6 +105,7 @@ export default function ProjectWorkspace() {
 
   const [guideRequest, setGuideRequest] = useState<GuideRequest | null>(null);
   const [guideOpen, setGuideOpen] = useState(false);
+  const [copilotMounted, setCopilotMounted] = useState(false);
   // A hackathon link opens straight onto a completed seed run; replay it so the
   // streamed console is visible without the visitor having to start a pipeline.
   const [currentRunId, setCurrentRunId] = useState<string | null>(
@@ -122,6 +115,7 @@ export default function ProjectWorkspace() {
   const [replayNonce, setReplayNonce] = useState(0);
   const [currentStage, setCurrentStage] = useState<string | null>(null);
   const [pipelineError, setPipelineError] = useState<string | null>(null);
+  const [detailsReady, setDetailsReady] = useState(false);
 
   useEffect(() => {
     if (!authLoading && !user) router.replace("/login");
@@ -145,6 +139,24 @@ export default function ProjectWorkspace() {
     enabled: !!effectiveRunId,
   });
 
+  // Paint the workspace header first, then mount the tab tree on the next
+  // frame so the heading is not blocked behind the full workspace render.
+  useEffect(() => {
+    if (!project || detailsReady) return;
+    let cancelled = false;
+    let inner = 0;
+    const outer = window.requestAnimationFrame(() => {
+      inner = window.requestAnimationFrame(() => {
+        if (!cancelled) setDetailsReady(true);
+      });
+    });
+    return () => {
+      cancelled = true;
+      window.cancelAnimationFrame(outer);
+      window.cancelAnimationFrame(inner);
+    };
+  }, [project, detailsReady]);
+
   const guideQuickActions = useMemo(
     () => buildGuideQuickActions(activeTab, project?.name ?? ""),
     [activeTab, project?.name]
@@ -156,8 +168,13 @@ export default function ProjectWorkspace() {
     router.push(`${pathname}?${nextParams.toString()}`);
   };
 
-  const triggerGuideExplain = (topic: string, prompt: string) => {
+  const openGuide = () => {
+    setCopilotMounted(true);
     setGuideOpen(true);
+  };
+
+  const triggerGuideExplain = (topic: string, prompt: string) => {
+    openGuide();
     setGuideRequest({ mode: "contextual", topic, prompt, nonce: Date.now() });
   };
 
@@ -274,7 +291,11 @@ export default function ProjectWorkspace() {
             <div className="flex flex-wrap items-center gap-2">
               {!isPresentationMode && (
                 <>
-                  <Button size="sm" variant="outline" onClick={() => setGuideOpen((open) => !open)}>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => (guideOpen ? setGuideOpen(false) : openGuide())}
+                  >
                     <MessageSquare className="mr-1.5 h-3.5 w-3.5" />
                     Ask Metis
                   </Button>
@@ -379,6 +400,8 @@ export default function ProjectWorkspace() {
             </div>
           )}
 
+          {detailsReady ? (
+            <>
           {!isPresentationMode && (
             <WorkflowProgress
               run={run}
@@ -429,20 +452,40 @@ export default function ProjectWorkspace() {
               onRunPipeline={handleRunPipeline}
             />
           )}
+            </>
+          ) : (
+            <div className="min-h-[420px]" aria-hidden />
+          )}
         </div>
       </div>
 
       {!isPresentationMode && (
-        <MetisCopilot
-          projectId={projectId}
-          projectName={project.name}
-          runId={effectiveRunId ?? undefined}
-          activeTab={activeTab}
-          quickActions={guideQuickActions}
-          open={guideOpen}
-          onOpenChange={setGuideOpen}
-          request={guideRequest}
-        />
+        <>
+          {!copilotMounted && (
+            <button
+              type="button"
+              onClick={openGuide}
+              className="fixed bottom-5 right-5 z-[100] inline-flex items-center gap-2 rounded-full border border-border bg-surface px-4 py-2.5 text-[12px] font-medium text-foreground shadow-card transition-all hover:-translate-y-0.5 hover:border-primary/40 hover:text-primary"
+            >
+              <span className="flex h-6 w-6 items-center justify-center rounded-full bg-primary/10 text-primary">
+                <Sparkles className="h-3.5 w-3.5" />
+              </span>
+              Ask Metis
+            </button>
+          )}
+          {copilotMounted && (
+            <MetisCopilot
+              projectId={projectId}
+              projectName={project.name}
+              runId={effectiveRunId ?? undefined}
+              activeTab={activeTab}
+              quickActions={guideQuickActions}
+              open={guideOpen}
+              onOpenChange={setGuideOpen}
+              request={guideRequest}
+            />
+          )}
+        </>
       )}
     </div>
   );
@@ -550,99 +593,18 @@ function WorkspaceTab({
     return <WorkspaceSkeleton activeStage={currentStage} />;
   }
 
-  const content = (() => {
-    switch (activeTab) {
-      case "requirements":
-        return <RequirementsTab project={project} run={run} />;
-      case "patterns":
-        return <PatternsTab run={run} onExplain={onExplain} />;
-      case "architecture":
-        return <ArchitectureTab run={run} onExplain={onExplain} />;
-      case "risks":
-        return <RisksTab run={run} onExplain={onExplain} />;
-      case "compliance":
-        return <ComplianceTab project={project} run={run} onExplain={onExplain} />;
-      case "cost":
-        return <CostTab run={run} onExplain={onExplain} />;
-      case "decisions":
-        return <DecisionsTab run={run} onExplain={onExplain} />;
-      case "artifacts":
-        return <ArtifactCenter run={run} />;
-      default:
-        return <OverviewTab project={project} run={run} onExplain={onExplain} />;
-    }
-  })();
+  const isOverview = activeTab === "overview" || !TABS.some((tab) => tab.id === activeTab);
+  const content = isOverview ? (
+    <OverviewTab project={project} run={run} onExplain={onExplain} />
+  ) : (
+    <WorkspaceTabView activeTab={activeTab} project={project} run={run} onExplain={onExplain} />
+  );
 
   return (
     <div className="space-y-4">
       <OutputEvidence run={run} agent={requiredAgents?.[0]} />
       {content}
     </div>
-  );
-}
-
-function Card({
-  title,
-  description,
-  action,
-  children,
-  className,
-}: {
-  title: string;
-  description?: string;
-  action?: React.ReactNode;
-  children: React.ReactNode;
-  className?: string;
-}) {
-  return (
-    <section className={cn("overflow-hidden rounded-2xl border border-border bg-surface shadow-card", className)}>
-      <div className="flex items-start justify-between gap-4 border-b border-border px-5 py-4">
-        <div>
-          <h2 className="font-display text-[21px] leading-tight tracking-[-0.015em] text-foreground">
-            {title}
-          </h2>
-          {description && <p className="mt-1 text-[12px] leading-relaxed text-secondary">{description}</p>}
-        </div>
-        {action}
-      </div>
-      <div className="p-5">{children}</div>
-    </section>
-  );
-}
-
-function EmptyState({
-  title,
-  description,
-  action,
-}: {
-  title: string;
-  description: string;
-  action?: React.ReactNode;
-}) {
-  return (
-    <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-border bg-surface/60 px-6 py-16 text-center">
-      <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-primary/10 font-mono text-[10px] font-medium text-primary">
-        00
-      </span>
-      <h3 className="mt-4 font-display text-2xl leading-tight text-foreground">{title}</h3>
-      <p className="mt-2 max-w-md text-[13px] leading-relaxed text-secondary">{description}</p>
-      {action && <div className="mt-5">{action}</div>}
-    </div>
-  );
-}
-
-function StringList({ items, emptyLabel = "None recorded." }: { items: unknown; emptyLabel?: string }) {
-  const list = asArray<string>(items);
-  if (!list.length) return <p className="text-sm text-secondary">{emptyLabel}</p>;
-  return (
-    <ul className="space-y-2">
-      {list.map((item, index) => (
-        <li key={`${index}-${String(item).slice(0, 24)}`} className="flex gap-3 text-[13px] leading-relaxed text-foreground/85">
-          <span className="mt-[7px] h-1.5 w-1.5 shrink-0 rounded-full bg-primary/80" />
-          <span>{item}</span>
-        </li>
-      ))}
-    </ul>
   );
 }
 
@@ -749,343 +711,6 @@ function OverviewTab({
           ))}
         </div>
       </Card>
-    </div>
-  );
-}
-
-function DetailRow({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="flex items-center justify-between gap-4">
-      <dt className="text-xs text-secondary">{label}</dt>
-      <dd className="truncate text-right text-sm font-medium text-foreground">{value}</dd>
-    </div>
-  );
-}
-
-function RequirementsTab({ project, run }: { project: any; run: WorkflowRun }) {
-  const requirements = getOutput(run, "requirements");
-  if (!requirements) {
-    return <EmptyState title="No requirements output" description="Re-run the pipeline to extract requirements from the project brief." />;
-  }
-
-  return (
-    <div className="space-y-5">
-      <div className="grid gap-5 lg:grid-cols-2">
-        <Card title="Functional requirements">
-          <StringList items={requirements.functional_requirements} />
-        </Card>
-        <Card title="Non-functional requirements">
-          <StringList items={requirements.non_functional_requirements} />
-        </Card>
-        <Card title="Constraints">
-          <StringList items={requirements.constraints} />
-        </Card>
-        <Card title="Assumptions">
-          <StringList items={requirements.assumptions} />
-        </Card>
-      </div>
-      <Card title="Stakeholders">
-        <StringList items={requirements.stakeholders} />
-      </Card>
-      <Card title="Source brief" description={project.source_filename ? `Uploaded as ${project.source_filename}` : undefined}>
-        <p className="whitespace-pre-wrap text-sm leading-relaxed text-foreground/85">
-          {project.source_text || "No source brief recorded."}
-        </p>
-      </Card>
-    </div>
-  );
-}
-
-function PatternsTab({ run, onExplain }: { run: WorkflowRun; onExplain: (topic: string, prompt: string) => void }) {
-  const selection = getOutput(run, "pattern_selection");
-  if (!selection) {
-    return <EmptyState title="No patterns output" description="Re-run the pipeline to select architecture patterns for this project." />;
-  }
-
-  return (
-    <div className="space-y-5">
-      <Card
-        title="Selected patterns"
-        description={selection.reasoning}
-        action={
-          <Button size="sm" variant="ghost" onClick={() => onExplain("Pattern Selection", "Why were these patterns chosen?")}>
-            Explain
-          </Button>
-        }
-      >
-        <div className="grid gap-3 sm:grid-cols-2">
-          {asArray(selection.patterns).map((pattern, index) => (
-            <div key={`${pattern.name}-${index}`} className="rounded-xl border border-border bg-surface-elevated p-4">
-              <div className="flex items-baseline justify-between gap-3">
-                <h3 className="font-display text-lg leading-tight text-foreground">{pattern.name}</h3>
-                <span className="font-mono text-[10px] text-secondary">
-                  P{String(index + 1).padStart(2, "0")}
-                </span>
-              </div>
-              <p className="mt-2 text-[12.5px] leading-relaxed text-secondary">{pattern.description}</p>
-              {asArray<string>(pattern.required_components).length > 0 && (
-                <div className="mt-3 flex flex-wrap gap-1.5">
-                  {asArray<string>(pattern.required_components).map((component) => (
-                    <span key={component} className="tag">
-                      {component}
-                    </span>
-                  ))}
-                </div>
-              )}
-            </div>
-          ))}
-          {!asArray(selection.patterns).length && <p className="text-sm text-secondary">No patterns recorded.</p>}
-        </div>
-      </Card>
-    </div>
-  );
-}
-
-function ArchitectureTab({ run, onExplain }: { run: WorkflowRun; onExplain: (topic: string, prompt: string) => void }) {
-  const architecture = getOutput(run, "architecture");
-  if (!architecture) {
-    return <EmptyState title="No architecture output" description="Re-run the pipeline to generate the service topology." />;
-  }
-
-  const architectureArtifact = run.artifacts?.find((artifact) => artifact.file_name === "architecture.json");
-
-  return (
-    <div className="space-y-5">
-      {architectureArtifact && (
-        <Card
-          title="Service topology"
-          description="Drag to rearrange, scroll to zoom, then export to PNG, SVG, PDF, or Draw.io."
-        >
-          <div className="h-[520px]">
-            <ArchitectureCanvasLoader
-              artifactId={architectureArtifact.id}
-              projectId={run.project_id}
-              readOnly={false}
-            />
-          </div>
-        </Card>
-      )}
-
-      <div className="grid gap-3 sm:grid-cols-3">
-        <Fact label="Deployment model" value={architecture.deployment_model || "—"} />
-        <Fact label="Infrastructure" value={architecture.infrastructure_provider || "—"} />
-        <Fact label="Scaling" value={architecture.scaling_strategy || "—"} />
-      </div>
-
-      <Card
-        title="Services"
-        description="Responsibilities generated for this architecture."
-        action={
-          <Button size="sm" variant="ghost" onClick={() => onExplain("Architecture", "Explain this architecture")}>
-            Explain
-          </Button>
-        }
-      >
-        <div className="divide-y divide-border">
-          {asArray(architecture.services).map((service, index) => (
-            <div key={`${service.name}-${index}`} className="flex flex-col gap-1 py-3 first:pt-0 last:pb-0 sm:flex-row sm:items-baseline sm:gap-4">
-              <span className="w-40 shrink-0 font-mono text-2xs uppercase tracking-[0.1em] text-foreground">
-                {service.name}
-              </span>
-              <span className="text-sm leading-relaxed text-secondary">{service.responsibility}</span>
-            </div>
-          ))}
-          {!asArray(architecture.services).length && <p className="text-sm text-secondary">No services recorded.</p>}
-        </div>
-      </Card>
-
-      <div className="grid gap-5 lg:grid-cols-2">
-        <Card title="Datastores">
-          <div className="space-y-3">
-            {asArray(architecture.datastores).map((store, index) => (
-              <div key={`${store.name}-${index}`} className="flex items-start gap-3">
-                <Database className="mt-0.5 h-4 w-4 shrink-0 text-secondary" />
-                <div>
-                  <p className="text-sm font-medium text-foreground">{store.name}</p>
-                  <p className="text-sm text-secondary">{store.purpose}</p>
-                </div>
-              </div>
-            ))}
-            {!asArray(architecture.datastores).length && <p className="text-sm text-secondary">No datastores recorded.</p>}
-          </div>
-        </Card>
-
-        <Card title="APIs">
-          <div className="space-y-3">
-            {asArray(architecture.apis).map((api, index) => (
-              <div key={`${api.name}-${index}`} className="flex items-start justify-between gap-3">
-                <div>
-                  <p className="text-sm font-medium text-foreground">{api.name}</p>
-                  <p className="text-sm text-secondary">{api.description}</p>
-                </div>
-                <span className="tag shrink-0">{api.protocol || "HTTP"}</span>
-              </div>
-            ))}
-            {!asArray(architecture.apis).length && <p className="text-sm text-secondary">No APIs recorded.</p>}
-          </div>
-        </Card>
-      </div>
-    </div>
-  );
-}
-
-function Fact({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="rounded-xl border border-border bg-surface px-4 py-3.5 shadow-xs">
-      <p className="text-[10px] font-medium text-secondary">{label}</p>
-      <p className="mt-1.5 font-display text-xl leading-tight text-foreground">{value}</p>
-    </div>
-  );
-}
-
-function RisksTab({ run, onExplain }: { run: WorkflowRun; onExplain: (topic: string, prompt: string) => void }) {
-  const risks = asArray(getOutput(run, "risks")?.risks);
-  const threats = asArray(run.threat_model?.threat_inventory);
-
-  if (!risks.length && !threats.length) {
-    return <EmptyState title="No risk analysis" description="Re-run the pipeline to generate the risk register and threat model." />;
-  }
-
-  return (
-    <Card
-      title="Security register"
-      description={`${risks.length} risk${risks.length === 1 ? "" : "s"} · ${threats.length} threat${threats.length === 1 ? "" : "s"} · sortable and filterable.`}
-      action={
-        <Button size="sm" variant="ghost" onClick={() => onExplain("Risks", "Explain the top risks")}>
-          Explain
-        </Button>
-      }
-    >
-      <SecurityRegister risks={risks} threats={threats} />
-    </Card>
-  );
-}
-
-function ComplianceTab({
-  project,
-  run,
-  onExplain,
-}: {
-  project: any;
-  run: WorkflowRun;
-  onExplain: (topic: string, prompt: string) => void;
-}) {
-  const frameworks = asArray(getOutput(run, "compliance")?.frameworks);
-  if (!frameworks.length) {
-    return <EmptyState title="No compliance findings" description="Re-run the pipeline to map this architecture to its compliance frameworks." />;
-  }
-
-  return (
-    <Card
-      title="Compliance coverage"
-      description="Generated assessment mapped to SOC 2, ISO 27001, HIPAA, and any additional frameworks in scope."
-      action={
-        <Button size="sm" variant="ghost" onClick={() => onExplain("Compliance", "Explain this compliance finding")}>
-          Explain
-        </Button>
-      }
-    >
-      <ComplianceReport frameworks={frameworks} scope={asArray<string>(project.frameworks)} />
-    </Card>
-  );
-}
-
-function CostTab({ run, onExplain }: { run: WorkflowRun; onExplain: (topic: string, prompt: string) => void }) {
-  const breakdown = run.cost_breakdown && typeof run.cost_breakdown === "object" ? Object.values(run.cost_breakdown) : [];
-  const hasBreakdown = breakdown.length > 0;
-
-  return (
-    <div className="space-y-5">
-      <div className="grid gap-3 sm:grid-cols-3">
-        <Fact label="Estimated monthly" value={run.estimated_monthly_cost != null ? `$${Math.round(run.estimated_monthly_cost).toLocaleString()}` : "—"} />
-        <Fact label="Estimated annual" value={run.estimated_annual_cost != null ? `$${Math.round(run.estimated_annual_cost).toLocaleString()}` : "—"} />
-        <Fact label="Providers modelled" value={hasBreakdown ? String(breakdown.length) : "—"} />
-      </div>
-
-      {hasBreakdown ? (
-        <div className="grid gap-5 lg:grid-cols-2">
-          {breakdown.map((estimate: any, index) => (
-            <Card
-              key={`${estimate.provider}-${index}`}
-              title={estimate.provider || "Cloud provider"}
-              description={estimate.monthly_total != null ? `$${Math.round(estimate.monthly_total).toLocaleString()}/mo` : undefined}
-              action={
-                <Button size="sm" variant="ghost" onClick={() => onExplain("Cost Estimate", "Explain this cost estimate")}>
-                  Explain
-                </Button>
-              }
-            >
-              {estimate.breakdown && (
-                <dl className="space-y-2">
-                  {Object.entries(estimate.breakdown).map(([key, value]) => (
-                    <div key={key} className="flex items-center justify-between text-sm">
-                      <dt className="capitalize text-secondary">{key.replace(/_/g, " ")}</dt>
-                      <dd className="font-medium tabular-nums text-foreground">${Math.round(Number(value) || 0).toLocaleString()}</dd>
-                    </div>
-                  ))}
-                </dl>
-              )}
-              {asArray<string>(estimate.optimization_opportunities).length > 0 && (
-                <div className="mt-4 border-t border-border pt-4">
-                  <h3 className="eyebrow mb-3">Optimizations</h3>
-                  <StringList items={estimate.optimization_opportunities} />
-                </div>
-              )}
-            </Card>
-          ))}
-        </div>
-      ) : (
-        <EmptyState title="No cost breakdown" description="Re-run the pipeline to model infrastructure cost across providers." />
-      )}
-    </div>
-  );
-}
-
-function DecisionsTab({ run, onExplain }: { run: WorkflowRun; onExplain: (topic: string, prompt: string) => void }) {
-  const adrs = asArray(run.adrs);
-  if (!adrs.length) {
-    return <EmptyState title="No decision records" description="Re-run the pipeline to generate architecture decision records." />;
-  }
-
-  return (
-    <div className="space-y-5">
-      {adrs.map((adr, index) => (
-        <Card
-          key={`${adr.decision}-${index}`}
-          title={adr.decision}
-          description={adr.context}
-          action={
-            <Button size="sm" variant="ghost" onClick={() => onExplain("Architecture Decision", "Explain this decision")}>
-              Explain
-            </Button>
-          }
-        >
-          <div className="grid gap-5 sm:grid-cols-2">
-            <div>
-              <h3 className="eyebrow mb-3">Alternatives considered</h3>
-              <StringList items={adr.alternatives_considered} />
-            </div>
-            <div>
-              <h3 className="eyebrow mb-3">Rejected alternatives</h3>
-              <StringList items={adr.rejected_alternatives} emptyLabel="None recorded." />
-            </div>
-            <div>
-              <h3 className="eyebrow mb-3">Pros</h3>
-              <StringList items={adr.pros} />
-            </div>
-            <div>
-              <h3 className="eyebrow mb-3">Cons</h3>
-              <StringList items={adr.cons} />
-            </div>
-          </div>
-          {adr.final_recommendation && (
-            <div className="mt-4 border-l-2 border-primary bg-primary/[0.06] p-4">
-              <p className="font-mono text-[8px] uppercase tracking-[0.18em] text-primary">Final recommendation</p>
-              <p className="mt-1 text-sm leading-relaxed text-foreground/90">{adr.final_recommendation}</p>
-            </div>
-          )}
-        </Card>
-      ))}
     </div>
   );
 }

@@ -35,7 +35,9 @@ function TopRail() {
   const pathname = usePathname();
   const [clock, setClock] = useState("--:--:--");
   const [apiState, setApiState] = useState<"waking" | "online" | "offline">("online");
-  const [isDesktop, setIsDesktop] = useState(true);
+  const [isDesktop, setIsDesktop] = useState(
+    () => typeof window !== "undefined" && window.matchMedia("(min-width: 1024px)").matches
+  );
 
   useEffect(() => {
     return subscribeToApiStatus(setApiState);

@@ -2,9 +2,10 @@
 
 import React, { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { CheckCircle2, ClipboardCopy, Code2, Plus, Puzzle, Search, X } from "lucide-react";
+import { CheckCircle2, ClipboardCopy, Code2, Plus, Search, X } from "lucide-react";
 
-import { Badge, Button, Input, Textarea } from "@/components/ui";
+import { PageHeader, Reveal, SectionHeading } from "@/components/editorial";
+import { Button } from "@/components/ui";
 import { fetchClient } from "@/lib/api/client";
 
 interface PluginItem {
@@ -79,27 +80,27 @@ export default function PluginLibraryPage() {
 
   return (
     <div className="flex-1 overflow-y-auto bg-background custom-scrollbar">
-      <div className="mx-auto max-w-6xl space-y-6 px-5 py-8 lg:px-8">
-        <header className="flex flex-col justify-between gap-4 border-b border-border pb-6 sm:flex-row sm:items-start">
-          <div>
-            <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-secondary">
-              <Puzzle className="h-3.5 w-3.5" />
-              Plugins
-            </p>
-            <h1 className="mt-1 text-2xl font-semibold tracking-tight text-foreground">Plugin library</h1>
-            <p className="mt-2 max-w-2xl text-sm text-secondary">
-              Reference YAML configurations for common architectures. Copy one into your own project, or submit a new
-              configuration for review.
-            </p>
-          </div>
-          <Button onClick={() => setIsSubmitOpen(true)} className="gap-2 self-start rounded-lg">
-            <Plus className="h-4 w-4" />
-            Submit plugin
-          </Button>
-        </header>
+      <div className="mx-auto max-w-6xl space-y-10 px-5 py-10 lg:px-8 lg:py-14">
+        <PageHeader
+          index="01"
+          kicker="Plugins"
+          title={
+            <>
+              Borrow a <em className="text-primary">proven pattern.</em>
+            </>
+          }
+          description="Reference YAML configurations for common architectures. Copy one into your own project, or submit a new configuration for review."
+          meta="Reference library"
+          actions={
+            <Button onClick={() => setIsSubmitOpen(true)} className="gap-2">
+              <Plus className="h-4 w-4" />
+              Submit plugin
+            </Button>
+          }
+        />
 
         {notice && (
-          <div className="flex items-start gap-2 rounded-xl border border-green-500/30 bg-green-500/10 px-4 py-3 text-sm text-green-700 dark:text-green-400">
+          <div className="flex items-start gap-2 border-l-2 border-accent bg-accent/[0.06] px-4 py-3 text-sm text-accent">
             <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
             <p className="flex-1">{notice}</p>
             <button onClick={() => setNotice(null)} aria-label="Dismiss" className="text-current/70 hover:text-current">
@@ -109,95 +110,106 @@ export default function PluginLibraryPage() {
         )}
 
         {copyError && (
-          <div className="rounded-xl border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-900/50 dark:bg-red-950/20 dark:text-red-400">
-            {copyError}
-          </div>
+          <div className="border-l-2 border-primary bg-primary/[0.06] px-4 py-3 text-sm text-primary">{copyError}</div>
         )}
 
-        <div className="relative max-w-sm">
-          <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-secondary/50" />
-          <input
-            type="text"
-            placeholder="Search by name, category, or description"
-            value={searchQuery}
-            onChange={(event) => setSearchQuery(event.target.value)}
-            className="w-full rounded-lg border border-border bg-surface py-2 pl-9 pr-4 text-sm text-foreground outline-none placeholder:text-secondary/50 focus:border-primary"
-          />
+        <div className="flex flex-wrap items-end justify-between gap-4 border-y border-border py-3">
+          <div className="relative max-w-sm flex-1">
+            <Search className="absolute left-0 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-secondary/50" />
+            <input
+              type="text"
+              placeholder="Search by name, category, or description"
+              value={searchQuery}
+              onChange={(event) => setSearchQuery(event.target.value)}
+              aria-label="Search plugins"
+              className="w-full border-b border-border bg-transparent py-2 pl-6 pr-4 text-xs text-foreground outline-none transition-colors placeholder:text-secondary/50 focus:border-primary"
+            />
+          </div>
+          <span className="font-mono text-2xs uppercase tracking-[0.18em] text-secondary/60">
+            {plugins.length} record{plugins.length === 1 ? "" : "s"}
+          </span>
         </div>
 
         {isLoading ? (
-          <p className="text-sm text-secondary">Loading plugins…</p>
+          <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-secondary">Loading plugins…</p>
         ) : isError ? (
-          <div className="rounded-xl border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-900/50 dark:bg-red-950/20 dark:text-red-400">
+          <div className="border-l-2 border-primary bg-primary/[0.06] px-4 py-3 text-sm text-primary">
             Plugins could not be loaded. Check the API connection and try again.
           </div>
         ) : plugins.length === 0 ? (
-          <div className="rounded-xl border border-border bg-surface px-5 py-10 text-center">
-            <p className="text-sm font-medium text-foreground">No plugins match this search.</p>
+          <div className="border border-dashed border-border px-5 py-16 text-center">
+            <span className="font-mono text-2xs uppercase tracking-[0.2em] text-secondary/50">00 / No records</span>
+            <p className="mt-2 font-display text-xl text-foreground">No plugins match this search.</p>
             <p className="mt-1 text-sm text-secondary">Try a different term, or submit the first one.</p>
           </div>
         ) : (
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
-            {plugins.map((plugin) => (
-              <div key={plugin.id} className="flex flex-col justify-between rounded-xl border border-border bg-surface p-5">
-                <div className="space-y-2">
-                  <div className="flex items-center justify-between gap-2">
-                    <Badge tone="primary">{plugin.category}</Badge>
-                    <span className="text-[11px] text-secondary">{plugin.download_count} copies</span>
+          <div className="grid grid-cols-1 items-stretch gap-4 [&>div]:h-full md:grid-cols-2 lg:grid-cols-3">
+            {plugins.map((plugin, index) => (
+              <Reveal key={plugin.id} delay={Math.min(index * 0.03, 0.2)} className="h-full">
+                <div className="group flex h-full flex-col justify-between border border-border bg-background p-5 transition-colors hover:bg-surface/40">
+                  <div className="space-y-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="tag">{plugin.category}</span>
+                      <span className="font-mono text-[9px] uppercase tracking-[0.14em] text-secondary/60">
+                        {plugin.download_count} copies
+                      </span>
+                    </div>
+                    <h2 className="font-display text-xl leading-tight text-foreground">{plugin.name}</h2>
+                    <p className="line-clamp-3 text-sm leading-relaxed text-secondary">{plugin.description}</p>
                   </div>
-                  <h2 className="text-sm font-semibold text-foreground">{plugin.name}</h2>
-                  <p className="line-clamp-3 text-sm text-secondary">{plugin.description}</p>
-                </div>
 
-                <div className="mt-4 flex items-center justify-between gap-2 border-t border-border pt-3">
-                  <span className="truncate text-xs text-secondary">By {plugin.author}</span>
-                  <div className="flex shrink-0 items-center gap-2">
-                    <button
-                      onClick={() => setPreviewPlugin(plugin)}
-                      className="inline-flex items-center gap-1 rounded-lg border border-border px-2.5 py-1.5 text-xs font-medium text-secondary transition-colors hover:bg-secondary/5 hover:text-foreground"
-                    >
-                      <Code2 className="h-3.5 w-3.5" />
-                      View
-                    </button>
-                    <button
-                      onClick={() => copyMutation.mutate(plugin)}
-                      disabled={copyMutation.isPending && copyMutation.variables?.id === plugin.id}
-                      className="inline-flex items-center gap-1 rounded-lg border border-primary/20 bg-primary/10 px-2.5 py-1.5 text-xs font-medium text-primary transition-colors hover:bg-primary/20 disabled:opacity-60"
-                    >
-                      <ClipboardCopy className="h-3.5 w-3.5" />
-                      Copy YAML
-                    </button>
+                  <div className="mt-5 flex items-center justify-between gap-2 border-t border-border pt-3">
+                    <span className="truncate font-mono text-[9px] uppercase tracking-[0.14em] text-secondary">
+                      By {plugin.author}
+                    </span>
+                    <div className="flex shrink-0 items-center gap-2">
+                      <button
+                        onClick={() => setPreviewPlugin(plugin)}
+                        className="inline-flex items-center gap-1 border border-border px-2.5 py-1.5 font-mono text-[9px] uppercase tracking-[0.14em] text-secondary transition-colors hover:border-foreground/40 hover:text-foreground"
+                      >
+                        <Code2 className="h-3 w-3" />
+                        View
+                      </button>
+                      <button
+                        onClick={() => copyMutation.mutate(plugin)}
+                        disabled={copyMutation.isPending && copyMutation.variables?.id === plugin.id}
+                        className="inline-flex items-center gap-1 border border-primary/30 bg-primary/[0.06] px-2.5 py-1.5 font-mono text-[9px] uppercase tracking-[0.14em] text-primary transition-colors hover:bg-primary/10 disabled:opacity-60"
+                      >
+                        <ClipboardCopy className="h-3 w-3" />
+                        Copy YAML
+                      </button>
+                    </div>
                   </div>
                 </div>
-              </div>
+              </Reveal>
             ))}
           </div>
         )}
       </div>
 
       {previewPlugin && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm">
-          <div className="relative w-full max-w-2xl space-y-4 rounded-xl border border-border bg-surface p-5 shadow-2xl">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4">
+          <div className="relative w-full max-w-2xl space-y-4 border border-border bg-background p-6 shadow-plate">
             <button
               onClick={() => setPreviewPlugin(null)}
-              className="absolute right-3 top-3 rounded-lg p-1 text-secondary hover:bg-secondary/10 hover:text-foreground"
+              className="absolute right-4 top-4 p-1 text-secondary transition-colors hover:text-foreground"
               aria-label="Close preview"
             >
               <X className="h-5 w-5" />
             </button>
-            <div className="space-y-1 pr-8">
-              <Badge tone="primary">{previewPlugin.category}</Badge>
-              <h3 className="text-base font-semibold text-foreground">{previewPlugin.name}</h3>
+            <div className="space-y-2 border-b border-border pb-4 pr-8">
+              <span className="tag">{previewPlugin.category}</span>
+              <h3 className="font-display text-2xl text-foreground">{previewPlugin.name}</h3>
               <p className="text-sm text-secondary">{previewPlugin.description}</p>
             </div>
-            <pre className="custom-scrollbar max-h-80 overflow-x-auto rounded-lg border border-border bg-slate-950 p-4 font-mono text-xs text-green-400">
+            <pre className="custom-scrollbar max-h-80 overflow-x-auto border border-[#2e2a25] bg-[#0d0c0b] p-4 font-mono text-[11px] leading-relaxed text-[#8fb8a6]">
               {previewPlugin.yaml_config}
             </pre>
             <div className="flex justify-end gap-2">
-              <Button variant="outline" onClick={() => setPreviewPlugin(null)} className="rounded-lg">
+              <Button variant="outline" onClick={() => setPreviewPlugin(null)}>
                 Close
               </Button>
-              <Button onClick={() => copyMutation.mutate(previewPlugin)} className="gap-2 rounded-lg">
+              <Button onClick={() => copyMutation.mutate(previewPlugin)} className="gap-2">
                 <ClipboardCopy className="h-4 w-4" />
                 Copy YAML
               </Button>
@@ -207,17 +219,18 @@ export default function PluginLibraryPage() {
       )}
 
       {isSubmitOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm">
-          <div className="relative w-full max-w-lg space-y-4 rounded-xl border border-border bg-surface p-5 shadow-2xl">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4">
+          <div className="relative w-full max-w-lg space-y-5 border border-border bg-background p-6 shadow-plate">
             <button
               onClick={() => setIsSubmitOpen(false)}
-              className="absolute right-3 top-3 rounded-lg p-1 text-secondary hover:bg-secondary/10 hover:text-foreground"
+              className="absolute right-4 top-4 p-1 text-secondary transition-colors hover:text-foreground"
               aria-label="Close submission form"
             >
               <X className="h-5 w-5" />
             </button>
-            <div className="space-y-1 pr-8">
-              <h3 className="text-base font-semibold text-foreground">Submit a plugin</h3>
+            <div className="space-y-1 border-b border-border pb-4 pr-8">
+              <span className="eyebrow">Contribution / 001</span>
+              <h3 className="mt-2 font-display text-2xl text-foreground">Submit a plugin</h3>
               <p className="text-sm text-secondary">New plugins are reviewed by an admin before they appear in the library.</p>
             </div>
 
@@ -226,73 +239,75 @@ export default function PluginLibraryPage() {
                 event.preventDefault();
                 submitMutation.mutate();
               }}
-              className="space-y-3"
+              className="space-y-4"
             >
-              <div className="space-y-1">
-                <label htmlFor="plugin-name" className="text-xs font-medium text-secondary">
-                  Name
-                </label>
-                <Input
-                  id="plugin-name"
-                  required
-                  value={formName}
-                  onChange={(event) => setFormName(event.target.value)}
-                  className="rounded-lg py-2 text-sm"
-                />
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div className="space-y-2">
+                  <label htmlFor="plugin-name" className="field-label">
+                    Name
+                  </label>
+                  <input
+                    id="plugin-name"
+                    required
+                    value={formName}
+                    onChange={(event) => setFormName(event.target.value)}
+                    className="input-line"
+                  />
+                </div>
+
+                <div className="space-y-2">
+                  <label htmlFor="plugin-category" className="field-label">
+                    Category
+                  </label>
+                  <input
+                    id="plugin-category"
+                    value={formCategory}
+                    onChange={(event) => setFormCategory(event.target.value)}
+                    className="input-line"
+                  />
+                </div>
               </div>
 
-              <div className="space-y-1">
-                <label htmlFor="plugin-category" className="text-xs font-medium text-secondary">
-                  Category
-                </label>
-                <Input
-                  id="plugin-category"
-                  value={formCategory}
-                  onChange={(event) => setFormCategory(event.target.value)}
-                  className="rounded-lg py-2 text-sm"
-                />
-              </div>
-
-              <div className="space-y-1">
-                <label htmlFor="plugin-description" className="text-xs font-medium text-secondary">
+              <div className="space-y-2">
+                <label htmlFor="plugin-description" className="field-label">
                   Description
                 </label>
-                <Textarea
+                <textarea
                   id="plugin-description"
                   rows={3}
                   value={formDescription}
                   onChange={(event) => setFormDescription(event.target.value)}
-                  className="rounded-lg py-2 text-sm"
+                  className="input-line resize-y"
                 />
               </div>
 
-              <div className="space-y-1">
-                <label htmlFor="plugin-yaml" className="text-xs font-medium text-secondary">
+              <div className="space-y-2">
+                <label htmlFor="plugin-yaml" className="field-label">
                   YAML configuration
                 </label>
-                <Textarea
+                <textarea
                   id="plugin-yaml"
                   rows={8}
                   required
                   value={formYaml}
                   onChange={(event) => setFormYaml(event.target.value)}
-                  className="rounded-lg bg-slate-950 py-2 font-mono text-xs text-green-400"
+                  className="w-full border border-[#2e2a25] bg-[#0d0c0b] p-3 font-mono text-[11px] leading-relaxed text-[#8fb8a6] outline-none focus:border-primary"
                 />
               </div>
 
               {submitMutation.isError && (
-                <p className="text-sm text-red-500">
+                <p className="border-l-2 border-primary bg-primary/[0.06] px-3 py-2 text-sm text-primary">
                   {submitMutation.error instanceof Error
                     ? submitMutation.error.message
                     : "Could not submit the plugin. Try again."}
                 </p>
               )}
 
-              <div className="flex justify-end gap-2">
-                <Button type="button" variant="outline" onClick={() => setIsSubmitOpen(false)} className="rounded-lg">
+              <div className="flex justify-end gap-2 border-t border-border pt-4">
+                <Button type="button" variant="outline" onClick={() => setIsSubmitOpen(false)}>
                   Cancel
                 </Button>
-                <Button type="submit" disabled={submitMutation.isPending} className="rounded-lg">
+                <Button type="submit" disabled={submitMutation.isPending}>
                   {submitMutation.isPending ? "Submitting…" : "Submit plugin"}
                 </Button>
               </div>

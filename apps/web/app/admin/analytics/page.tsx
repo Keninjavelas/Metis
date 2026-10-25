@@ -1,8 +1,8 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { TrendingUp, Users, Presentation, Settings, MessageSquare, Loader2 } from "lucide-react";
-import { Badge } from "@/components/ui";
+import { Loader2, MessageSquare, Presentation, Settings, Users } from "lucide-react";
+import { PageHeader, SectionHeading } from "@/components/editorial";
 import { fetchClient } from "@/lib/api/client";
 
 interface DashboardMetrics {
@@ -34,60 +34,65 @@ export default function AdminAnalyticsPage() {
   const loading = metricsQuery.isLoading || feedbackQuery.isLoading;
 
   return (
-    <div className="flex-1 overflow-y-auto bg-background p-6 lg:p-10">
-      <div className="mx-auto max-w-6xl space-y-8">
-        <header className="space-y-2">
-          <Badge tone="primary">Admin Workspace</Badge>
-          <h1 className="text-3xl font-bold tracking-tight text-foreground">Launch analytics</h1>
-          <p className="text-sm text-secondary">
-            Telemetry recorded by the workspace. Counts reflect tracked product events.
-          </p>
-        </header>
+    <div className="flex-1 overflow-y-auto bg-background custom-scrollbar">
+      <div className="mx-auto max-w-6xl space-y-10 px-5 py-10 lg:px-8 lg:py-14">
+        <PageHeader
+          index="12"
+          kicker="Admin / Analytics"
+          title="Launch telemetry."
+          description="Counts recorded by the workspace. Every figure reflects a tracked product event, not an estimate."
+          meta="Admin only"
+        />
 
         {loading ? (
-          <div className="flex items-center gap-2 text-sm text-secondary">
-            <Loader2 className="h-4 w-4 animate-spin" /> Loading analytics...
+          <div className="flex items-center gap-3 border border-border px-5 py-4 font-mono text-2xs uppercase tracking-[0.16em] text-secondary">
+            <Loader2 className="h-4 w-4 animate-spin text-primary" /> Loading analytics
           </div>
         ) : metricsQuery.isError || feedbackQuery.isError ? (
-          <div className="rounded-xl border border-red-500/20 bg-red-500/5 p-4 text-sm text-red-500">
+          <div className="border border-primary/30 bg-primary/5 p-5 text-sm text-primary">
             Analytics require an admin session. Sign in as an organization admin to view this page.
           </div>
         ) : (
           <>
-            <section className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-              <MetricCard icon={Users} label="Tracked signups" value={metrics?.signups ?? 0} />
-              <MetricCard icon={Presentation} label="Demo launches" value={metrics?.demo_launches ?? 0} />
-              <MetricCard icon={Settings} label="Workflow runs" value={metrics?.workflow_runs ?? 0} />
+            <section className="grid gap-px border border-border bg-border sm:grid-cols-3">
+              <MetricCard icon={Users} label="Tracked signups" value={metrics?.signups ?? 0} index="01" />
+              <MetricCard icon={Presentation} label="Demo launches" value={metrics?.demo_launches ?? 0} index="02" />
+              <MetricCard icon={Settings} label="Workflow runs" value={metrics?.workflow_runs ?? 0} index="03" />
             </section>
 
-            <section className="space-y-4">
-              <h2 className="border-b border-border/40 pb-3 text-lg font-semibold text-foreground">
-                Recent feedback
-              </h2>
+            <section className="space-y-5">
+              <SectionHeading
+                index="01"
+                title="Recent feedback"
+                meta={`${feedback.length} entr${feedback.length === 1 ? "y" : "ies"}`}
+              />
               {feedback.length === 0 ? (
-                <p className="text-sm text-secondary">No feedback has been submitted yet.</p>
+                <div className="border border-dashed border-border px-6 py-12 text-center">
+                  <p className="font-display text-2xl text-foreground">The ledger is empty.</p>
+                  <p className="mt-1 text-sm text-secondary">No feedback has been submitted yet.</p>
+                </div>
               ) : (
-                <div className="space-y-3">
-                  {feedback.map((item) => (
-                    <div
-                      key={item.id}
-                      className="flex items-start gap-3 rounded-xl border border-border/40 bg-white p-4 dark:bg-white/[0.02]"
-                    >
-                      <div className="rounded-lg bg-primary/10 p-2 text-primary">
+                <div className="divide-y divide-border border-y border-border">
+                  {feedback.map((item, index) => (
+                    <article key={item.id} className="flex items-start gap-4 py-5">
+                      <span className="flex h-9 w-9 shrink-0 items-center justify-center border border-border bg-surface text-primary">
                         <MessageSquare className="h-4 w-4" />
-                      </div>
-                      <div className="flex-1 space-y-1">
-                        <div className="flex items-center gap-2">
-                          <span className="text-[11px] font-semibold uppercase tracking-wider text-secondary">
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="font-mono text-2xs uppercase tracking-[0.16em] text-secondary">
                             {item.type}
                           </span>
-                          <Badge tone={item.status === "new" ? "primary" : "default"} className="text-[9px]">
+                          <span className={item.status === "new" ? "tag tag-accent" : "tag"}>
                             {item.status}
-                          </Badge>
+                          </span>
+                          <span className="ml-auto font-mono text-[9px] text-secondary/40">
+                            {String(index + 1).padStart(2, "0")}
+                          </span>
                         </div>
-                        <p className="text-sm text-foreground/80">{item.description}</p>
+                        <p className="mt-2 text-sm leading-relaxed text-foreground">{item.description}</p>
                       </div>
-                    </div>
+                    </article>
                   ))}
                 </div>
               )}
@@ -99,14 +104,25 @@ export default function AdminAnalyticsPage() {
   );
 }
 
-function MetricCard({ icon: Icon, label, value }: { icon: any; label: string; value: number }) {
+function MetricCard({
+  icon: Icon,
+  label,
+  value,
+  index,
+}: {
+  icon: typeof Users;
+  label: string;
+  value: number;
+  index: string;
+}) {
   return (
-    <div className="space-y-3 rounded-2xl border border-border/40 bg-white p-5 dark:bg-white/[0.02]">
-      <div className="flex items-center gap-2 text-secondary/60">
-        <Icon className="h-4 w-4" />
-        <span className="text-[11px] font-semibold uppercase tracking-wider">{label}</span>
+    <div className="bg-background p-5">
+      <div className="flex items-center justify-between">
+        <span className="font-mono text-2xs uppercase tracking-[0.18em] text-secondary">{label}</span>
+        <Icon className="h-4 w-4 text-secondary/40" />
       </div>
-      <p className="text-3xl font-bold tracking-tight text-foreground">{value}</p>
+      <p className="stat-value mt-5 text-5xl text-foreground">{value}</p>
+      <p className="mt-3 font-mono text-[9px] uppercase tracking-[0.16em] text-secondary/40">{index} / Recorded</p>
     </div>
   );
 }

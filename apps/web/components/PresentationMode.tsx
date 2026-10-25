@@ -4,7 +4,6 @@ import { useMemo, useState } from "react";
 import { DollarSign, Pause, Play, X, Zap } from "lucide-react";
 
 import { ArchitectureCanvas } from "@/components/ArchitectureCanvas";
-import { Badge } from "@/components/ui";
 
 export interface PresentationModeProps {
   isOpen: boolean;
@@ -51,32 +50,33 @@ export function PresentationMode({
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex flex-col overflow-hidden bg-slate-950 text-white">
-      <header className="flex items-center justify-between border-b border-slate-800 bg-slate-900/80 px-8 py-4 backdrop-blur-md">
+    <div className="fixed inset-0 z-50 flex flex-col overflow-hidden bg-[#0b0a09] text-[#ece5da]">
+      <header className="flex flex-wrap items-center justify-between gap-4 border-b border-[#2e2a25] bg-[#0b0a09]/90 px-6 py-4 backdrop-blur-md lg:px-8">
         <div className="flex items-center gap-4">
-          <Badge tone="primary" className="px-3 py-1 text-xs font-black tracking-widest normal-case">
-            PRESENTATION MODE
-          </Badge>
-          <h2 className="text-xl font-black uppercase italic tracking-tight">{projectName}</h2>
+          <span className="border border-[#ff5e46]/40 px-2.5 py-1 font-mono text-[9px] uppercase tracking-[0.2em] text-[#ff5e46]">
+            Presentation mode
+          </span>
+          <h2 className="font-display text-2xl leading-none tracking-[-0.02em]">{projectName}</h2>
         </div>
 
         <div className="flex items-center gap-4">
-          <div className="flex items-center gap-2 rounded-full border border-slate-700 bg-slate-800 px-3.5 py-1.5 text-xs font-bold">
-            <Zap className="h-4 w-4 text-blue-400" />
+          <div className="flex items-center gap-2 border border-[#2e2a25] px-3 py-1.5 font-mono text-[9px] uppercase tracking-[0.14em] text-[#9b9284]">
+            <Zap className="h-3.5 w-3.5 text-[#ff5e46]" />
             <span>
-              Score: <strong className="text-blue-400">{metisScore}/100</strong>
+              Score: <strong className="text-[#ff5e46]">{metisScore}/100</strong>
             </span>
           </div>
-          <div className="flex items-center gap-2 rounded-full border border-slate-700 bg-slate-800 px-3.5 py-1.5 text-xs font-bold">
-            <DollarSign className="h-4 w-4 text-green-400" />
+          <div className="flex items-center gap-2 border border-[#2e2a25] px-3 py-1.5 font-mono text-[9px] uppercase tracking-[0.14em] text-[#9b9284]">
+            <DollarSign className="h-3.5 w-3.5 text-[#8fb8a6]" />
             <span>
-              Cost: <strong className="text-green-400">${costMonthly.toFixed(0)}/mo</strong>
+              Cost: <strong className="text-[#8fb8a6]">${costMonthly.toFixed(0)}/mo</strong>
             </span>
           </div>
           <button
             onClick={onClose}
-            className="ml-4 rounded-xl bg-slate-800 p-2 text-slate-300 transition-all hover:bg-slate-700 hover:text-white"
+            className="ml-2 border border-[#2e2a25] p-2 text-[#9b9284] transition-colors hover:border-[#ece5da]/30 hover:text-[#ece5da]"
             title="Exit Presentation Mode"
+            aria-label="Exit presentation mode"
           >
             <X className="h-5 w-5" />
           </button>
@@ -84,31 +84,32 @@ export function PresentationMode({
       </header>
 
       <main className="flex-1 p-6">
-        <div className="h-full overflow-hidden rounded-3xl border border-slate-800 bg-slate-900/50 shadow-2xl">
+        <div className="h-full overflow-hidden border border-[#2e2a25] bg-[#12100e]">
           <ArchitectureCanvas architectureData={architectureData} readOnly />
         </div>
       </main>
 
-      <footer className="flex items-center justify-between gap-6 border-t border-slate-800 bg-slate-900/90 px-8 py-4 backdrop-blur-md">
+      <footer className="flex flex-wrap items-center justify-between gap-4 border-t border-[#2e2a25] bg-[#0b0a09]/90 px-6 py-4 backdrop-blur-md lg:px-8">
         <div className="flex items-center gap-3">
           <button
             onClick={() => setIsPlaying((value) => !value)}
-            className="flex h-10 w-10 items-center justify-center rounded-full bg-blue-600 text-white shadow-lg transition-all hover:bg-blue-500"
+            aria-label={isPlaying ? "Pause presentation" : "Play presentation"}
+            className="flex h-10 w-10 items-center justify-center border border-[#ff5e46] bg-[#ff5e46] text-[#12100e] transition-colors hover:bg-transparent hover:text-[#ff5e46]"
           >
             {isPlaying ? <Pause className="h-5 w-5" /> : <Play className="ml-0.5 h-5 w-5" />}
           </button>
-          <span className="text-xs font-bold uppercase tracking-wider text-slate-400">
+          <span className="font-mono text-[9px] uppercase tracking-[0.16em] text-[#6f675c]">
             {isPlaying ? "Replaying presentation highlights..." : "Replay paused"}
           </span>
         </div>
 
-        <div className="max-w-3xl flex-1 truncate rounded-xl border border-slate-800 bg-slate-950 px-4 py-2 font-mono text-xs text-slate-300">
+        <div className="max-w-3xl flex-1 truncate border border-[#2e2a25] px-4 py-2.5 font-mono text-[11px] leading-relaxed text-[#9b9284]">
           {presentationLogs[activeStep % presentationLogs.length]}
         </div>
 
         <button
           onClick={() => setActiveStep((value) => value + 1)}
-          className="rounded-xl bg-slate-800 px-4 py-2 text-xs font-bold text-slate-200 transition-all hover:bg-slate-700"
+          className="border border-[#2e2a25] px-4 py-2.5 font-mono text-[9px] uppercase tracking-[0.16em] text-[#ece5da] transition-colors hover:border-[#ff5e46] hover:text-[#ff5e46]"
         >
           Next Stage →
         </button>

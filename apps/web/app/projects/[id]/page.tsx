@@ -7,21 +7,12 @@ import Link from "next/link";
 import {
   Activity,
   AlertTriangle,
-  Boxes,
   CheckCircle2,
   ChevronRight,
-  ClipboardList,
   Database,
-  FileStack,
-  LayoutGrid,
   Loader2,
   MessageSquare,
-  Network,
   Play,
-  ShieldCheck,
-  Target,
-  TrendingUp,
-  Workflow,
   Zap,
 } from "lucide-react";
 import { Badge, Button } from "@/components/ui";
@@ -36,15 +27,15 @@ import { getWorkflowRun, startWorkflow } from "@/lib/api/workflows";
 import type { WorkflowRun } from "@/lib/api/workflows";
 
 const TABS = [
-  { id: "overview", label: "Overview", icon: LayoutGrid },
-  { id: "requirements", label: "Requirements", icon: ClipboardList },
-  { id: "patterns", label: "Patterns", icon: Network },
-  { id: "architecture", label: "Architecture", icon: Workflow },
-  { id: "risks", label: "Risks", icon: ShieldCheck },
-  { id: "compliance", label: "Compliance", icon: Target },
-  { id: "cost", label: "Cost", icon: TrendingUp },
-  { id: "decisions", label: "ADRs", icon: Boxes },
-  { id: "artifacts", label: "Artifacts", icon: FileStack },
+  { id: "overview", label: "Overview" },
+  { id: "requirements", label: "Requirements" },
+  { id: "patterns", label: "Patterns" },
+  { id: "architecture", label: "Architecture" },
+  { id: "risks", label: "Risks" },
+  { id: "compliance", label: "Compliance" },
+  { id: "cost", label: "Cost" },
+  { id: "decisions", label: "ADRs" },
+  { id: "artifacts", label: "Artifacts" },
 ];
 
 function getOutput(run: WorkflowRun | undefined, agentName: string): any {
@@ -70,9 +61,9 @@ function formatDate(value?: string | null): string {
 
 function scoreColor(value?: number | null): string {
   if (value == null) return "text-secondary";
-  if (value >= 80) return "text-green-500";
-  if (value >= 60) return "text-amber-500";
-  return "text-red-500";
+  if (value >= 80) return "text-accent";
+  if (value >= 60) return "text-amber-600 dark:text-amber-400";
+  return "text-primary";
 }
 
 function severityTone(severity?: string): "warm" | "primary" | "olive" | "default" {
@@ -187,28 +178,39 @@ export default function ProjectWorkspace() {
 
   return (
     <div className="flex flex-1 flex-col overflow-hidden">
-      <header className="shrink-0 border-b border-border bg-background/80 px-5 py-4 backdrop-blur lg:px-8">
-        <div className="mx-auto max-w-6xl space-y-3">
-          <div className="flex items-center gap-1.5 text-xs text-secondary">
-            <Link href="/projects" className="transition-colors hover:text-foreground">
-              Projects
-            </Link>
-            <ChevronRight className="h-3 w-3" />
-            <span className="max-w-[24rem] truncate font-medium text-foreground">{project.name}</span>
+      <header className="shrink-0 border-b border-border bg-background/90 backdrop-blur">
+        <div className="mx-auto max-w-6xl px-5 pt-4 lg:px-8">
+          <div className="flex items-center justify-between gap-4 border-b border-border pb-3">
+            <div className="flex min-w-0 items-center gap-2 font-mono text-[8px] uppercase tracking-[0.18em] text-secondary">
+              <Link href="/projects" className="shrink-0 transition-colors hover:text-foreground">
+                Project index
+              </Link>
+              <ChevronRight className="h-3 w-3 shrink-0" />
+              <span className="truncate text-foreground/70">{project.name}</span>
+            </div>
+            <span className="hidden shrink-0 font-mono text-[8px] uppercase tracking-[0.18em] text-secondary/60 sm:block">
+              {run ? `Run v${run.version ?? 1}` : "No run yet"}
+              {run?.started_at ? ` · ${formatDate(run.started_at)}` : ""}
+            </span>
           </div>
 
-          <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+          <div className="flex flex-col gap-5 pt-5 lg:flex-row lg:items-end lg:justify-between">
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
-                <h1 className="truncate text-xl font-semibold tracking-tight text-foreground sm:text-2xl">
-                  {project.name}
-                </h1>
-                {project.is_demo && <Badge tone="primary">Demo</Badge>}
+                {project.is_demo && <span className="tag">Demo</span>}
                 {run?.status && (
-                  <Badge tone={run.status === "completed" ? "olive" : "default"}>{run.status}</Badge>
+                  <span className={run.status === "completed" ? "tag tag-accent" : "tag"}>
+                    {run.status}
+                  </span>
                 )}
+                <span className="font-mono text-[8px] uppercase tracking-[0.18em] text-secondary/50">
+                  {project.frameworks?.length ? project.frameworks.join(" · ") : "No frameworks"}
+                </span>
               </div>
-              <p className="mt-0.5 line-clamp-1 text-sm text-secondary">
+              <h1 className="mt-3 truncate font-display text-[clamp(2rem,3.4vw,2.9rem)] leading-[0.95] tracking-[-0.03em] text-foreground">
+                {project.name}
+              </h1>
+              <p className="mt-2 line-clamp-1 text-sm text-secondary">
                 {project.description || "Architecture workspace"}
               </p>
             </div>
@@ -253,34 +255,47 @@ export default function ProjectWorkspace() {
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
-            <ScoreChip label="Health" value={run?.health_score} />
-            <ScoreChip label="Security" value={run?.security_score} />
-            <ScoreChip label="Scalability" value={run?.scalability_score} />
-            <ScoreChip
+          <div className="mt-5 grid grid-cols-2 border-l border-t border-border sm:grid-cols-5">
+            <ScoreCell label="Health" value={run?.health_score} />
+            <ScoreCell label="Security" value={run?.security_score} />
+            <ScoreCell label="Scalability" value={run?.scalability_score} />
+            <ScoreCell
               label="Monthly cost"
               value={run?.estimated_monthly_cost}
               format={(value) => `$${Math.round(value).toLocaleString()}`}
             />
-            <span className="text-[11px] text-secondary/70">
-              v{run?.version ?? 1} · {run?.provider_used ?? "no run yet"}
-            </span>
+            <div className="col-span-2 border-b border-r border-border px-4 py-3 sm:col-span-1">
+              <p className="font-mono text-[8px] uppercase tracking-[0.16em] text-secondary/60">
+                Provider
+              </p>
+              <p className="mt-1 truncate font-mono text-xs uppercase tracking-[0.08em] text-foreground">
+                {run?.provider_used ?? "—"}
+              </p>
+            </div>
           </div>
 
           {!isPresentationMode && (
-            <nav className="flex gap-1 overflow-x-auto pb-1 custom-scrollbar">
-              {TABS.map((tab) => (
+            <nav className="mt-6 flex overflow-x-auto custom-scrollbar" aria-label="Workspace sections">
+              {TABS.map((tab, index) => (
                 <button
                   key={tab.id}
                   onClick={() => setActiveTab(tab.id)}
                   className={cn(
-                    "flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition-colors",
+                    "flex shrink-0 items-baseline gap-2 border-b-2 px-4 py-3 font-mono text-2xs uppercase tracking-[0.14em] transition-colors",
+                    index === 0 && "pl-0",
                     activeTab === tab.id
-                      ? "bg-primary text-white"
-                      : "text-secondary hover:bg-secondary/10 hover:text-foreground"
+                      ? "border-primary text-foreground"
+                      : "border-transparent text-secondary hover:text-foreground"
                   )}
                 >
-                  <tab.icon className="h-3.5 w-3.5" />
+                  <span
+                    className={cn(
+                      "text-[8px]",
+                      activeTab === tab.id ? "text-primary" : "text-secondary/40"
+                    )}
+                  >
+                    {String(index + 1).padStart(2, "0")}
+                  </span>
                   {tab.label}
                 </button>
               ))}
@@ -310,22 +325,23 @@ export default function ProjectWorkspace() {
             />
           )}
 
-          {currentRunId && isPresentationMode && (
-            <div className="pointer-events-none fixed right-6 top-32 z-40 w-[420px] max-w-[calc(100vw-3rem)]">
-              <div className="pointer-events-auto">
-                <StreamingConsole
-                  key={`presentation-replay-${replayNonce}`}
-                  runId={currentRunId}
-                  onComplete={handleStreamComplete}
-                  onError={() => setIsRunning(false)}
-                  hackathonMode={hackathonMode}
-                />
+          {isPresentationMode ? (
+            <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_420px]">
+              {currentRunId ? (
+                <div className="xl:order-2 xl:sticky xl:top-2 xl:max-h-[calc(100vh-1.5rem)] xl:overflow-y-auto custom-scrollbar">
+                  <StreamingConsole
+                    key={`presentation-replay-${replayNonce}`}
+                    runId={currentRunId}
+                    onComplete={handleStreamComplete}
+                    onError={() => setIsRunning(false)}
+                    hackathonMode={hackathonMode}
+                  />
+                </div>
+              ) : null}
+              <div className="xl:order-1">
+                <ArtifactCenter run={run || ({ artifacts: [] } as any)} presentationMode />
               </div>
             </div>
-          )}
-
-          {isPresentationMode ? (
-            <ArtifactCenter run={run || ({ artifacts: [] } as any)} presentationMode />
           ) : (
             <WorkspaceTab
               activeTab={activeTab}
@@ -342,7 +358,7 @@ export default function ProjectWorkspace() {
   );
 }
 
-function ScoreChip({
+function ScoreCell({
   label,
   value,
   format,
@@ -352,12 +368,12 @@ function ScoreChip({
   format?: (value: number) => string;
 }) {
   return (
-    <span className="inline-flex items-baseline gap-1.5">
-      <span className="text-[10px] font-medium uppercase tracking-wider text-secondary/70">{label}</span>
-      <span className={cn("text-sm font-semibold tabular-nums", scoreColor(value))}>
+    <div className="border-b border-r border-border px-4 py-3">
+      <p className="font-mono text-[8px] uppercase tracking-[0.16em] text-secondary/60">{label}</p>
+      <p className={cn("stat-value mt-1 text-xl", scoreColor(value))}>
         {value == null ? "—" : format ? format(value) : `${value}`}
-      </span>
-    </span>
+      </p>
+    </div>
   );
 }
 
@@ -435,11 +451,13 @@ function Card({
   className?: string;
 }) {
   return (
-    <section className={cn("rounded-xl border border-border bg-surface", className)}>
-      <div className="flex items-start justify-between gap-3 border-b border-border/60 px-5 py-3.5">
+    <section className={cn("border border-border bg-surface/40", className)}>
+      <div className="flex items-start justify-between gap-4 border-b border-border px-5 py-4">
         <div>
-          <h2 className="text-sm font-semibold text-foreground">{title}</h2>
-          {description && <p className="mt-0.5 text-xs text-secondary">{description}</p>}
+          <h2 className="font-display text-xl leading-tight tracking-[-0.01em] text-foreground">
+            {title}
+          </h2>
+          {description && <p className="mt-1 text-xs leading-relaxed text-secondary">{description}</p>}
         </div>
         {action}
       </div>
@@ -458,11 +476,13 @@ function EmptyState({
   action?: React.ReactNode;
 }) {
   return (
-    <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-border bg-surface px-6 py-14 text-center">
-      <Workflow className="h-8 w-8 text-secondary/40" />
-      <h3 className="mt-3 text-sm font-semibold text-foreground">{title}</h3>
-      <p className="mt-1 max-w-md text-sm leading-relaxed text-secondary">{description}</p>
-      {action && <div className="mt-4">{action}</div>}
+    <div className="flex flex-col items-center justify-center border border-dashed border-border px-6 py-16 text-center">
+      <span className="font-mono text-[8px] uppercase tracking-[0.24em] text-secondary/50">
+        00 / No output
+      </span>
+      <h3 className="mt-4 font-display text-2xl leading-tight text-foreground">{title}</h3>
+      <p className="mt-2 max-w-md text-sm leading-relaxed text-secondary">{description}</p>
+      {action && <div className="mt-5">{action}</div>}
     </div>
   );
 }
@@ -473,8 +493,8 @@ function StringList({ items, emptyLabel = "None recorded." }: { items: unknown; 
   return (
     <ul className="space-y-2">
       {list.map((item, index) => (
-        <li key={`${index}-${String(item).slice(0, 24)}`} className="flex gap-2 text-sm leading-relaxed text-foreground/85">
-          <span className="mt-1.5 h-1 w-1 shrink-0 rounded-full bg-primary" />
+        <li key={`${index}-${String(item).slice(0, 24)}`} className="flex gap-3 text-sm leading-relaxed text-foreground/85">
+          <span className="mt-2 h-1 w-1 shrink-0 bg-primary" />
           <span>{item}</span>
         </li>
       ))}
@@ -516,7 +536,7 @@ function OverviewTab({
         </p>
         <div className="mt-4 flex flex-wrap gap-2">
           {asArray<string>(project.frameworks).map((framework) => (
-            <span key={framework} className="rounded-md border border-border/60 bg-background px-2 py-0.5 text-[10px] font-medium uppercase tracking-wide text-secondary">
+            <span key={framework} className="tag">
               {framework}
             </span>
           ))}
@@ -536,16 +556,16 @@ function OverviewTab({
             ].map(([label, value]) => (
               <div key={label as string}>
                 <div className="flex items-center justify-between text-xs">
-                  <span className="text-secondary">{label}</span>
+                  <span className="font-mono text-[8px] uppercase tracking-[0.12em] text-secondary">{label}</span>
                   <span className={cn("font-semibold tabular-nums", scoreColor(value as number | null))}>
                     {value == null ? "—" : `${value}/100`}
                   </span>
                 </div>
-                <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-secondary/10">
+                <div className="mt-2 h-[2px] overflow-hidden bg-border">
                   <div
                     className={cn(
-                      "h-full rounded-full",
-                      (value as number) >= 80 ? "bg-green-500" : (value as number) >= 60 ? "bg-amber-500" : "bg-red-500"
+                      "h-full",
+                      (value as number) >= 80 ? "bg-accent" : (value as number) >= 60 ? "bg-amber-500" : "bg-primary"
                     )}
                     style={{ width: `${Math.max(0, Math.min(100, (value as number) || 0))}%` }}
                   />
@@ -572,12 +592,14 @@ function OverviewTab({
       <Card title="Generated outputs" description="Every section below is backed by an agent output.">
         <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
           {counts.map((item) => (
-            <div key={item.label} className="flex items-center justify-between rounded-lg border border-border/60 bg-background px-3 py-2.5">
+            <div key={item.label} className="flex items-center justify-between border border-border bg-background px-3 py-2.5">
               <span className="text-sm text-foreground/85">{item.label}</span>
               {item.value ? (
-                <CheckCircle2 className="h-4 w-4 text-green-500" />
+                <CheckCircle2 className="h-4 w-4 text-accent" />
               ) : (
-                <span className="text-[11px] text-secondary/60">Not generated</span>
+                <span className="font-mono text-[8px] uppercase tracking-[0.12em] text-secondary/50">
+                  Not generated
+                </span>
               )}
             </div>
           ))}
@@ -649,13 +671,18 @@ function PatternsTab({ run, onExplain }: { run: WorkflowRun; onExplain: (topic: 
       >
         <div className="grid gap-3 sm:grid-cols-2">
           {asArray(selection.patterns).map((pattern, index) => (
-            <div key={`${pattern.name}-${index}`} className="rounded-lg border border-border/60 bg-background p-4">
-              <h3 className="text-sm font-semibold text-foreground">{pattern.name}</h3>
-              <p className="mt-1 text-sm leading-relaxed text-secondary">{pattern.description}</p>
+            <div key={`${pattern.name}-${index}`} className="border border-border bg-background p-4">
+              <div className="flex items-baseline justify-between gap-3">
+                <h3 className="font-display text-lg leading-tight text-foreground">{pattern.name}</h3>
+                <span className="font-mono text-[8px] text-secondary/40">
+                  P{String(index + 1).padStart(2, "0")}
+                </span>
+              </div>
+              <p className="mt-2 text-sm leading-relaxed text-secondary">{pattern.description}</p>
               {asArray<string>(pattern.required_components).length > 0 && (
                 <div className="mt-3 flex flex-wrap gap-1.5">
                   {asArray<string>(pattern.required_components).map((component) => (
-                    <span key={component} className="rounded border border-border/60 px-1.5 py-0.5 text-[10px] text-secondary">
+                    <span key={component} className="tag">
                       {component}
                     </span>
                   ))}
@@ -693,10 +720,12 @@ function ArchitectureTab({ run, onExplain }: { run: WorkflowRun; onExplain: (top
           </Button>
         }
       >
-        <div className="divide-y divide-border/60">
+        <div className="divide-y divide-border">
           {asArray(architecture.services).map((service, index) => (
             <div key={`${service.name}-${index}`} className="flex flex-col gap-1 py-3 first:pt-0 last:pb-0 sm:flex-row sm:items-baseline sm:gap-4">
-              <span className="w-40 shrink-0 text-sm font-medium text-foreground">{service.name}</span>
+              <span className="w-40 shrink-0 font-mono text-2xs uppercase tracking-[0.1em] text-foreground">
+                {service.name}
+              </span>
               <span className="text-sm leading-relaxed text-secondary">{service.responsibility}</span>
             </div>
           ))}
@@ -728,9 +757,7 @@ function ArchitectureTab({ run, onExplain }: { run: WorkflowRun; onExplain: (top
                   <p className="text-sm font-medium text-foreground">{api.name}</p>
                   <p className="text-sm text-secondary">{api.description}</p>
                 </div>
-                <span className="rounded border border-border/60 px-1.5 py-0.5 text-[10px] uppercase text-secondary">
-                  {api.protocol || "HTTP"}
-                </span>
+                <span className="tag shrink-0">{api.protocol || "HTTP"}</span>
               </div>
             ))}
             {!asArray(architecture.apis).length && <p className="text-sm text-secondary">No APIs recorded.</p>}
@@ -743,9 +770,9 @@ function ArchitectureTab({ run, onExplain }: { run: WorkflowRun; onExplain: (top
 
 function Fact({ label, value }: { label: string; value: string }) {
   return (
-    <div className="rounded-xl border border-border bg-surface px-4 py-3">
-      <p className="text-[10px] font-medium uppercase tracking-wider text-secondary/70">{label}</p>
-      <p className="mt-1 text-sm font-medium text-foreground">{value}</p>
+    <div className="border border-border bg-surface/40 px-4 py-4">
+      <p className="font-mono text-[8px] uppercase tracking-[0.16em] text-secondary/60">{label}</p>
+      <p className="mt-2 font-display text-xl leading-tight text-foreground">{value}</p>
     </div>
   );
 }
@@ -772,10 +799,10 @@ function RisksTab({ run, onExplain }: { run: WorkflowRun; onExplain: (topic: str
         >
           <div className="space-y-3">
             {risks.map((risk, index) => (
-              <div key={`${risk.title}-${index}`} className="rounded-lg border border-border/60 bg-background p-4">
+              <div key={`${risk.title}-${index}`} className="border border-border bg-background p-4">
                 <div className="flex flex-wrap items-center gap-2">
                   <AlertTriangle className="h-4 w-4 text-amber-500" />
-                  <h3 className="text-sm font-semibold text-foreground">{risk.title}</h3>
+                  <h3 className="font-display text-lg leading-tight text-foreground">{risk.title}</h3>
                   <Badge tone={severityTone(risk.severity)}>{risk.severity || "unknown"}</Badge>
                 </div>
                 {risk.impact && <p className="mt-2 text-sm text-secondary">Impact: {risk.impact}</p>}
@@ -792,17 +819,21 @@ function RisksTab({ run, onExplain }: { run: WorkflowRun; onExplain: (topic: str
         <Card title="Threat model" description="Structured threats, detection, and ownership.">
           <div className="space-y-3">
             {threats.map((threat, index) => (
-              <div key={`${threat.title}-${index}`} className="rounded-lg border border-border/60 bg-background p-4">
+              <div key={`${threat.title}-${index}`} className="border border-border bg-background p-4">
                 <div className="flex flex-wrap items-center gap-2">
-                  <h3 className="text-sm font-semibold text-foreground">{threat.title}</h3>
+                  <h3 className="font-display text-lg leading-tight text-foreground">{threat.title}</h3>
                   <Badge tone={severityTone(threat.severity)}>{threat.severity || "unknown"}</Badge>
-                  {threat.ownership && <span className="text-[11px] text-secondary">Owner: {threat.ownership}</span>}
+                  {threat.ownership && (
+                    <span className="font-mono text-[8px] uppercase tracking-[0.12em] text-secondary">
+                      Owner: {threat.ownership}
+                    </span>
+                  )}
                 </div>
-                {threat.description && <p className="mt-1 text-sm text-secondary">{threat.description}</p>}
+                {threat.description && <p className="mt-2 text-sm text-secondary">{threat.description}</p>}
                 {asArray<string>(threat.mapping).length > 0 && (
-                  <div className="mt-2 flex flex-wrap gap-1.5">
+                  <div className="mt-3 flex flex-wrap gap-1.5">
                     {asArray<string>(threat.mapping).map((item) => (
-                      <span key={item} className="rounded border border-border/60 px-1.5 py-0.5 text-[10px] text-secondary">
+                      <span key={item} className="tag">
                         {item}
                       </span>
                     ))}
@@ -842,15 +873,15 @@ function ComplianceTab({ run, onExplain }: { run: WorkflowRun; onExplain: (topic
         >
           <div className="grid gap-5 lg:grid-cols-3">
             <div>
-              <h3 className="mb-2 text-xs font-medium uppercase tracking-wider text-secondary/70">Controls</h3>
+              <h3 className="eyebrow mb-3">Controls</h3>
               <StringList items={framework.controls} />
             </div>
             <div>
-              <h3 className="mb-2 text-xs font-medium uppercase tracking-wider text-secondary/70">Gaps</h3>
+              <h3 className="eyebrow mb-3">Gaps</h3>
               <StringList items={framework.gaps} emptyLabel="No gaps identified." />
             </div>
             <div>
-              <h3 className="mb-2 text-xs font-medium uppercase tracking-wider text-secondary/70">Recommendations</h3>
+              <h3 className="eyebrow mb-3">Recommendations</h3>
               <StringList items={framework.recommendations} emptyLabel="No recommendations." />
             </div>
           </div>
@@ -896,8 +927,8 @@ function CostTab({ run, onExplain }: { run: WorkflowRun; onExplain: (topic: stri
                 </dl>
               )}
               {asArray<string>(estimate.optimization_opportunities).length > 0 && (
-                <div className="mt-4 border-t border-border/60 pt-3">
-                  <h3 className="mb-2 text-xs font-medium uppercase tracking-wider text-secondary/70">Optimizations</h3>
+                <div className="mt-4 border-t border-border pt-4">
+                  <h3 className="eyebrow mb-3">Optimizations</h3>
                   <StringList items={estimate.optimization_opportunities} />
                 </div>
               )}
@@ -932,25 +963,25 @@ function DecisionsTab({ run, onExplain }: { run: WorkflowRun; onExplain: (topic:
         >
           <div className="grid gap-5 sm:grid-cols-2">
             <div>
-              <h3 className="mb-2 text-xs font-medium uppercase tracking-wider text-secondary/70">Alternatives considered</h3>
+              <h3 className="eyebrow mb-3">Alternatives considered</h3>
               <StringList items={adr.alternatives_considered} />
             </div>
             <div>
-              <h3 className="mb-2 text-xs font-medium uppercase tracking-wider text-secondary/70">Rejected alternatives</h3>
+              <h3 className="eyebrow mb-3">Rejected alternatives</h3>
               <StringList items={adr.rejected_alternatives} emptyLabel="None recorded." />
             </div>
             <div>
-              <h3 className="mb-2 text-xs font-medium uppercase tracking-wider text-secondary/70">Pros</h3>
+              <h3 className="eyebrow mb-3">Pros</h3>
               <StringList items={adr.pros} />
             </div>
             <div>
-              <h3 className="mb-2 text-xs font-medium uppercase tracking-wider text-secondary/70">Cons</h3>
+              <h3 className="eyebrow mb-3">Cons</h3>
               <StringList items={adr.cons} />
             </div>
           </div>
           {adr.final_recommendation && (
-            <div className="mt-4 rounded-lg border border-primary/20 bg-primary/5 p-3">
-              <p className="text-xs font-medium uppercase tracking-wider text-primary">Final recommendation</p>
+            <div className="mt-4 border-l-2 border-primary bg-primary/[0.06] p-4">
+              <p className="font-mono text-[8px] uppercase tracking-[0.18em] text-primary">Final recommendation</p>
               <p className="mt-1 text-sm leading-relaxed text-foreground/90">{adr.final_recommendation}</p>
             </div>
           )}

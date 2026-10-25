@@ -35,17 +35,18 @@ export function EmbedBadgeModal({ isOpen, onClose, projectId }: EmbedBadgeModalP
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm">
-      <div className="relative w-full max-w-xl space-y-6 rounded-2xl border border-border/80 bg-card p-6 shadow-2xl">
+      <div className="relative w-full max-w-xl space-y-6 border border-border bg-background p-6">
         <button
           onClick={onClose}
-          className="absolute right-4 top-4 rounded-lg p-1 text-secondary hover:bg-secondary/10 hover:text-foreground"
+          className="absolute right-4 top-4 p-1.5 text-secondary transition-colors hover:text-foreground"
+          aria-label="Close embed badge dialog"
         >
           <X className="h-5 w-5" />
         </button>
 
         <div className="space-y-2">
-          <Badge tone="primary">EMBED BADGE</Badge>
-          <h3 className="text-xl font-bold text-foreground">Share Live Metis Metrics</h3>
+          <Badge tone="primary">Embed badge</Badge>
+          <h3 className="font-display text-2xl leading-tight text-foreground">Share live Metis metrics</h3>
           <p className="text-xs text-secondary">
             Copy Markdown for a project badge that stays linked to the latest cost or score.
           </p>
@@ -54,23 +55,23 @@ export function EmbedBadgeModal({ isOpen, onClose, projectId }: EmbedBadgeModalP
         <div className="flex items-center gap-2">
           <button
             onClick={() => setMetric("score")}
-            className={`rounded-lg px-3 py-1.5 text-xs font-bold transition-all ${
-              metric === "score" ? "bg-primary text-white" : "text-secondary hover:text-foreground"
+            className={`tag transition-colors ${
+              metric === "score" ? "border-primary text-primary" : "hover:text-foreground"
             }`}
           >
             Metis Score
           </button>
           <button
             onClick={() => setMetric("cost")}
-            className={`rounded-lg px-3 py-1.5 text-xs font-bold transition-all ${
-              metric === "cost" ? "bg-primary text-white" : "text-secondary hover:text-foreground"
+            className={`tag transition-colors ${
+              metric === "cost" ? "border-primary text-primary" : "hover:text-foreground"
             }`}
           >
             Monthly Cost
           </button>
         </div>
 
-        <div className="rounded-xl border border-border/60 bg-slate-950 p-5 text-center">
+        <div className="border border-border bg-[#0b0a09] p-5 text-center">
           {canPreview ? (
             /* eslint-disable-next-line @next/next/no-img-element -- The badge is a runtime-generated SVG served by the API. */
             <img src={badgePath} alt="Metis badge preview" className="mx-auto h-8" />
@@ -81,16 +82,16 @@ export function EmbedBadgeModal({ isOpen, onClose, projectId }: EmbedBadgeModalP
 
         <div className="space-y-2">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-bold text-foreground">Markdown Snippet</span>
+            <span className="font-mono text-[9px] uppercase tracking-[0.16em] text-secondary">Markdown snippet</span>
             <button
               onClick={copyToClipboard}
-              className="flex items-center gap-1 text-xs font-bold text-primary hover:underline"
+              className="flex items-center gap-1 font-mono text-[9px] uppercase tracking-[0.14em] text-primary hover:underline"
             >
               {copied ? <CheckCircle2 className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
               <span>{copied ? "Copied" : "Copy"}</span>
             </button>
           </div>
-          <div className="rounded-lg border border-border/60 bg-background p-3 font-mono text-[11px] text-secondary break-all">
+          <div className="border border-border bg-background p-3 font-mono text-[11px] leading-relaxed text-secondary break-all">
             {markdownSnippet}
           </div>
         </div>

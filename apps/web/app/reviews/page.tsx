@@ -5,17 +5,15 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import {
-  ShieldCheck,
   Upload,
   FileText,
   Search,
-  ClipboardCheck,
   CheckCircle2,
   Loader2,
   X,
-  Sparkles,
   ArrowUpRight,
 } from "lucide-react";
+import { PageHeader, Reveal, SectionHeading } from "@/components/editorial";
 import { Button } from "@/components/ui";
 import { fetchProjects } from "@/lib/api";
 import { createProject } from "@/lib/api/projects";
@@ -106,20 +104,21 @@ export default function ArchitectureReviewPage() {
 
   return (
     <div className="flex-1 overflow-y-auto bg-background custom-scrollbar">
-      <div className="mx-auto max-w-6xl space-y-6 px-5 py-8 lg:px-8">
-        <header>
-          <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-secondary">
-            <ClipboardCheck className="h-3.5 w-3.5" />
-            Reviews
-          </p>
-          <h1 className="mt-1 text-2xl font-semibold tracking-tight text-foreground">Architecture review</h1>
-          <p className="mt-1 text-sm text-secondary">
-            Upload an existing design or describe your system. Metis runs the same review pipeline used for new projects.
-          </p>
-        </header>
+      <div className="mx-auto max-w-6xl space-y-10 px-5 py-10 lg:px-8 lg:py-14">
+        <PageHeader
+          index="01"
+          kicker="Reviews"
+          title={
+            <>
+              Put the design <em className="text-primary">on trial.</em>
+            </>
+          }
+          description="Upload an existing design or describe your system. Metis runs the same review pipeline used for new projects."
+          meta="STRIDE · ADR · COST"
+        />
 
-        <div className="grid gap-5 lg:grid-cols-3">
-          <section className="space-y-4 lg:col-span-2">
+        <div className="grid gap-10 lg:grid-cols-[1.65fr_1fr]">
+          <section className="space-y-6">
             <div
               onDragOver={(event) => {
                 event.preventDefault();
@@ -132,8 +131,8 @@ export default function ArchitectureReviewPage() {
                 handleFile(event.dataTransfer.files?.[0] ?? null);
               }}
               className={cn(
-                "rounded-xl border-2 border-dashed p-8 text-center transition-colors",
-                isDragging ? "border-primary bg-primary/5" : "border-border bg-surface"
+                "border border-dashed p-8 text-center transition-colors",
+                isDragging ? "border-primary bg-primary/[0.05]" : "border-border bg-surface/40"
               )}
             >
               <input
@@ -145,11 +144,13 @@ export default function ArchitectureReviewPage() {
               />
               {file ? (
                 <div className="flex flex-col items-center gap-3">
-                  <div className="flex items-center gap-3 rounded-lg border border-border bg-background px-4 py-3">
+                  <div className="flex items-center gap-3 border border-border bg-background px-4 py-3">
                     <FileText className="h-5 w-5 text-primary" />
                     <div className="text-left">
                       <p className="text-sm font-medium text-foreground">{file.name}</p>
-                      <p className="text-xs text-secondary">{(file.size / 1024).toFixed(1)} KB</p>
+                      <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-secondary">
+                        {(file.size / 1024).toFixed(1)} KB
+                      </p>
                     </div>
                     <button
                       type="button"
@@ -157,7 +158,7 @@ export default function ArchitectureReviewPage() {
                         handleFile(null);
                         if (fileInputRef.current) fileInputRef.current.value = "";
                       }}
-                      className="rounded p-1 text-secondary hover:bg-secondary/10 hover:text-foreground"
+                      className="p-1 text-secondary transition-colors hover:bg-secondary/10 hover:text-foreground"
                       aria-label="Remove file"
                     >
                       <X className="h-4 w-4" />
@@ -166,19 +167,21 @@ export default function ArchitectureReviewPage() {
                   <button
                     type="button"
                     onClick={() => fileInputRef.current?.click()}
-                    className="text-xs font-medium text-primary hover:underline"
+                    className="link-underline text-xs font-medium text-primary"
                   >
                     Choose a different file
                   </button>
                 </div>
               ) : (
-                <div className="flex flex-col items-center gap-3">
-                  <div className="rounded-full border border-border bg-secondary/5 p-4">
-                    <Upload className="h-6 w-6 text-secondary" />
+                <div className="flex flex-col items-center gap-4">
+                  <div className="border border-border bg-background p-4">
+                    <Upload className="h-5 w-5 text-secondary" />
                   </div>
                   <div>
-                    <p className="text-sm font-medium text-foreground">Drop an architecture artifact here</p>
-                    <p className="mt-0.5 text-xs text-secondary">PDF, PNG, JPG, DOCX, Markdown, text, or JSON</p>
+                    <p className="font-display text-lg text-foreground">Drop an architecture artifact here</p>
+                    <p className="mt-1 font-mono text-[10px] uppercase tracking-[0.16em] text-secondary">
+                      PDF · PNG · JPG · DOCX · MD · TXT · JSON
+                    </p>
                   </div>
                   <Button variant="secondary" size="sm" onClick={() => fileInputRef.current?.click()}>
                     Browse files
@@ -187,9 +190,10 @@ export default function ArchitectureReviewPage() {
               )}
             </div>
 
-            <div className="space-y-3 rounded-xl border border-border bg-surface p-4">
-              <div>
-                <label htmlFor="review-name" className="text-xs font-medium text-foreground">
+            <div className="space-y-5 border border-border bg-background p-5">
+              <SectionHeading index="01" title="Review brief" />
+              <div className="space-y-2">
+                <label htmlFor="review-name" className="field-label">
                   Review name
                 </label>
                 <input
@@ -197,11 +201,11 @@ export default function ArchitectureReviewPage() {
                   value={name}
                   onChange={(event) => setName(event.target.value)}
                   placeholder="e.g. Payments platform review"
-                  className="mt-1.5 h-9 w-full rounded-lg border border-border bg-background px-3 text-sm text-foreground outline-none focus:border-primary focus:ring-2 focus:ring-primary/10"
+                  className="input-line"
                 />
               </div>
-              <div>
-                <label htmlFor="review-notes" className="text-xs font-medium text-foreground">
+              <div className="space-y-2">
+                <label htmlFor="review-notes" className="field-label">
                   Context and goals
                 </label>
                 <textarea
@@ -209,12 +213,12 @@ export default function ArchitectureReviewPage() {
                   value={notes}
                   onChange={(event) => setNotes(event.target.value)}
                   placeholder="Describe the current architecture, known pain points, and what the review should prioritize."
-                  className="mt-1.5 min-h-28 w-full rounded-lg border border-border bg-background px-3 py-2 text-sm text-foreground outline-none focus:border-primary focus:ring-2 focus:ring-primary/10"
+                  className="input-line min-h-28 resize-y"
                 />
               </div>
-              <div>
-                <p className="text-xs font-medium text-foreground">Review scope</p>
-                <div className="mt-1.5 flex flex-wrap gap-2">
+              <div className="space-y-2">
+                <p className="field-label">Review scope</p>
+                <div className="flex flex-wrap gap-2">
                   {SCOPES.map((scope) => {
                     const active = scopes.includes(scope);
                     return (
@@ -222,14 +226,9 @@ export default function ArchitectureReviewPage() {
                         key={scope}
                         type="button"
                         onClick={() => toggleScope(scope)}
-                        className={cn(
-                          "flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium transition-colors",
-                          active
-                            ? "border-primary/40 bg-primary/10 text-primary"
-                            : "border-border text-secondary hover:text-foreground"
-                        )}
+                        className={cn("tag transition-colors", active ? "tag-accent" : "hover:border-foreground/40 hover:text-foreground")}
                       >
-                        {active && <CheckCircle2 className="h-3.5 w-3.5" />}
+                        {active && <CheckCircle2 className="mr-1.5 h-3 w-3" />}
                         {scope}
                       </button>
                     );
@@ -238,13 +237,13 @@ export default function ArchitectureReviewPage() {
               </div>
 
               {error && (
-                <div className="rounded-lg border border-red-500/20 bg-red-500/10 px-3 py-2 text-sm text-red-500">
-                  {error}
-                </div>
+                <div className="border-l-2 border-primary bg-primary/[0.06] px-3 py-2 text-sm text-primary">{error}</div>
               )}
 
-              <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-                <p className="text-xs text-secondary">Runs the full pipeline: requirements, architecture, risks, compliance, cost, and delivery.</p>
+              <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4">
+                <p className="max-w-xs text-[11px] leading-relaxed text-secondary">
+                  Runs the full pipeline: requirements, architecture, risks, compliance, cost, and delivery.
+                </p>
                 <Button
                   onClick={() => {
                     setError(null);
@@ -255,70 +254,78 @@ export default function ArchitectureReviewPage() {
                 >
                   {reviewMutation.isPending ? (
                     <Loader2 className="h-4 w-4 animate-spin" />
-                  ) : (
-                    <Sparkles className="h-4 w-4" />
-                  )}
+                  ) : null}
                   {reviewMutation.isPending ? "Starting review…" : "Run review"}
                 </Button>
               </div>
             </div>
           </section>
 
-          <aside className="space-y-5">
-            <section className="rounded-xl border border-border bg-surface p-4">
-              <div className="mb-3 flex items-center gap-2">
-                <ShieldCheck className="h-4 w-4 text-primary" />
-                <h2 className="text-sm font-semibold text-foreground">What the review returns</h2>
-              </div>
-              <ul className="space-y-2 text-sm text-secondary">
-                <li>Pattern and architecture assessment</li>
-                <li>STRIDE threat inventory and risk register</li>
-                <li>Compliance control gaps and recommendations</li>
-                <li>Cost estimate and optimization opportunities</li>
-                <li>Decision records and delivery plan</li>
-              </ul>
-            </section>
+          <aside className="space-y-8">
+            <Reveal>
+              <section className="border border-border bg-surface/40 p-5">
+                <p className="eyebrow">02 / Output</p>
+                <h2 className="mt-2 font-display text-xl text-foreground">What the review returns</h2>
+                <ul className="mt-4 space-y-2.5 text-sm leading-relaxed text-secondary">
+                  {[
+                    "Pattern and architecture assessment",
+                    "STRIDE threat inventory and risk register",
+                    "Compliance control gaps and recommendations",
+                    "Cost estimate and optimization opportunities",
+                    "Decision records and delivery plan",
+                  ].map((item, index) => (
+                    <li key={item} className="flex gap-3">
+                      <span className="mt-1 font-mono text-[9px] text-primary">0{index + 1}</span>
+                      <span>{item}</span>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            </Reveal>
 
-            <section className="rounded-xl border border-border bg-surface p-4">
-              <h2 className="text-sm font-semibold text-foreground">Recent projects</h2>
-              <div className="relative mt-2">
-                <Search className="absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-secondary/50" />
-                <input
-                  value={search}
-                  onChange={(event) => setSearch(event.target.value)}
-                  placeholder="Filter…"
-                  className="h-8 w-full rounded-lg border border-border bg-background pl-8 pr-3 text-xs text-foreground outline-none focus:border-primary"
-                />
-              </div>
-              <div className="mt-2 space-y-1">
-                {isHistoryLoading ? (
-                  <div className="flex justify-center py-4">
-                    <Loader2 className="h-4 w-4 animate-spin text-primary" />
-                  </div>
-                ) : recentReviews.length === 0 ? (
-                  <p className="py-2 text-sm text-secondary">No projects yet.</p>
-                ) : (
-                  recentReviews.map((project) => {
-                    const run = project.workflow_runs?.[0];
-                    return (
-                      <Link
-                        key={project.id}
-                        href={`/projects/${project.id}${run ? `?run=${run.id}` : ""}`}
-                        className="flex items-center gap-2 rounded-lg px-1.5 py-2 transition-colors hover:bg-secondary/5"
-                      >
-                        <div className="min-w-0 flex-1">
-                          <p className="truncate text-sm font-medium text-foreground">{project.name}</p>
-                          <p className="truncate text-[11px] text-secondary">
-                            {run ? `${run.status} · ${new Date(run.started_at).toLocaleDateString()}` : "No runs yet"}
-                          </p>
-                        </div>
-                        <ArrowUpRight className="h-3.5 w-3.5 shrink-0 text-secondary/40" />
-                      </Link>
-                    );
-                  })
-                )}
-              </div>
-            </section>
+            <Reveal delay={0.08}>
+              <section className="border-t border-border pt-5">
+                <SectionHeading index="03" title="Recent work" />
+                <div className="relative mt-4">
+                  <Search className="absolute left-0 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-secondary/50" />
+                  <input
+                    value={search}
+                    onChange={(event) => setSearch(event.target.value)}
+                    placeholder="Filter…"
+                    aria-label="Filter recent projects"
+                    className="h-9 w-full border-b border-border bg-transparent pl-6 pr-3 text-xs text-foreground outline-none transition-colors focus:border-primary"
+                  />
+                </div>
+                <div className="mt-3">
+                  {isHistoryLoading ? (
+                    <div className="flex justify-center py-4">
+                      <Loader2 className="h-4 w-4 animate-spin text-primary" />
+                    </div>
+                  ) : recentReviews.length === 0 ? (
+                    <p className="py-3 font-mono text-[10px] uppercase tracking-[0.16em] text-secondary/60">Nothing on file.</p>
+                  ) : (
+                    recentReviews.map((project) => {
+                      const run = project.workflow_runs?.[0];
+                      return (
+                        <Link
+                          key={project.id}
+                          href={`/projects/${project.id}${run ? `?run=${run.id}` : ""}`}
+                          className="group flex items-center gap-2 border-b border-border py-3 last:border-b-0"
+                        >
+                          <div className="min-w-0 flex-1">
+                            <p className="truncate font-display text-base leading-tight text-foreground group-hover:text-primary">{project.name}</p>
+                            <p className="mt-0.5 font-mono text-[9px] uppercase tracking-[0.14em] text-secondary">
+                              {run ? `${run.status} · ${new Date(run.started_at).toLocaleDateString()}` : "No runs yet"}
+                            </p>
+                          </div>
+                          <ArrowUpRight className="h-3.5 w-3.5 shrink-0 text-secondary/40 transition-colors group-hover:text-primary" />
+                        </Link>
+                      );
+                    })
+                  )}
+                </div>
+              </section>
+            </Reveal>
           </aside>
         </div>
       </div>

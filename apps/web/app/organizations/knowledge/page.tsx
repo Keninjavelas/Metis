@@ -1,9 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import { Search, Brain, ArrowRight, Loader2, Database, Shield } from "lucide-react";
-import { Button, Input, Badge } from "@/components/ui";
-import { motion } from "framer-motion";
+import { ArrowUpRight, Loader2, Search, Sparkles } from "lucide-react";
+import { PageHeader, Reveal, SectionHeading } from "@/components/editorial";
+import { Button } from "@/components/ui";
 import { fetchClient } from "@/lib/api/client";
 
 interface SearchResult {
@@ -14,124 +14,172 @@ interface SearchResult {
   similarity: number;
 }
 
+const SUGGESTIONS = [
+  { label: "PCI compliance", query: "PCI Compliance architecture" },
+  { label: "Multi-region failover", query: "Multi-region failover" },
+  { label: "Authentication flows", query: "Authentication flows" },
+];
+
 export default function KnowledgeBasePage() {
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<SearchResult[]>([]);
   const [loading, setLoading] = useState(false);
   const [hasSearched, setHasSearched] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
-  const handleSearch = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!query.trim()) return;
-    
+  const runSearch = async (value: string) => {
+    if (!value.trim()) return;
+
     setLoading(true);
     setHasSearched(true);
+    setError(null);
     try {
       const data = await fetchClient("/search/knowledge", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ query, top_k: 5 }),
+        body: JSON.stringify({ query: value, top_k: 5 }),
       });
       setResults(data.results ?? []);
     } catch (err) {
       console.error(err);
       setResults([]);
+      setError(
+        err instanceof Error ? err.message : "The knowledge index could not be searched. Try again."
+      );
     } finally {
       setLoading(false);
     }
   };
 
+  const handleSearch = async (event: React.FormEvent) => {
+    event.preventDefault();
+    await runSearch(query);
+  };
+
   return (
     <div className="flex-1 overflow-y-auto bg-background custom-scrollbar">
-      <div className="mx-auto max-w-5xl space-y-8 px-5 py-8 lg:px-8">
-      <header className="space-y-4">
-        <div className="flex items-center gap-3">
-          <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-primary/10 border border-primary/20">
-            <Brain className="h-6 w-6 text-primary" />
-          </div>
-          <div>
-            <h1 className="text-3xl font-black tracking-tight text-foreground">Organization Intelligence</h1>
-            <p className="text-secondary font-medium">Semantic search across approved architectures and ADRs.</p>
-          </div>
-        </div>
-      </header>
+      <div className="mx-auto max-w-5xl space-y-10 px-5 py-10 lg:px-8 lg:py-14">
+        <PageHeader
+          index="11"
+          kicker="Organization / Memory"
+          title="Institutional memory."
+          description="Semantic retrieval across approved architectures and decision records. Ask a question the way you would ask a colleague."
+          meta="Semantic index"
+        />
 
-      <div className="bg-secondary/5 border border-border/40 rounded-3xl p-8 space-y-8 relative overflow-hidden">
-        <div className="absolute top-0 right-0 p-8 opacity-10 pointer-events-none">
-          <Database className="w-64 h-64" />
-        </div>
-        
-        <form onSubmit={handleSearch} className="relative z-10 max-w-2xl flex gap-4">
-          <div className="relative flex-1">
-            <Search className="absolute left-4 top-1/2 -translate-y-1/2 h-5 w-5 text-secondary/60" />
-            <Input 
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="e.g., How do we handle payment processing?" 
-              className="pl-12 h-14 text-lg bg-background rounded-2xl shadow-sm border-border/40 focus:border-primary"
-            />
-          </div>
-          <Button type="submit" size="xl" className="rounded-2xl h-14 px-8 shadow-xl" disabled={loading}>
-            {loading ? <Loader2 className="h-5 w-5 animate-spin" /> : "Search RAG"}
-          </Button>
-        </form>
+        <Reveal>
+          <section className="ink-invert relative overflow-hidden px-6 py-10 sm:px-10 sm:py-14">
+            <span className="pointer-events-none absolute -right-10 -top-16 font-display text-[13rem] leading-none opacity-[0.06]" aria-hidden>
+              ?
+            </span>
+            <p className="font-mono text-2xs uppercase tracking-[0.22em] opacity-60">Ask the archive</p>
+            <h2 className="mt-3 max-w-xl font-display text-4xl leading-[0.95] tracking-[-0.02em] sm:text-5xl">
+              What has already been decided?
+            </h2>
 
-        <div className="flex gap-4 z-10 relative">
-          <Badge tone="primary" className="px-3 py-1 font-bold">Try:</Badge>
-          <button onClick={() => setQuery("PCI Compliance architecture")} className="text-sm font-medium text-secondary hover:text-primary transition-colors">PCI Compliance</button>
-          <button onClick={() => setQuery("Multi-region failover")} className="text-sm font-medium text-secondary hover:text-primary transition-colors">Multi-region failover</button>
-          <button onClick={() => setQuery("Authentication flows")} className="text-sm font-medium text-secondary hover:text-primary transition-colors">Authentication</button>
-        </div>
-      </div>
+            <form onSubmit={handleSearch} className="relative z-10 mt-8 flex flex-col gap-4 sm:flex-row">
+              <div className="relative flex-1">
+                <Search className="absolute left-0 top-1/2 h-5 w-5 -translate-y-1/2 opacity-50" />
+                <input
+                  value={query}
+                  onChange={(event) => setQuery(event.target.value)}
+                  placeholder="e.g. How do we handle payment processing?"
+                  aria-label="Search the knowledge base"
+                  className="w-full border-0 border-b border-background/30 bg-transparent py-3 pl-8 font-body text-lg outline-none placeholder:opacity-40 focus:border-background"
+                />
+              </div>
+              <Button
+                type="submit"
+                disabled={loading}
+                className="border-background bg-background text-foreground hover:border-primary hover:bg-primary hover:text-primary-foreground"
+              >
+                {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : "Search"}
+              </Button>
+            </form>
 
-      {hasSearched && (
-        <div className="space-y-6">
-          <h3 className="text-xl font-bold flex items-center gap-2">
-            <Shield className="h-5 w-5 text-secondary" />
-            Extracted Knowledge Fragments
-          </h3>
-          
-          {loading ? (
-            <div className="flex justify-center p-12">
-              <Loader2 className="h-8 w-8 animate-spin text-primary" />
-            </div>
-          ) : results.length > 0 ? (
-            <div className="grid gap-4">
-              {results.map((r, i) => (
-                <motion.div 
-                  initial={{ opacity: 0, y: 10 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ delay: i * 0.05 }}
-                  key={r.id} 
-                  className="bg-background border border-border/40 rounded-2xl p-6 shadow-sm hover:border-primary/30 transition-colors space-y-4"
+            <div className="relative z-10 mt-6 flex flex-wrap items-center gap-3">
+              <span className="font-mono text-[9px] uppercase tracking-[0.18em] opacity-50">Try</span>
+              {SUGGESTIONS.map((suggestion) => (
+                <button
+                  key={suggestion.query}
+                  type="button"
+                  onClick={() => {
+                    setQuery(suggestion.query);
+                    void runSearch(suggestion.query);
+                  }}
+                  className="border border-background/25 px-2.5 py-1 font-mono text-2xs uppercase tracking-[0.12em] opacity-70 transition-opacity hover:border-background/70 hover:opacity-100"
                 >
-                  <div className="flex justify-between items-start">
-                    <Badge tone={r.resource_type === 'architecture' ? 'primary' : 'warm'} className="uppercase font-black text-[10px] tracking-wider">
-                      {r.resource_type}
-                    </Badge>
-                    <span className="text-xs font-bold text-primary/60 bg-primary/5 px-2 py-1 rounded-md">
-                      {(r.similarity * 100).toFixed(1)}% Match
-                    </span>
-                  </div>
-                  <p className="text-foreground font-medium leading-relaxed whitespace-pre-wrap">
-                    {r.content}
-                  </p>
-                  <div className="pt-4 border-t border-border/40 flex items-center justify-between">
-                    <span className="text-xs font-bold text-secondary uppercase tracking-wider">Project ID: {r.project_id.split('-')[0]}...</span>
-                    <Button variant="ghost" size="sm" className="text-primary gap-2" onClick={() => window.location.href = `/projects/${r.project_id}`}>
-                      View Source Project <ArrowRight className="h-4 w-4" />
-                    </Button>
-                  </div>
-                </motion.div>
+                  {suggestion.label}
+                </button>
               ))}
             </div>
-          ) : (
-            <div className="text-center p-12 bg-secondary/5 rounded-3xl border border-border/40">
-              <p className="text-secondary font-medium text-lg">No semantic matches found in approved architectures.</p>
-            </div>
-          )}
-        </div>
-      )}
+          </section>
+        </Reveal>
+
+        {hasSearched && (
+          <section className="space-y-5">
+            <SectionHeading
+              index="01"
+              title="Knowledge fragments"
+              meta={loading ? "Retrieving" : `${results.length} match${results.length === 1 ? "" : "es"}`}
+            />
+
+            {loading ? (
+              <div className="flex flex-col items-center gap-4 border border-border py-20">
+                <Loader2 className="h-6 w-6 animate-spin text-primary" />
+                <p className="font-mono text-2xs uppercase tracking-[0.16em] text-secondary">
+                  Searching approved knowledge
+                </p>
+              </div>
+            ) : error ? (
+              <div className="border border-primary/30 bg-primary/5 px-6 py-5 text-sm text-primary">{error}</div>
+            ) : results.length > 0 ? (
+              <div className="divide-y divide-border border-y border-border">
+                {results.map((result, index) => (
+                  <Reveal key={result.id} delay={Math.min(index * 0.06, 0.3)} y={10}>
+                    <article className="group grid gap-5 py-6 sm:grid-cols-[7rem_1fr]">
+                      <div>
+                        <p className="stat-value text-4xl text-primary">
+                          {(result.similarity * 100).toFixed(0)}
+                          <span className="font-mono text-sm">%</span>
+                        </p>
+                        <p className="mt-2 font-mono text-[9px] uppercase tracking-[0.16em] text-secondary">
+                          Similarity
+                        </p>
+                        <span className="tag mt-4">{result.resource_type}</span>
+                      </div>
+                      <div>
+                        <p className="whitespace-pre-wrap text-sm leading-relaxed text-foreground">
+                          {result.content}
+                        </p>
+                        <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-border pt-3">
+                          <span className="font-mono text-[9px] uppercase tracking-[0.14em] text-secondary/60">
+                            Project / {result.project_id.split("-")[0]}
+                          </span>
+                          <a
+                            href={`/projects/${result.project_id}`}
+                            className="link-arrow text-primary"
+                          >
+                            Source project
+                            <ArrowUpRight className="h-3.5 w-3.5" />
+                          </a>
+                        </div>
+                      </div>
+                    </article>
+                  </Reveal>
+                ))}
+              </div>
+            ) : (
+              <div className="border border-dashed border-border px-6 py-16 text-center">
+                <Sparkles className="mx-auto h-5 w-5 text-secondary/40" />
+                <p className="mt-4 font-display text-2xl text-foreground">No semantic matches.</p>
+                <p className="mt-1 text-sm text-secondary">
+                  Try a broader question, or approve more architecture records first.
+                </p>
+              </div>
+            )}
+          </section>
+        )}
       </div>
     </div>
   );

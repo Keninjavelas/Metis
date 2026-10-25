@@ -2,19 +2,20 @@
 
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { 
-  Server, 
-  BrainCircuit, 
-  Trash2, 
-  Save, 
+import {
+  Server,
+  BrainCircuit,
+  Trash2,
+  Save,
   Activity,
   Zap,
   Globe,
   Lock,
-  Loader2
+  Loader2,
 } from "lucide-react";
 import { getProviders, saveProvider, deleteProvider, testProvider } from "@/lib/api/providers";
-import { Button, Input, Badge } from "@/components/ui";
+import { PageHeader, Reveal } from "@/components/editorial";
+import { Button } from "@/components/ui";
 import { cn } from "@/lib/utils";
 
 export default function ProvidersSettings() {
@@ -24,7 +25,7 @@ export default function ProvidersSettings() {
     model_name: "",
     api_key: "",
   });
-  
+
   const { data: providers = [], isLoading } = useQuery({
     queryKey: ["providers"],
     queryFn: getProviders
@@ -66,192 +67,205 @@ export default function ProvidersSettings() {
   const getProviderConfig = (name: string) => providers.find(p => p.provider_name === name);
 
   const PROVIDER_DEFS = [
-    { name: "deterministic", title: "Deterministic Mode", description: "Static, pattern-based output for testing.", isLocal: true, type: "system" },
-    { name: "gemini", title: "Google Gemini", description: "High-performance multimodal intelligence.", isLocal: false, type: "byok" },
-    { name: "openai", title: "OpenAI GPT-4", description: "The industry standard for reasoning.", isLocal: false, type: "byok" },
-    { name: "anthropic", title: "Anthropic Claude", description: "Advanced safety and complex reasoning.", isLocal: false, type: "byok" },
-    { name: "ollama", title: "Ollama (Local)", description: "Run open-source models on your machine.", isLocal: true, type: "byok" },
-    { name: "openai-compatible", title: "OpenAI Compatible", description: "Connect to custom LLM endpoints.", isLocal: true, type: "byok" },
+    { name: "deterministic", title: "Deterministic Mode", description: "Static, pattern-based output for testing.", isLocal: true, type: "system", index: "01" },
+    { name: "gemini", title: "Google Gemini", description: "High-performance multimodal intelligence.", isLocal: false, type: "byok", index: "02" },
+    { name: "openai", title: "OpenAI GPT-4", description: "The industry standard for reasoning.", isLocal: false, type: "byok", index: "03" },
+    { name: "anthropic", title: "Anthropic Claude", description: "Advanced safety and complex reasoning.", isLocal: false, type: "byok", index: "04" },
+    { name: "ollama", title: "Ollama (Local)", description: "Run open-source models on your machine.", isLocal: true, type: "byok", index: "05" },
+    { name: "openai-compatible", title: "OpenAI Compatible", description: "Connect to custom LLM endpoints.", isLocal: true, type: "byok", index: "06" },
   ];
 
   return (
     <div className="flex flex-1 flex-col overflow-y-auto xl:flex-row xl:overflow-hidden">
-      {/* Center Column: Settings Workspace */}
-      <div className="flex-1 overflow-y-auto px-5 py-8 lg:px-8">
-        <div className="max-w-3xl mx-auto space-y-8">
-          <header className="space-y-2">
-            <h1 className="text-2xl font-semibold tracking-tight text-foreground">AI provider settings</h1>
-            <p className="text-secondary leading-relaxed max-w-2xl">
-              Configure your Bring-Your-Own-Key (BYOK) providers. Keys are encrypted at rest by the API and are
-              never stored in your browser.
-            </p>
-          </header>
+      <div className="flex-1 overflow-y-auto px-5 py-10 lg:px-8 lg:py-14">
+        <div className="mx-auto max-w-3xl space-y-10">
+          <PageHeader
+            index="01"
+            kicker="Provider registry"
+            title={
+              <>
+                Bring your own <em className="text-primary">intelligence.</em>
+              </>
+            }
+            description="Configure your Bring-Your-Own-Key (BYOK) providers. Keys are encrypted at rest by the API and are never stored in your browser."
+            meta="BYOK / 001"
+          />
 
-          <div className="grid gap-6">
-            {PROVIDER_DEFS.map((def) => {
-              const config = getProviderConfig(def.name);
-              const isEditing = activeForm === def.name;
+          {isLoading ? (
+            <div className="flex justify-center py-16">
+              <Loader2 className="h-5 w-5 animate-spin text-primary" />
+            </div>
+          ) : (
+            <div className="space-y-4">
+              {PROVIDER_DEFS.map((def, i) => {
+                const config = getProviderConfig(def.name);
+                const isEditing = activeForm === def.name;
 
-              return (
-                <div 
-                  key={def.name}
-                  className={cn(
-                    "panel transition-all",
-                    config?.is_configured ? "border-primary/30" : "border-border"
-                  )}
-                >
-                  <div className="p-6">
-                    <div className="flex items-start justify-between">
-                      <div className="flex gap-4">
-                        <div className="p-3 rounded-xl bg-background border border-border">
-                          {def.isLocal ? <Server className="h-6 w-6 text-primary" /> : <BrainCircuit className="h-6 w-6 text-primary" />}
-                        </div>
-                        <div>
+                return (
+                  <Reveal key={def.name} delay={Math.min(i * 0.04, 0.24)}>
+                    <div className={cn("border bg-background transition-colors", config?.is_configured ? "border-primary/40" : "border-border")}>
+                      <div className="p-5">
+                        <div className="flex flex-wrap items-start justify-between gap-4">
+                          <div className="flex gap-4">
+                            <div className="border border-border p-2.5 text-primary">
+                              {def.isLocal ? <Server className="h-5 w-5" /> : <BrainCircuit className="h-5 w-5" />}
+                            </div>
+                            <div>
+                              <div className="flex flex-wrap items-center gap-2">
+                                <span className="font-mono text-2xs tracking-[0.16em] text-secondary/50">{def.index}</span>
+                                <h3 className="font-display text-xl leading-none text-foreground">{def.title}</h3>
+                                {config?.is_configured && <span className="tag tag-accent">Configured</span>}
+                              </div>
+                              <p className="mt-1.5 text-sm text-secondary">{def.description}</p>
+                            </div>
+                          </div>
                           <div className="flex items-center gap-2">
-                            <h3 className="text-lg font-bold text-foreground">{def.title}</h3>
-                            {config?.is_configured && (
-                              <Badge tone="olive">Configured</Badge>
+                            {config?.is_configured && !isEditing && (
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => deleteMutation.mutate(config.id)}
+                                className="text-secondary hover:text-primary"
+                                aria-label={`Remove ${def.title} configuration`}
+                              >
+                                <Trash2 className="h-4 w-4" />
+                              </Button>
+                            )}
+                            {!isEditing ? (
+                              <Button variant="secondary" size="sm" onClick={() => {
+                                setActiveForm(def.name);
+                                setFormData({
+                                  endpoint_url: config?.endpoint_url || "",
+                                  model_name: config?.model_name || "",
+                                  api_key: ""
+                                });
+                              }}>
+                                {config?.is_configured ? "Update" : "Configure"}
+                              </Button>
+                            ) : (
+                              <Button variant="ghost" size="sm" onClick={() => setActiveForm(null)}>
+                                Cancel
+                              </Button>
                             )}
                           </div>
-                          <p className="text-sm text-secondary mt-1">{def.description}</p>
                         </div>
-                      </div>
-                      <div className="flex items-center gap-2">
-                        {config?.is_configured && !isEditing && (
-                          <Button 
-                            variant="ghost" 
-                            size="sm" 
-                            onClick={() => deleteMutation.mutate(config.id)}
-                            className="text-secondary hover:text-error"
-                          >
-                            <Trash2 className="h-4 w-4" />
-                          </Button>
-                        )}
-                        {!isEditing ? (
-                          <Button variant="secondary" size="sm" onClick={() => {
-                            setActiveForm(def.name);
-                            setFormData({
-                              endpoint_url: config?.endpoint_url || "",
-                              model_name: config?.model_name || "",
-                              api_key: ""
-                            });
-                          }}>
-                            {config?.is_configured ? "Update" : "Configure"}
-                          </Button>
-                        ) : (
-                          <Button variant="ghost" size="sm" onClick={() => setActiveForm(null)}>
-                            Cancel
-                          </Button>
+
+                        {isEditing && (
+                          <div className="mt-6 space-y-5 border-t border-border pt-5">
+                            <div className="grid gap-5 sm:grid-cols-2">
+                              {def.isLocal && (
+                                <div className="space-y-2">
+                                  <label className="field-label flex items-center gap-1.5" htmlFor={`endpoint-${def.name}`}>
+                                    <Globe className="h-3 w-3" /> Endpoint URL
+                                  </label>
+                                  <input
+                                    id={`endpoint-${def.name}`}
+                                    placeholder="http://localhost:11434"
+                                    value={formData.endpoint_url}
+                                    onChange={(e) => setFormData({ ...formData, endpoint_url: e.target.value })}
+                                    className="input-line font-mono"
+                                  />
+                                </div>
+                              )}
+                              <div className="space-y-2">
+                                <label className="field-label flex items-center gap-1.5" htmlFor={`model-${def.name}`}>
+                                  <Zap className="h-3 w-3" /> Model Name
+                                </label>
+                                <input
+                                  id={`model-${def.name}`}
+                                  placeholder="e.g., gpt-4o, claude-3-opus"
+                                  value={formData.model_name}
+                                  onChange={(e) => setFormData({ ...formData, model_name: e.target.value })}
+                                  className="input-line font-mono"
+                                />
+                              </div>
+                            </div>
+
+                            <div className="space-y-2">
+                              <label className="field-label flex items-center gap-1.5" htmlFor={`key-${def.name}`}>
+                                <Lock className="h-3 w-3" /> API Key
+                              </label>
+                              <input
+                                id={`key-${def.name}`}
+                                type="password"
+                                placeholder="sk-..."
+                                value={formData.api_key}
+                                onChange={(e) => setFormData({ ...formData, api_key: e.target.value })}
+                                className="input-line font-mono"
+                              />
+                            </div>
+
+                            <div className="flex justify-end">
+                              <Button
+                                onClick={() => handleSave(def.name, def.type)}
+                                disabled={saveMutation.isPending}
+                                className="gap-2"
+                              >
+                                {saveMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
+                                Save configuration
+                              </Button>
+                            </div>
+                          </div>
                         )}
                       </div>
                     </div>
-
-                    {isEditing && (
-                      <div className="mt-8 space-y-6 pt-6 border-t border-border">
-                        <div className="grid gap-6 sm:grid-cols-2">
-                          {def.isLocal && (
-                            <div className="space-y-2">
-                              <label className="text-xs font-bold uppercase tracking-wider text-secondary flex items-center gap-1.5">
-                                <Globe className="h-3 w-3" /> Endpoint URL
-                              </label>
-                              <Input 
-                                placeholder="http://localhost:11434"
-                                value={formData.endpoint_url}
-                                onChange={(e) => setFormData({...formData, endpoint_url: e.target.value})}
-                              />
-                            </div>
-                          )}
-                          <div className="space-y-2">
-                            <label className="text-xs font-bold uppercase tracking-wider text-secondary flex items-center gap-1.5">
-                              <Zap className="h-3 w-3" /> Model Name
-                            </label>
-                            <Input 
-                              placeholder="e.g., gpt-4o, claude-3-opus"
-                              value={formData.model_name}
-                              onChange={(e) => setFormData({...formData, model_name: e.target.value})}
-                            />
-                          </div>
-                        </div>
-
-                        <div className="space-y-2">
-                          <label className="text-xs font-bold uppercase tracking-wider text-secondary flex items-center gap-1.5">
-                            <Lock className="h-3 w-3" /> API Key
-                          </label>
-                          <Input 
-                            type="password"
-                            placeholder="sk-..."
-                            value={formData.api_key}
-                            onChange={(e) => setFormData({...formData, api_key: e.target.value})}
-                          />
-                        </div>
-
-                        <div className="flex justify-end">
-                          <Button 
-                            onClick={() => handleSave(def.name, def.type)}
-                            disabled={saveMutation.isPending}
-                            className="gap-2"
-                          >
-                            {saveMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
-                            Save Configuration
-                          </Button>
-                        </div>
-                      </div>
-                    )}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
+                  </Reveal>
+                );
+              })}
+            </div>
+          )}
         </div>
       </div>
 
-      {/* Right Column: Provider Health */}
-      <div className="w-full border-t border-border bg-surface px-6 py-8 space-y-8 overflow-y-auto xl:w-[320px] xl:border-l xl:border-t-0">
+      <aside className="w-full space-y-8 overflow-y-auto border-t border-border bg-surface/40 px-6 py-10 xl:w-[320px] xl:border-l xl:border-t-0">
         <section className="space-y-4">
-          <h3 className="text-sm font-bold uppercase tracking-widest text-secondary">System Status</h3>
-          <div className="p-4 rounded-xl bg-background border border-border space-y-4">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-medium text-secondary">Active resolver</span>
-              <span className="text-xs font-bold text-foreground capitalize">
+          <div className="flex items-center justify-between border-b border-border pb-2">
+            <h3 className="eyebrow">System status</h3>
+            <span className="font-mono text-2xs text-secondary/50">02</span>
+          </div>
+          <div className="space-y-4 border border-border bg-background p-4">
+            <div className="flex items-center justify-between gap-3">
+              <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-secondary">Active resolver</span>
+              <span className="text-xs font-medium capitalize text-foreground">
                 {isTesting ? "Testing…" : testStatus?.provider_name || "Not tested"}
               </span>
             </div>
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-medium text-secondary">Resolver status</span>
+            <div className="flex items-center justify-between gap-3">
+              <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-secondary">Resolver status</span>
               {testStatus?.status === "reachable" ? (
-                <Badge tone="olive">Reachable</Badge>
+                <span className="tag tag-accent">Reachable</span>
               ) : testStatus?.status === "error" ? (
-                <Badge tone="warm">Error</Badge>
+                <span className="tag text-primary">Error</span>
               ) : (
-                <Badge>Not tested</Badge>
+                <span className="tag">Not tested</span>
               )}
             </div>
             {testStatus?.detail && (
-              <p className="text-[11px] text-secondary">{testStatus.detail}</p>
+              <p className="border-t border-border pt-3 text-[11px] leading-relaxed text-secondary">{testStatus.detail}</p>
             )}
           </div>
-          <Button 
-            variant="secondary" 
-            className="w-full gap-2" 
+          <Button
+            variant="secondary"
+            className="w-full gap-2"
             onClick={() => runTest()}
             disabled={isTesting}
           >
             {isTesting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Activity className="h-4 w-4" />}
-            Test Active Provider
+            Test active provider
           </Button>
         </section>
 
-        <section className="p-4 rounded-xl bg-primary/5 border border-primary/10 space-y-3">
+        <section className="border-l-2 border-primary bg-primary/[0.05] p-4">
           <div className="flex items-center gap-2 text-primary">
-            <Lock className="h-4 w-4" />
-            <h4 className="text-xs font-bold uppercase tracking-wider">Security Notice</h4>
+            <Lock className="h-3.5 w-3.5" />
+            <h4 className="font-mono text-[9px] font-bold uppercase tracking-[0.18em]">Security notice</h4>
           </div>
-          <p className="text-xs text-secondary leading-relaxed">
+          <p className="mt-2 text-xs leading-relaxed text-secondary">
             API keys are encrypted at rest on the server and are never returned by the API. Metis only sends them to
             the provider endpoint you configure.
           </p>
         </section>
-      </div>
+      </aside>
     </div>
   );
 }

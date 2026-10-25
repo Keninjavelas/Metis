@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
-import { Building2, Users, FolderRoot, FileStack, Workflow, Loader2, ArrowUpRight, ShieldCheck } from "lucide-react";
+import { Users, FolderRoot, FileStack, Workflow, Loader2, ArrowUpRight, ShieldCheck } from "lucide-react";
+import { PageHeader, SectionHeading } from "@/components/editorial";
 import { Button } from "@/components/ui";
 import { fetchOrganization } from "@/lib/api/organizations";
 import { fetchProjects } from "@/lib/api";
@@ -10,9 +11,9 @@ import { cn } from "@/lib/utils";
 
 function scoreColor(value?: number | null) {
   if (value == null) return "text-secondary";
-  if (value >= 80) return "text-green-500";
+  if (value >= 80) return "text-accent";
   if (value >= 60) return "text-amber-500";
-  return "text-red-500";
+  return "text-primary";
 }
 
 export default function OrganizationsPage() {
@@ -49,79 +50,73 @@ export default function OrganizationsPage() {
 
   return (
     <div className="flex-1 overflow-y-auto bg-background custom-scrollbar">
-      <div className="mx-auto max-w-6xl space-y-6 px-5 py-8 lg:px-8">
-        <header className="flex flex-wrap items-end justify-between gap-4">
-          <div>
-            <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-secondary">
-              <Building2 className="h-3.5 w-3.5" />
-              Organization
-            </p>
-            <h1 className="mt-1 text-2xl font-semibold tracking-tight text-foreground">
-              {organization?.name ?? "Organization"}
-            </h1>
-            <p className="mt-1 text-sm text-secondary">
-              {members.length} member{members.length === 1 ? "" : "s"} · {projects.length} project
-              {projects.length === 1 ? "" : "s"} · {organization?.subscription_tier ?? "free"} plan
-            </p>
-          </div>
-          <Button asChild className="gap-2">
-            <Link href="/settings/team">
-              Manage team
-              <ArrowUpRight className="h-4 w-4" />
-            </Link>
-          </Button>
-        </header>
+      <div className="mx-auto max-w-6xl space-y-10 px-5 py-10 lg:px-8 lg:py-14">
+        <PageHeader
+          index="09"
+          kicker="Organization / Directory"
+          title={`${organization?.name ?? "Organization"}.`}
+          description="The people, projects, and governance record that make up this workspace."
+          meta={`${organization?.subscription_tier ?? "free"} plan`}
+          actions={
+            <Button asChild className="gap-2">
+              <Link href="/settings/team">
+                Manage team
+                <ArrowUpRight className="h-4 w-4" />
+              </Link>
+            </Button>
+          }
+        />
 
-        <section className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <section className="grid grid-cols-2 gap-px border border-border bg-border lg:grid-cols-4">
           {stats.map((stat) => (
-            <div key={stat.label} className="rounded-xl border border-border bg-surface p-4">
+            <div key={stat.label} className="bg-background p-5">
               <div className="flex items-center justify-between">
-                <span className="text-xs font-medium text-secondary">{stat.label}</span>
+                <span className="font-mono text-2xs uppercase tracking-[0.18em] text-secondary">{stat.label}</span>
                 <stat.icon className="h-4 w-4 text-secondary/40" />
               </div>
-              <p className="mt-2 text-2xl font-semibold tabular-nums text-foreground">{stat.value}</p>
+              <p className="stat-value mt-4 text-3xl text-foreground">{stat.value}</p>
             </div>
           ))}
         </section>
 
-        <div className="grid gap-5 lg:grid-cols-3">
-          <section className="space-y-3 lg:col-span-2">
-            <h2 className="text-sm font-semibold text-foreground">Projects</h2>
+        <div className="grid gap-8 lg:grid-cols-3">
+          <section className="space-y-5 lg:col-span-2">
+            <SectionHeading index="01" title="Projects" meta={`${projects.length} on file`} />
             {projects.length === 0 ? (
-              <div className="rounded-xl border border-dashed border-border px-6 py-12 text-center text-sm text-secondary">
-                No projects in this organization yet.
+              <div className="border border-dashed border-border px-6 py-12 text-center">
+                <p className="font-display text-2xl text-foreground">Nothing on file yet.</p>
+                <p className="mt-1 text-sm text-secondary">No projects in this organization yet.</p>
               </div>
             ) : (
-              <div className="divide-y divide-border/60 overflow-hidden rounded-xl border border-border bg-surface">
+              <div className="divide-y divide-border border-y border-border">
                 {projects.map((project) => {
                   const latestRun = project.workflow_runs?.[0];
                   return (
                     <Link
                       key={project.id}
                       href={`/projects/${project.id}${latestRun ? `?run=${latestRun.id}` : ""}`}
-                      className="flex items-center gap-4 px-4 py-3 transition-colors hover:bg-secondary/5"
+                      className="group flex items-center gap-4 py-4 transition-colors hover:bg-surface"
                     >
                       <div className="min-w-0 flex-1">
-                        <p className="truncate text-sm font-semibold text-foreground">{project.name}</p>
-                        <p className="truncate text-xs text-secondary">{project.description}</p>
+                        <p className="truncate font-display text-xl leading-tight text-foreground">{project.name}</p>
+                        <p className="mt-1 truncate text-xs text-secondary">{project.description}</p>
                       </div>
                       <div className="hidden items-center gap-1.5 sm:flex">
                         {(project.frameworks ?? []).slice(0, 3).map((framework) => (
-                          <span
-                            key={framework}
-                            className="rounded border border-border px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wide text-secondary"
-                          >
+                          <span key={framework} className="tag">
                             {framework}
                           </span>
                         ))}
                       </div>
-                      <div className="w-16 text-right">
-                        <p className={cn("text-sm font-semibold tabular-nums", scoreColor(latestRun?.health_score))}>
+                      <div className="w-16 shrink-0 text-right">
+                        <p className={cn("font-display text-xl tabular-nums leading-none", scoreColor(latestRun?.health_score))}>
                           {latestRun?.health_score ?? "—"}
                         </p>
-                        <p className="text-[10px] uppercase tracking-wider text-secondary/60">Health</p>
+                        <p className="mt-1.5 font-mono text-[9px] uppercase tracking-[0.16em] text-secondary/60">
+                          Health
+                        </p>
                       </div>
-                      <ArrowUpRight className="h-4 w-4 shrink-0 text-secondary/40" />
+                      <ArrowUpRight className="h-4 w-4 shrink-0 text-secondary/40 transition-transform duration-300 group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-primary" />
                     </Link>
                   );
                 })}
@@ -129,27 +124,28 @@ export default function OrganizationsPage() {
             )}
           </section>
 
-          <aside className="space-y-5">
-            <section className="rounded-xl border border-border bg-surface p-4">
-              <div className="mb-3 flex items-center gap-2">
-                <Users className="h-4 w-4 text-primary" />
-                <h2 className="text-sm font-semibold text-foreground">Members</h2>
+          <aside className="space-y-6">
+            <section className="border border-border bg-surface p-5">
+              <div className="flex items-baseline justify-between border-b border-border pb-3">
+                <h2 className="font-display text-2xl leading-none text-foreground">Members</h2>
+                <span className="font-mono text-2xs uppercase tracking-[0.16em] text-secondary">{members.length}</span>
               </div>
               {members.length === 0 ? (
-                <p className="text-sm text-secondary">No members found.</p>
+                <p className="pt-4 text-sm text-secondary">No members found.</p>
               ) : (
-                <div className="space-y-3">
-                  {members.map((member) => (
-                    <div key={member.id} className="flex items-center gap-3">
-                      <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-xs font-semibold text-primary">
+                <div className="divide-y divide-border/70">
+                  {members.map((member, index) => (
+                    <div key={member.id} className="flex items-center gap-3 py-3">
+                      <div className="flex h-9 w-9 shrink-0 items-center justify-center border border-border bg-background font-display text-base text-primary">
                         {member.full_name.charAt(0).toUpperCase()}
                       </div>
                       <div className="min-w-0 flex-1">
                         <p className="truncate text-sm font-medium text-foreground">{member.full_name}</p>
                         <p className="truncate text-xs text-secondary">{member.email}</p>
                       </div>
-                      <span className="rounded border border-border px-1.5 py-0.5 text-[10px] font-semibold uppercase text-secondary">
-                        {member.role}
+                      <span className="tag">{member.role}</span>
+                      <span className="hidden font-mono text-[9px] text-secondary/40 sm:inline">
+                        {String(index + 1).padStart(2, "0")}
                       </span>
                     </div>
                   ))}
@@ -157,27 +153,31 @@ export default function OrganizationsPage() {
               )}
             </section>
 
-            <section className="rounded-xl border border-border bg-surface p-4">
-              <div className="mb-3 flex items-center gap-2">
+            <section className="border border-border bg-surface p-5">
+              <div className="flex items-center gap-2 border-b border-border pb-3">
                 <ShieldCheck className="h-4 w-4 text-primary" />
-                <h2 className="text-sm font-semibold text-foreground">Governance</h2>
+                <h2 className="font-display text-2xl leading-none text-foreground">Governance</h2>
               </div>
-              <div className="space-y-2 text-sm">
-                <Link href="/reviews/dashboard" className="block text-secondary hover:text-primary">
-                  Governance dashboard
-                </Link>
-                <Link href="/settings/team" className="block text-secondary hover:text-primary">
-                  Invite and manage members
-                </Link>
-                <Link href="/settings/users" className="block text-secondary hover:text-primary">
-                  User directory and roles
-                </Link>
-                <Link href="/settings/billing" className="block text-secondary hover:text-primary">
-                  Plan and billing
-                </Link>
-                <Link href="/settings/guardian" className="block text-secondary hover:text-primary">
-                  Guardian guardrails
-                </Link>
+              <div className="divide-y divide-border/70">
+                {[
+                  { href: "/reviews/dashboard", label: "Governance dashboard" },
+                  { href: "/settings/team", label: "Invite and manage members" },
+                  { href: "/settings/users", label: "User directory and roles" },
+                  { href: "/settings/billing", label: "Plan and billing" },
+                  { href: "/settings/guardian", label: "Guardian guardrails" },
+                ].map((item, index) => (
+                  <Link
+                    key={item.href}
+                    href={item.href}
+                    className="group flex items-center justify-between gap-3 py-3 text-sm text-secondary transition-colors hover:text-foreground"
+                  >
+                    <span className="flex items-baseline gap-3">
+                      <span className="font-mono text-[9px] text-primary">{String(index + 1).padStart(2, "0")}</span>
+                      {item.label}
+                    </span>
+                    <ArrowUpRight className="h-3.5 w-3.5 text-secondary/40 transition-transform duration-300 group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-primary" />
+                  </Link>
+                ))}
               </div>
             </section>
           </aside>

@@ -44,7 +44,7 @@ export function ThemeToggle({ className }: { className?: string }) {
 
   if (!mounted) {
     return (
-      <div className={cn("h-9 w-9 rounded-xl border border-border/60 bg-card", className)} />
+      <div className={cn("h-9 w-9 border border-border bg-background", className)} />
     );
   }
 
@@ -52,7 +52,7 @@ export function ThemeToggle({ className }: { className?: string }) {
     <button
       onClick={toggleTheme}
       className={cn(
-        "flex h-9 w-9 items-center justify-center rounded-xl border border-border/60 bg-card text-foreground shadow-sm transition-all hover:bg-secondary/10 focus:outline-none focus:ring-2 focus:ring-primary/20 active:scale-95",
+        "flex h-9 w-9 items-center justify-center border border-border bg-background text-foreground shadow-sm transition-all hover:bg-secondary/10 focus:outline-none focus:outline-none focus-visible:border-primary",
         className
       )}
       title={`Switch to ${theme === "dark" ? "Light" : "Dark"} mode`}

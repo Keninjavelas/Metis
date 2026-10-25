@@ -3,8 +3,9 @@
 import { useQuery } from "@tanstack/react-query";
 import { fetchProjects } from "@/lib/api";
 import { ProjectPresenceCard } from "@/components/project-presence-card";
+import { PageHeader } from "@/components/editorial";
 import { Button } from "@/components/ui";
-import { PlusCircle, Search, Loader2, FolderRoot } from "lucide-react";
+import { Loader2, Plus, Search } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 
@@ -15,61 +16,73 @@ export default function ProjectsDashboard() {
     queryFn: fetchProjects,
   });
 
-  const filteredProjects = projects.filter((project) =>
-    project.name.toLowerCase().includes(search.toLowerCase()) ||
-    project.description?.toLowerCase().includes(search.toLowerCase())
+  const filteredProjects = projects.filter(
+    (project) =>
+      project.name.toLowerCase().includes(search.toLowerCase()) ||
+      project.description?.toLowerCase().includes(search.toLowerCase())
   );
 
   return (
     <div className="flex-1 overflow-y-auto bg-background custom-scrollbar">
-      <div className="mx-auto max-w-6xl space-y-6 px-5 py-8 lg:px-8">
-        <header className="flex flex-wrap items-end justify-between gap-4">
-          <div>
-            <p className="text-[11px] font-semibold uppercase tracking-wider text-secondary">Portfolio</p>
-            <h1 className="mt-1 text-2xl font-semibold tracking-tight text-foreground">Projects</h1>
-            <p className="mt-1 text-sm text-secondary">
-              {projects.length} workspace{projects.length === 1 ? "" : "s"} with runs, findings, and artifacts.
-            </p>
-          </div>
-          <Button asChild className="gap-2">
-            <Link href="/?new=1">
-              <PlusCircle className="h-4 w-4" />
-              New project
-            </Link>
-          </Button>
-        </header>
+      <div className="mx-auto max-w-6xl px-5 py-10 lg:px-10 lg:py-14">
+        <PageHeader
+          index="01"
+          kicker="Portfolio"
+          meta={`${projects.length} ${projects.length === 1 ? "workspace" : "workspaces"}`}
+          title={
+            <>
+              Projects<em className="text-primary">.</em>
+            </>
+          }
+          description="Every workspace carries its runs, findings, and artifacts. Open one to pick up the review where it left off."
+          actions={
+            <Button asChild>
+              <Link href="/?new=1">
+                <Plus className="mr-2 h-3.5 w-3.5" />
+                New project
+              </Link>
+            </Button>
+          }
+        />
 
-        <div className="relative max-w-sm">
-          <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-secondary/50" />
-          <input
-            value={search}
-            onChange={(event) => setSearch(event.target.value)}
-            placeholder="Search projects…"
-            className="h-9 w-full rounded-lg border border-border bg-surface pl-9 pr-3 text-sm text-foreground outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/10"
-          />
+        <div className="mt-8 flex flex-wrap items-end justify-between gap-4 border-b border-border pb-4">
+          <div className="relative w-full max-w-sm">
+            <Search className="pointer-events-none absolute left-0 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-secondary/50" />
+            <input
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+              placeholder="Search projects…"
+              aria-label="Search projects"
+              className="input-line h-10 pl-6 text-sm"
+            />
+          </div>
+          <span className="font-mono text-[8px] uppercase tracking-[0.18em] text-secondary/60">
+            {isLoading ? "Loading index" : `${filteredProjects.length} shown`}
+          </span>
         </div>
 
         {isLoading ? (
-          <div className="flex items-center justify-center py-16">
+          <div className="mt-8 flex items-center justify-center py-20">
             <Loader2 className="h-5 w-5 animate-spin text-primary" />
           </div>
         ) : filteredProjects.length > 0 ? (
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
-            {filteredProjects.map((project) => (
-              <ProjectPresenceCard key={project.id} project={project} />
+          <div className="mt-8 grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+            {filteredProjects.map((project, index) => (
+              <ProjectPresenceCard key={project.id} project={project} index={index + 1} />
             ))}
           </div>
         ) : (
-          <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-border px-6 py-16 text-center">
-            <div className="rounded-full border border-border bg-secondary/5 p-4">
-              <FolderRoot className="h-6 w-6 text-secondary/50" />
-            </div>
-            <h2 className="mt-4 text-sm font-semibold text-foreground">No projects found</h2>
-            <p className="mt-1 max-w-sm text-sm text-secondary">
-              {search ? `No projects match “${search}”.` : "Create a project from a requirements brief or launch a demo scenario."}
+          <div className="mt-8 border-b border-border py-20 text-center">
+            <p className="font-display text-4xl tracking-[-0.02em] text-foreground">
+              {search ? "Nothing on file." : "The index is empty."}
+            </p>
+            <p className="mx-auto mt-3 max-w-sm text-sm leading-relaxed text-secondary">
+              {search
+                ? `No projects match “${search}”. Try a different name or framework.`
+                : "Create a project from a requirements brief, or launch a demo scenario from the workspace."}
             </p>
             {!search && (
-              <Button asChild className="mt-4">
+              <Button asChild className="mt-6">
                 <Link href="/?new=1">Create your first project</Link>
               </Button>
             )}

@@ -6,22 +6,19 @@ import {
   Users,
   UserPlus,
   Trash2,
-  Shield,
   Eye,
   UserCheck,
   Search,
-  Mail,
   CheckCircle2,
   AlertCircle,
   Loader2,
   X,
   Copy,
-  Building2,
   Crown,
-  Sparkles,
 } from "lucide-react";
 import { getTeamMembers, inviteTeamMember, removeTeamMember, TeamMember } from "@/lib/api/team";
-import { Button, Input, Badge } from "@/components/ui";
+import { PageHeader } from "@/components/editorial";
+import { Button } from "@/components/ui";
 import { cn } from "@/lib/utils";
 
 export default function TeamSettingsPage() {
@@ -109,67 +106,47 @@ export default function TeamSettingsPage() {
   const getRoleIcon = (role: string) => {
     switch (role.toLowerCase()) {
       case "admin":
-        return <Crown className="h-3.5 w-3.5 text-amber-500" />;
+        return <Crown className="h-3 w-3 text-primary" />;
       case "architect":
       case "member":
-        return <UserCheck className="h-3.5 w-3.5 text-blue-500" />;
+        return <UserCheck className="h-3 w-3 text-accent" />;
       case "viewer":
       default:
-        return <Eye className="h-3.5 w-3.5 text-secondary" />;
-    }
-  };
-
-  const getRoleBadgeTone = (role: string) => {
-    switch (role.toLowerCase()) {
-      case "admin":
-        return "warm";
-      case "architect":
-      case "member":
-        return "primary";
-      case "viewer":
-      default:
-        return "default";
+        return <Eye className="h-3 w-3 text-secondary" />;
     }
   };
 
   return (
     <div className="flex flex-1 overflow-hidden bg-background">
-      <div className="flex-1 overflow-y-auto px-6 sm:px-12 py-10">
-        <div className="max-w-5xl mx-auto space-y-8">
-          
-          {/* Header */}
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-border/40 pb-6">
-            <div>
-              <div className="flex items-center gap-3">
-                <h1 className="text-3xl font-bold tracking-tight text-foreground">Team Management</h1>
-                <Badge tone={isEnterprise ? "warm" : "primary"} className="normal-case">
-                  {tier.toUpperCase()} PLAN
-                </Badge>
-              </div>
-              <p className="text-secondary text-sm mt-1">
-                Manage organization members, invite new teammates, and assign role-based permissions.
-              </p>
-            </div>
+      <div className="flex-1 overflow-y-auto px-5 py-10 lg:px-8 lg:py-14">
+        <div className="mx-auto max-w-5xl space-y-10">
+          <PageHeader
+            index="01"
+            kicker="Team"
+            title={
+              <>
+                The people <em className="text-primary">on file.</em>
+              </>
+            }
+            description="Manage organization members, invite new teammates, and assign role-based permissions."
+            meta={`${tier.toUpperCase()} PLAN`}
+            actions={
+              <Button onClick={() => setIsInviteModalOpen(true)} className="gap-2">
+                <UserPlus className="h-4 w-4" />
+                Invite teammate
+              </Button>
+            }
+          />
 
-            <Button
-              onClick={() => setIsInviteModalOpen(true)}
-              className="inline-flex items-center gap-2 self-start sm:self-auto"
-            >
-              <UserPlus className="h-4 w-4" />
-              Invite Teammate
-            </Button>
-          </div>
-
-          {/* Plan Limits Card */}
-          <div className="rounded-xl border border-border/60 bg-card p-6 shadow-sm">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="border border-border bg-surface/40 p-6">
+            <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
               <div className="flex items-center gap-4">
-                <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-primary/10 text-primary">
-                  <Users className="h-6 w-6" />
+                <div className="border border-border bg-background p-3 text-primary">
+                  <Users className="h-5 w-5" />
                 </div>
                 <div>
-                  <h3 className="font-semibold text-foreground">Seat Usage & Plan Capacity</h3>
-                  <p className="text-xs text-secondary mt-0.5">
+                  <p className="eyebrow">Seat usage & plan capacity</p>
+                  <p className="mt-1 text-sm text-secondary">
                     {isEnterprise
                       ? "Enterprise tier includes unlimited team seats and custom permissions."
                       : `You have used ${seatsUsed} of your ${maxSeats} available team seats.`}
@@ -177,132 +154,122 @@ export default function TeamSettingsPage() {
                 </div>
               </div>
 
-              <div className="flex items-center gap-4 sm:border-l sm:border-border/60 sm:pl-6">
-                <div className="text-right">
-                  <p className="text-xs text-secondary uppercase font-semibold tracking-wider">Seats Occupied</p>
-                  <p className="text-2xl font-black text-foreground">
-                    {isEnterprise ? `${seatsUsed} / Unlimited` : `${seatsUsed} / ${maxSeats}`}
-                  </p>
-                </div>
+              <div className="sm:border-l sm:border-border sm:pl-6">
+                <p className="font-mono text-[9px] uppercase tracking-[0.16em] text-secondary">Seats occupied</p>
+                <p className="mt-1 font-display text-3xl leading-none text-foreground">
+                  {isEnterprise ? `${seatsUsed} / ∞` : `${seatsUsed} / ${maxSeats}`}
+                </p>
               </div>
             </div>
 
-            {/* Capacity Progress Bar */}
             {!isEnterprise && (
-              <div className="mt-4 w-full bg-secondary/10 rounded-full h-2 overflow-hidden">
+              <div className="mt-5 h-px w-full bg-border">
                 <div
-                  className={cn(
-                    "h-full transition-all duration-500 rounded-full",
-                    seatsUsed / maxSeats > 0.9 ? "bg-red-500" : "bg-primary"
-                  )}
+                  className={cn("h-px transition-all duration-500", seatsUsed / maxSeats > 0.9 ? "bg-primary" : "bg-accent")}
                   style={{ width: `${Math.min(100, (seatsUsed / maxSeats) * 100)}%` }}
                 />
               </div>
             )}
           </div>
 
-          {/* Members Controls: Search */}
-          <div className="flex items-center justify-between gap-4">
-            <div className="relative flex-1 max-w-sm">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-secondary/60" />
+          <div className="flex flex-wrap items-center justify-between gap-4 border-y border-border py-3">
+            <div className="relative max-w-sm flex-1">
+              <Search className="absolute left-0 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-secondary/60" />
               <input
                 type="text"
-                placeholder="Search by name, email, or role..."
+                placeholder="Search by name, email, or role…"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full pl-9 pr-4 py-2 text-sm rounded-lg border border-border/80 bg-background text-foreground placeholder:text-secondary/50 focus:outline-none focus:ring-2 focus:ring-primary/20"
+                aria-label="Search team members"
+                className="w-full border-b border-border bg-transparent py-2 pl-6 pr-4 text-xs text-foreground outline-none transition-colors placeholder:text-secondary/50 focus:border-primary"
               />
             </div>
-            <p className="text-xs text-secondary font-medium">
+            <p className="font-mono text-[9px] uppercase tracking-[0.16em] text-secondary">
               Showing {filteredMembers.length} member{filteredMembers.length !== 1 ? "s" : ""}
             </p>
           </div>
 
-          {/* Error Banner */}
           {isError && (
-            <div className="p-4 rounded-lg bg-red-500/10 border border-red-500/20 text-red-600 text-sm flex items-center gap-3">
-              <AlertCircle className="h-5 w-5 shrink-0" />
+            <div className="flex items-center gap-3 border-l-2 border-primary bg-primary/[0.06] p-4 text-sm text-primary">
+              <AlertCircle className="h-4 w-4 shrink-0" />
               <p>{(error as Error)?.message || "Failed to load team members."}</p>
             </div>
           )}
 
-          {/* Members Table */}
-          <div className="rounded-xl border border-border/60 bg-card overflow-hidden shadow-sm">
+          <div className="border border-border">
             {isLoading ? (
-              <div className="p-12 text-center text-secondary space-y-3">
-                <Loader2 className="h-6 w-6 animate-spin mx-auto text-primary" />
-                <p className="text-sm">Loading team members...</p>
+              <div className="space-y-3 p-12 text-center text-secondary">
+                <Loader2 className="mx-auto h-6 w-6 animate-spin text-primary" />
+                <p className="text-sm">Loading team members…</p>
               </div>
             ) : filteredMembers.length === 0 ? (
-              <div className="p-12 text-center text-secondary space-y-3">
-                <Users className="h-10 w-10 mx-auto text-secondary/40" />
-                <p className="text-base font-semibold text-foreground">No team members found</p>
-                <p className="text-xs max-w-sm mx-auto">
+              <div className="space-y-2 p-14 text-center">
+                <span className="font-mono text-2xs uppercase tracking-[0.2em] text-secondary/50">
+                  {searchQuery ? "00 / No results" : "00 / Empty roster"}
+                </span>
+                <p className="font-display text-xl text-foreground">
+                  {searchQuery ? "No team members found" : "Start building your team"}
+                </p>
+                <p className="mx-auto max-w-sm text-xs text-secondary">
                   {searchQuery
                     ? "No members match your search criteria. Try a different query."
-                    : "Start building your architecture engineering team by inviting team members."}
+                    : "Invite a teammate to begin your architecture engineering practice."}
                 </p>
               </div>
             ) : (
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-sm">
-                  <thead className="bg-secondary/5 border-b border-border/60 text-xs uppercase font-semibold text-secondary tracking-wider">
-                    <tr>
-                      <th className="px-6 py-4">User</th>
-                      <th className="px-6 py-4">Role</th>
-                      <th className="px-6 py-4">Status</th>
-                      <th className="px-6 py-4">Joined / Invited</th>
-                      <th className="px-6 py-4 text-right">Actions</th>
+                  <thead>
+                    <tr className="border-b border-border">
+                      <th className="px-5 py-3 font-mono text-[9px] font-normal uppercase tracking-[0.18em] text-secondary">User</th>
+                      <th className="px-5 py-3 font-mono text-[9px] font-normal uppercase tracking-[0.18em] text-secondary">Role</th>
+                      <th className="px-5 py-3 font-mono text-[9px] font-normal uppercase tracking-[0.18em] text-secondary">Status</th>
+                      <th className="px-5 py-3 font-mono text-[9px] font-normal uppercase tracking-[0.18em] text-secondary">Joined / invited</th>
+                      <th className="px-5 py-3 text-right font-mono text-[9px] font-normal uppercase tracking-[0.18em] text-secondary">Actions</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-border/40">
+                  <tbody className="divide-y divide-border">
                     {filteredMembers.map((member) => (
-                      <tr key={member.id} className="hover:bg-secondary/5 transition-colors">
-                        {/* Member Identity */}
-                        <td className="px-6 py-4">
+                      <tr key={member.id} className="transition-colors hover:bg-surface/40">
+                        <td className="px-5 py-4">
                           <div className="flex items-center gap-3">
-                            <div className="flex h-9 w-9 items-center justify-center rounded-full bg-primary/10 text-primary text-xs font-bold shrink-0">
+                            <span className="flex h-9 w-9 shrink-0 items-center justify-center border border-border font-mono text-[11px] text-primary">
                               {member.full_name.charAt(0).toUpperCase()}
-                            </div>
+                            </span>
                             <div>
-                              <p className="font-semibold text-foreground">{member.full_name}</p>
-                              <p className="text-xs text-secondary">{member.email}</p>
+                              <p className="font-medium text-foreground">{member.full_name}</p>
+                              <p className="font-mono text-[10px] text-secondary">{member.email}</p>
                             </div>
                           </div>
                         </td>
 
-                        {/* Role Badge */}
-                        <td className="px-6 py-4">
-                          <div className="flex items-center gap-1.5">
-                            <Badge tone={getRoleBadgeTone(member.role)} className="inline-flex items-center gap-1">
-                              {getRoleIcon(member.role)}
-                              <span>{member.role.toUpperCase()}</span>
-                            </Badge>
-                          </div>
+                        <td className="px-5 py-4">
+                          <span className={cn("tag inline-flex items-center gap-1", member.role.toLowerCase() === "admin" ? "tag-accent" : "")}>
+                            {getRoleIcon(member.role)}
+                            <span>{member.role.toUpperCase()}</span>
+                          </span>
                         </td>
 
-                        {/* Status */}
-                        <td className="px-6 py-4">
+                        <td className="px-5 py-4">
                           <span
                             className={cn(
-                              "inline-flex items-center gap-1.5 text-xs font-medium px-2.5 py-1 rounded-full border",
+                              "inline-flex items-center gap-1.5 border px-2 py-1 font-mono text-[9px] uppercase tracking-[0.14em]",
                               member.status === "Active"
-                                ? "bg-green-500/10 text-green-600 border-green-500/20"
-                                : "bg-amber-500/10 text-amber-600 border-amber-500/20"
+                                ? "border-accent/40 text-accent"
+                                : "border-amber-500/40 text-amber-600 dark:text-amber-400"
                             )}
                           >
                             <span
                               className={cn(
-                                "h-1.5 w-1.5 rounded-full",
-                                member.status === "Active" ? "bg-green-500" : "bg-amber-500 animate-pulse"
+                                "h-1.5 w-1.5",
+                                member.status === "Active" ? "bg-accent" : "animate-pulse bg-amber-500"
                               )}
                             />
                             {member.status}
                           </span>
                         </td>
 
-                        {/* Joined Date */}
-                        <td className="px-6 py-4 text-xs text-secondary">
+                        <td className="px-5 py-4 font-mono text-[10px] uppercase tracking-[0.12em] text-secondary">
                           {new Date(member.created_at).toLocaleDateString(undefined, {
                             year: "numeric",
                             month: "short",
@@ -310,12 +277,12 @@ export default function TeamSettingsPage() {
                           })}
                         </td>
 
-                        {/* Actions */}
-                        <td className="px-6 py-4 text-right">
+                        <td className="px-5 py-4 text-right">
                           <button
                             onClick={() => setUserToRemove(member)}
-                            className="p-2 text-secondary hover:text-red-600 hover:bg-red-500/10 rounded-lg transition-colors"
+                            className="p-2 text-secondary transition-colors hover:text-primary"
                             title="Remove member"
+                            aria-label={`Remove ${member.full_name}`}
                           >
                             <Trash2 className="h-4 w-4" />
                           </button>
@@ -330,33 +297,34 @@ export default function TeamSettingsPage() {
         </div>
       </div>
 
-      {/* Invite User Modal */}
       {isInviteModalOpen && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-card border border-border/80 rounded-2xl w-full max-w-lg shadow-2xl p-6 relative space-y-6">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4">
+          <div className="relative w-full max-w-lg space-y-6 border border-border bg-background p-6 shadow-plate">
             <button
               onClick={resetInviteForm}
-              className="absolute top-5 right-5 text-secondary hover:text-foreground p-1 rounded-lg hover:bg-secondary/10 transition-colors"
+              className="absolute right-4 top-4 p-1 text-secondary transition-colors hover:text-foreground"
+              aria-label="Close invite dialog"
             >
               <X className="h-5 w-5" />
             </button>
 
-            <div>
-              <h2 className="text-xl font-bold text-foreground">Invite Teammate</h2>
-              <p className="text-xs text-secondary mt-1">
+            <div className="border-b border-border pb-4">
+              <span className="eyebrow">Invitation / 001</span>
+              <h2 className="mt-2 font-display text-2xl text-foreground">Invite teammate</h2>
+              <p className="mt-1 text-xs text-secondary">
                 Send an invitation to join your organization workspace.
               </p>
             </div>
 
             {inviteSuccessData ? (
               <div className="space-y-4 py-2">
-                <div className="p-4 rounded-xl bg-green-500/10 border border-green-500/20 text-green-600 text-sm space-y-2">
-                  <div className="flex items-center gap-2 font-semibold">
-                    <CheckCircle2 className="h-5 w-5 shrink-0" />
-                    Invitation Link Generated!
+                <div className="space-y-2 border-l-2 border-accent bg-accent/[0.06] p-4 text-sm text-accent">
+                  <div className="flex items-center gap-2 font-medium">
+                    <CheckCircle2 className="h-4 w-4 shrink-0" />
+                    Invitation link generated
                   </div>
-                  <p className="text-xs text-green-700 dark:text-green-400">
-                    An invitation was created for <span className="font-bold">{inviteSuccessData.email}</span>. You can copy the sign-up link below:
+                  <p className="text-xs leading-relaxed text-secondary">
+                    An invitation was created for <span className="font-semibold text-foreground">{inviteSuccessData.email}</span>. Copy the sign-up link below:
                   </p>
                 </div>
 
@@ -365,11 +333,11 @@ export default function TeamSettingsPage() {
                     type="text"
                     readOnly
                     value={`${typeof window !== "undefined" ? window.location.origin : ""}${inviteSuccessData.invite_url}`}
-                    className="w-full text-xs font-mono px-3 py-2.5 rounded-lg border border-border bg-background text-foreground"
+                    className="w-full border border-border bg-surface/40 px-3 py-2.5 font-mono text-[11px] text-foreground"
                   />
-                  <Button onClick={copyInviteLink} variant="outline" className="shrink-0 inline-flex items-center gap-1.5">
-                    {copiedLink ? <CheckCircle2 className="h-4 w-4 text-green-500" /> : <Copy className="h-4 w-4" />}
-                    {copiedLink ? "Copied!" : "Copy"}
+                  <Button onClick={copyInviteLink} variant="outline" className="shrink-0 gap-1.5">
+                    {copiedLink ? <CheckCircle2 className="h-4 w-4 text-accent" /> : <Copy className="h-4 w-4" />}
+                    {copiedLink ? "Copied" : "Copy"}
                   </Button>
                 </div>
 
@@ -382,52 +350,57 @@ export default function TeamSettingsPage() {
             ) : (
               <form onSubmit={handleInviteSubmit} className="space-y-4">
                 {inviteMutation.isError && (
-                  <div className="p-3 rounded-lg bg-red-500/10 border border-red-500/20 text-red-600 text-xs">
+                  <div className="border-l-2 border-primary bg-primary/[0.06] p-3 text-xs text-primary">
                     {(inviteMutation.error as Error)?.message || "Failed to send invitation."}
                   </div>
                 )}
 
-                <div className="space-y-1.5">
-                  <label className="text-xs font-semibold text-foreground">Email Address *</label>
-                  <Input
+                <div className="space-y-2">
+                  <label className="field-label" htmlFor="invite-email">Email address *</label>
+                  <input
+                    id="invite-email"
                     type="email"
                     required
                     placeholder="colleague@company.com"
                     value={inviteEmail}
                     onChange={(e) => setInviteEmail(e.target.value)}
+                    className="input-line"
                   />
                 </div>
 
-                <div className="space-y-1.5">
-                  <label className="text-xs font-semibold text-foreground">Full Name (Optional)</label>
-                  <Input
+                <div className="space-y-2">
+                  <label className="field-label" htmlFor="invite-name">Full name (optional)</label>
+                  <input
+                    id="invite-name"
                     type="text"
                     placeholder="Jane Doe"
                     value={inviteFullName}
                     onChange={(e) => setInviteFullName(e.target.value)}
+                    className="input-line"
                   />
                 </div>
 
-                <div className="space-y-1.5">
-                  <label className="text-xs font-semibold text-foreground">Assign Role *</label>
+                <div className="space-y-2">
+                  <label className="field-label" htmlFor="invite-role">Assign role *</label>
                   <select
+                    id="invite-role"
                     value={inviteRole}
                     onChange={(e) => setInviteRole(e.target.value)}
-                    className="w-full rounded-lg border border-border bg-background px-4 py-3 text-sm text-foreground outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/20"
+                    className="w-full border border-border bg-background px-3 py-2.5 text-sm text-foreground outline-none transition-colors focus:border-primary"
                   >
-                    <option value="admin">Admin - Full access to team, billing & projects</option>
-                    <option value="member">Member - Create and modify architecture diagrams</option>
-                    <option value="viewer">Viewer - Read-only access to reviews & diagrams</option>
+                    <option value="admin">Admin — full access to team, billing & projects</option>
+                    <option value="member">Member — create and modify architecture diagrams</option>
+                    <option value="viewer">Viewer — read-only access to reviews & diagrams</option>
                   </select>
                 </div>
 
-                <div className="pt-4 flex justify-end gap-3 border-t border-border/40">
+                <div className="flex justify-end gap-3 border-t border-border pt-4">
                   <Button type="button" variant="outline" onClick={resetInviteForm}>
                     Cancel
                   </Button>
-                  <Button type="submit" disabled={inviteMutation.isPending} className="inline-flex items-center gap-2">
+                  <Button type="submit" disabled={inviteMutation.isPending} className="gap-2">
                     {inviteMutation.isPending && <Loader2 className="h-4 w-4 animate-spin" />}
-                    Send Invitation
+                    Send invitation
                   </Button>
                 </div>
               </form>
@@ -436,33 +409,32 @@ export default function TeamSettingsPage() {
         </div>
       )}
 
-      {/* Remove Confirmation Modal */}
       {userToRemove && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-card border border-border/80 rounded-2xl w-full max-w-md shadow-2xl p-6 space-y-4">
-            <h3 className="text-lg font-bold text-foreground">Remove Team Member?</h3>
-            <p className="text-xs text-secondary leading-relaxed">
-              Are you sure you want to remove <span className="font-semibold text-foreground">{userToRemove.email}</span>? This action will revoke their access to all organization projects and artifacts immediately.
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4">
+          <div className="w-full max-w-md space-y-4 border border-border bg-background p-6 shadow-plate">
+            <span className="eyebrow">Revoke access</span>
+            <h3 className="font-display text-2xl text-foreground">Remove team member?</h3>
+            <p className="text-sm leading-relaxed text-secondary">
+              Are you sure you want to remove <span className="font-medium text-foreground">{userToRemove.email}</span>? This action will revoke their access to all organization projects and artifacts immediately.
             </p>
 
             {removeMutation.isError && (
-              <div className="p-3 rounded-lg bg-red-500/10 border border-red-500/20 text-red-600 text-xs">
+              <div className="border-l-2 border-primary bg-primary/[0.06] p-3 text-xs text-primary">
                 {(removeMutation.error as Error)?.message || "Failed to remove team member."}
               </div>
             )}
 
-            <div className="pt-2 flex justify-end gap-3">
+            <div className="flex justify-end gap-3 border-t border-border pt-4">
               <Button variant="outline" onClick={() => setUserToRemove(null)}>
                 Cancel
               </Button>
               <Button
                 variant="primary"
-                className="bg-red-600 hover:bg-red-700 text-white"
                 disabled={removeMutation.isPending}
                 onClick={() => removeMutation.mutate(userToRemove.id)}
               >
-                {removeMutation.isPending && <Loader2 className="h-4 w-4 animate-spin mr-1.5" />}
-                Confirm Remove
+                {removeMutation.isPending && <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />}
+                Confirm remove
               </Button>
             </div>
           </div>

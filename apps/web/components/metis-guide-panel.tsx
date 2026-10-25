@@ -105,10 +105,10 @@ export function MetisGuidePanel({
   };
 
   return (
-    <section className="rounded-xl border border-border bg-surface">
+    <section className="border border-border bg-surface/40">
       <header className="flex flex-wrap items-start justify-between gap-3 border-b border-border px-5 py-4">
         <div className="space-y-1">
-          <div className="flex items-center gap-2 text-sm font-semibold text-foreground">
+          <div className="flex items-center gap-2.5 font-display text-2xl leading-none text-foreground">
             <Compass className="h-4 w-4 text-primary" />
             Metis Guide
           </div>
@@ -133,7 +133,7 @@ export function MetisGuidePanel({
       <div className="grid gap-5 p-5 xl:grid-cols-2">
         <div className="space-y-3">
           <div className="flex items-center justify-between gap-3">
-            <label htmlFor="metis-guide-question" className="flex items-center gap-1.5 text-xs font-medium text-secondary">
+            <label htmlFor="metis-guide-question" className="flex items-center gap-1.5 font-mono text-2xs uppercase tracking-[0.16em] text-secondary">
               <MessageSquareText className="h-3.5 w-3.5" />
               Your question
             </label>
@@ -145,7 +145,7 @@ export function MetisGuidePanel({
                 }
               }}
               value=""
-              className="max-w-[220px] rounded-lg border border-border bg-background px-2 py-1 text-xs text-secondary outline-none focus:border-primary"
+              className="max-w-[220px] border border-border bg-background px-2 py-1 text-xs text-secondary outline-none focus:border-primary"
             >
               <option value="" disabled>
                 Suggested questions
@@ -163,7 +163,7 @@ export function MetisGuidePanel({
             value={question}
             onChange={(event) => setQuestion(event.target.value)}
             placeholder={quickActions[0]?.prompt ?? "Ask about this project"}
-            className="min-h-24 rounded-lg border-border bg-background text-sm"
+            className="min-h-24 bg-background text-sm"
           />
 
           <div className="flex flex-wrap items-center justify-between gap-3">
@@ -172,7 +172,6 @@ export function MetisGuidePanel({
               onClick={handleSubmit}
               disabled={isPending || !question.trim()}
               size="sm"
-              className="rounded-lg"
             >
               {isPending ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : null}
               Ask
@@ -181,7 +180,7 @@ export function MetisGuidePanel({
 
           {quickActions.length > 0 && (
             <div className="space-y-2 border-t border-border pt-3">
-              <p className="text-xs font-medium text-secondary">Suggested topics</p>
+              <p className="eyebrow">Suggested topics</p>
               <div className="flex flex-wrap gap-2">
                 {quickActions.map((action) => (
                   <button
@@ -195,7 +194,7 @@ export function MetisGuidePanel({
                         nonce: Date.now(),
                       })
                     }
-                    className="rounded-lg border border-border bg-background px-2.5 py-1.5 text-xs font-medium text-foreground transition-colors hover:border-primary/40 hover:text-primary"
+                    className="tag transition-colors hover:border-primary/50 hover:text-primary"
                   >
                     {action.label}
                   </button>
@@ -205,9 +204,9 @@ export function MetisGuidePanel({
           )}
         </div>
 
-        <div className="rounded-lg border border-border bg-background p-4">
+        <div className="border border-border bg-background p-5">
           <div className="mb-3 flex items-center justify-between gap-3">
-            <div className="flex items-center gap-1.5 text-xs font-medium text-secondary">
+            <div className="flex items-center gap-1.5 font-mono text-2xs uppercase tracking-[0.16em] text-secondary">
               <Sparkles className="h-3.5 w-3.5 text-primary" />
               Response
             </div>
@@ -228,24 +227,24 @@ export function MetisGuidePanel({
               </p>
             </div>
           ) : errorMessage ? (
-            <div className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700 dark:border-red-900/50 dark:bg-red-950/20 dark:text-red-400">
+            <div className="border-l-2 border-primary bg-primary/[0.06] px-4 py-3 text-sm text-foreground">
               {errorMessage}
             </div>
           ) : response ? (
             <div className="space-y-4">
               <div className="space-y-1.5">
-                <h3 className="text-sm font-semibold text-foreground">{response.title}</h3>
+                <h3 className="font-display text-2xl leading-tight text-foreground">{response.title}</h3>
                 <p className="whitespace-pre-wrap text-sm leading-relaxed text-secondary">{response.answer}</p>
               </div>
 
               {response.key_points.length > 0 && (
                 <div className="space-y-1.5">
-                  <p className="text-[11px] font-medium uppercase tracking-wide text-secondary">Key points</p>
+                  <p className="eyebrow">Key points</p>
                   <ul className="space-y-1.5">
                     {response.key_points.map((point, index) => (
                       <li
                         key={`${point}-${index}`}
-                        className="rounded-lg border border-border bg-surface px-3 py-2 text-sm text-foreground"
+                        className="border-l border-border bg-surface/60 px-3 py-2 text-sm text-foreground"
                       >
                         {point}
                       </li>
@@ -256,12 +255,12 @@ export function MetisGuidePanel({
 
               {response.citations.length > 0 && (
                 <div className="space-y-1.5">
-                  <p className="text-[11px] font-medium uppercase tracking-wide text-secondary">Grounded in</p>
+                  <p className="eyebrow">Grounded in</p>
                   <div className="flex flex-wrap gap-1.5">
                     {response.citations.map((citation, index) => (
                       <span
                         key={`${citation}-${index}`}
-                        className="inline-flex items-center gap-1 rounded-md border border-border bg-surface px-2 py-1 text-[11px] font-medium text-secondary"
+                        className="tag"
                       >
                         <BookOpen className="h-3 w-3" />
                         {citation}
@@ -273,7 +272,7 @@ export function MetisGuidePanel({
 
               {response.suggested_questions.length > 0 && (
                 <div className="space-y-1.5 border-t border-border pt-3">
-                  <p className="text-[11px] font-medium uppercase tracking-wide text-secondary">Ask next</p>
+                  <p className="eyebrow">Ask next</p>
                   <div className="flex flex-wrap gap-1.5">
                     {response.suggested_questions.map((suggestion, index) => (
                       <button
@@ -286,7 +285,7 @@ export function MetisGuidePanel({
                             nonce: Date.now(),
                           })
                         }
-                        className="rounded-lg border border-border bg-surface px-2.5 py-1.5 text-left text-xs font-medium text-foreground transition-colors hover:border-primary/40 hover:text-primary"
+                        className="tag text-left transition-colors hover:border-primary/50 hover:text-primary"
                       >
                         {suggestion}
                       </button>

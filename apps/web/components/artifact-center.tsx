@@ -18,7 +18,6 @@ import { downloadArtifact, fetchArtifactBlob, openArtifact } from "@/lib/api/art
 import { Button } from "@/components/ui";
 import { cn } from "@/lib/utils";
 import { motion } from "framer-motion";
-import { useTheme } from "@/lib/theme-context";
 import { DeployPanel } from "./DeployPanel";
 import { ArchitectureCanvasLoader } from "./ArchitectureCanvasLoader";
 import { EmbedBadgeModal } from "./EmbedBadgeModal";
@@ -29,7 +28,6 @@ interface ArtifactCenterProps {
 }
 
 export function ArtifactCenter({ run, presentationMode = false }: ArtifactCenterProps) {
-  const { paradigm } = useTheme();
   const [selectedArtifact, setSelectedArtifact] = useState<Artifact | null>(
     run.artifacts?.find((a) => a.file_name === "architecture.json") || run.artifacts?.[0] || null
   );
@@ -62,15 +60,14 @@ export function ArtifactCenter({ run, presentationMode = false }: ArtifactCenter
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
         className={cn(
-          "flex flex-col items-center justify-center py-24 text-center space-y-5",
-          paradigm === "synthesis" && "bg-surface rounded-2xl border border-border"
+          "flex flex-col items-center justify-center space-y-5 border border-dashed border-border py-24 text-center"
         )}
       >
-        <div className="p-6 rounded-full border border-border bg-secondary/5">
-          <FileArchive className="h-12 w-12 text-secondary" />
+        <div className="border border-border p-6">
+          <FileArchive className="h-10 w-10 text-secondary/60" />
         </div>
         <div className="space-y-1.5">
-          <h3 className="text-lg font-semibold text-foreground">No artifacts generated</h3>
+          <h3 className="font-display text-2xl text-foreground">No artifacts generated</h3>
           <p className="max-w-md mx-auto text-sm text-secondary">
             Technical specifications, architecture diagrams, and delivery plans will appear here once the workflow is complete.
           </p>
@@ -81,13 +78,13 @@ export function ArtifactCenter({ run, presentationMode = false }: ArtifactCenter
 
   if (presentationMode) {
     return (
-      <div className="relative h-[calc(100vh-180px)] min-h-[620px] overflow-hidden rounded-2xl border border-border/40 bg-white dark:bg-white/[0.02]">
+      <div className="relative h-[calc(100vh-180px)] min-h-[620px] overflow-hidden border border-border bg-[#0b0a09]">
         <div className="absolute left-4 top-4 z-20">
           <Button variant="secondary" size="sm" className="h-9 gap-2 px-3" onClick={() => setIsBadgeModalOpen(true)}>
             <Hash className="h-4 w-4" /> Embed badge
           </Button>
         </div>
-        <div className="h-full bg-[#0B1020] p-4">
+        <div className="h-full bg-[#0b0a09] p-4">
           {selectedArtifact?.file_name === "architecture.json" ? (
             <ArchitectureCanvasLoader artifactId={selectedArtifact.id} projectId={run.project_id} />
           ) : (
@@ -116,7 +113,7 @@ export function ArtifactCenter({ run, presentationMode = false }: ArtifactCenter
     <div className="grid grid-cols-1 gap-4 xl:grid-cols-12 xl:gap-6">
       {/* Left: artifact list */}
       <div className="xl:col-span-3">
-        <h3 className="mb-3 px-1 text-xs font-semibold uppercase tracking-wider text-secondary">Solution assets</h3>
+        <h3 className="mb-3 px-1 font-mono text-[9px] uppercase tracking-[0.18em] text-secondary">Solution assets</h3>
         <div className="flex gap-2 overflow-x-auto pb-2 custom-scrollbar xl:flex-col xl:overflow-visible xl:pb-0">
           {run.artifacts.map((artifact) => {
             const isActive = selectedArtifact?.id === artifact.id;
@@ -126,16 +123,16 @@ export function ArtifactCenter({ run, presentationMode = false }: ArtifactCenter
                 type="button"
                 onClick={() => setSelectedArtifact(artifact)}
                 className={cn(
-                  "flex min-w-[220px] items-center gap-3 rounded-xl border p-3 text-left transition-colors xl:min-w-0 xl:w-full",
+                  "flex min-w-[220px] items-center gap-3 border p-3 text-left transition-colors xl:min-w-0 xl:w-full",
                   isActive
-                    ? "border-primary/50 bg-primary/10 text-primary"
-                    : "border-border bg-surface text-foreground hover:border-primary/30"
+                    ? "border-primary bg-primary/[0.06] text-foreground"
+                    : "border-border bg-surface/40 text-foreground hover:border-foreground/40"
                 )}
               >
                 <div
                   className={cn(
-                    "shrink-0 rounded-lg p-2",
-                    isActive ? "bg-primary text-white" : "bg-secondary/10 text-secondary"
+                    "shrink-0 border p-2",
+                    isActive ? "border-primary/40 text-primary" : "border-border text-secondary"
                   )}
                 >
                   <FileText className="h-4 w-4" />
@@ -151,11 +148,11 @@ export function ArtifactCenter({ run, presentationMode = false }: ArtifactCenter
       </div>
 
       {/* Center: preview */}
-      <div className="flex min-h-[420px] flex-col overflow-hidden rounded-xl border border-border bg-surface xl:col-span-6 xl:h-[calc(100vh-300px)] xl:min-h-[560px]">
+      <div className="flex min-h-[420px] flex-col overflow-hidden border border-border bg-surface/40 xl:col-span-6 xl:h-[calc(100vh-300px)] xl:min-h-[560px]">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-4 py-3">
           <div className="flex min-w-0 items-center gap-2">
             <Eye className="h-4 w-4 shrink-0 text-primary" />
-            <span className="truncate text-sm font-semibold text-foreground">
+            <span className="truncate font-mono text-xs uppercase tracking-[0.06em] text-foreground">
               {selectedArtifact?.file_name}
             </span>
           </div>
@@ -173,12 +170,12 @@ export function ArtifactCenter({ run, presentationMode = false }: ArtifactCenter
         </div>
 
         {actionError && (
-          <div className="border-b border-red-500/20 bg-red-500/10 px-4 py-2 text-xs font-medium text-red-500">
+          <div className="border-b border-primary/30 bg-primary/[0.06] px-4 py-2 text-xs font-medium text-primary">
             {actionError}
           </div>
         )}
 
-        <div className="relative flex-1 overflow-hidden bg-[#0B1020]">
+        <div className="relative flex-1 overflow-hidden bg-[#0b0a09]">
           {!selectedArtifact ? (
             <div className="flex h-full items-center justify-center text-sm text-white/50">Select an artifact</div>
           ) : selectedArtifact.file_name === "architecture.json" ? (
@@ -193,10 +190,10 @@ export function ArtifactCenter({ run, presentationMode = false }: ArtifactCenter
 
       {/* Right: real metadata */}
       <div className="xl:col-span-3 flex flex-col gap-4">
-        <section className="rounded-xl border border-border bg-surface p-4">
+        <section className="border border-border bg-surface/40 p-4">
           <div className="mb-4 flex items-center gap-2">
             <Info className="h-4 w-4 text-primary" />
-            <h4 className="text-xs font-semibold uppercase tracking-wider text-secondary">Asset information</h4>
+            <h4 className="font-mono text-[9px] uppercase tracking-[0.18em] text-secondary">Asset information</h4>
           </div>
           <div className="space-y-3">
             <MetaItem label="Created" value={format(new Date(selectedArtifact?.created_at || Date.now()), "MMM dd, HH:mm")} />
@@ -205,10 +202,10 @@ export function ArtifactCenter({ run, presentationMode = false }: ArtifactCenter
           </div>
         </section>
 
-        <section className="rounded-xl border border-border bg-surface p-4">
+        <section className="border border-border bg-surface/40 p-4">
           <div className="mb-4 flex items-center gap-2">
             <Clock className="h-4 w-4 text-primary" />
-            <h4 className="text-xs font-semibold uppercase tracking-wider text-secondary">Run context</h4>
+            <h4 className="font-mono text-[9px] uppercase tracking-[0.18em] text-secondary">Run context</h4>
           </div>
           <div className="space-y-3">
             <MetaItem label="Version" value={`v${run.version ?? 1}`} />
@@ -291,7 +288,7 @@ function ArtifactPreview({ artifact, onOpen }: { artifact: Artifact; onOpen: () 
 
   if (state.kind === "error") {
     return (
-      <div className="flex h-full items-center justify-center p-6 text-center text-sm text-red-400">{state.error}</div>
+      <div className="flex h-full items-center justify-center p-6 text-center text-sm text-primary">{state.error}</div>
     );
   }
 
@@ -299,14 +296,14 @@ function ArtifactPreview({ artifact, onOpen }: { artifact: Artifact; onOpen: () 
     return (
       <div className="flex h-full items-center justify-center overflow-auto p-4">
         {/* eslint-disable-next-line @next/next/no-img-element -- Blob URLs cannot be routed through the Next.js image optimizer. */}
-        <img src={state.url} alt={artifact.file_name} className="max-h-full max-w-full rounded-lg object-contain" />
+        <img src={state.url} alt={artifact.file_name} className="max-h-full max-w-full object-contain" />
       </div>
     );
   }
 
   if (state.kind === "json" && state.text) {
     return (
-      <pre className="h-full overflow-auto p-4 font-mono text-[11px] leading-relaxed text-slate-300 custom-scrollbar">
+      <pre className="h-full overflow-auto p-4 font-mono text-[11px] leading-relaxed text-[#ece5da]/80 custom-scrollbar">
         {state.text}
       </pre>
     );
@@ -314,11 +311,11 @@ function ArtifactPreview({ artifact, onOpen }: { artifact: Artifact; onOpen: () 
 
   return (
     <div className="flex h-full flex-col items-center justify-center gap-5 p-6 text-center">
-      <div className="rounded-2xl border border-white/10 bg-white/5 p-6">
+      <div className="border border-white/10 p-6">
         <FileText className="h-12 w-12 text-primary" />
       </div>
       <div className="space-y-1">
-        <h4 className="text-sm font-semibold text-white">{artifact.file_name}</h4>
+        <h4 className="font-display text-2xl text-white">{artifact.file_name}</h4>
         <p className="text-xs uppercase tracking-wider text-white/40">{artifact.artifact_type} document</p>
       </div>
       <Button
@@ -336,8 +333,8 @@ function ArtifactPreview({ artifact, onOpen }: { artifact: Artifact; onOpen: () 
 function MetaItem({ label, value }: { label: string; value: string }) {
   return (
     <div className="flex items-center justify-between gap-3">
-      <span className="text-[10px] font-semibold uppercase tracking-wider text-secondary/60">{label}</span>
-      <span className="truncate text-xs font-medium text-foreground">{value}</span>
+      <span className="font-mono text-[8px] uppercase tracking-[0.14em] text-secondary/60">{label}</span>
+      <span className="truncate font-mono text-[10px] text-foreground">{value}</span>
     </div>
   );
 }

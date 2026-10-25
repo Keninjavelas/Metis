@@ -4,24 +4,13 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import {
-  FolderRoot,
-  BookOpen,
-  ShieldCheck,
-  LayoutTemplate,
-  Users,
-  Building2,
-  Settings,
-  Boxes,
-  Puzzle,
+  ArrowUpRight,
   ChevronDown,
   ChevronRight,
-  Clock,
-  ClipboardCheck,
-  TrendingUp,
   LogOut,
+  Menu,
   Moon,
   Sun,
-  Menu,
   X,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -30,52 +19,114 @@ import { useTheme } from "@/lib/theme-context";
 import { useEffect, useState } from "react";
 
 const NAV_ITEMS = [
-  { label: "Home", icon: LayoutTemplate, href: "/" },
-  { label: "Projects", icon: FolderRoot, href: "/projects" },
-  { label: "Reviews", icon: ClipboardCheck, href: "/reviews" },
-  { label: "Guide", icon: BookOpen, href: "/docs" },
+  { label: "Workspace", href: "/" },
+  { label: "Projects", href: "/projects" },
+  { label: "Reviews", href: "/reviews" },
+  { label: "Guide", href: "/docs" },
 ];
 
 const ADVANCED_ITEMS = [
-  { label: "Decision Records", icon: Boxes, href: "/decisions" },
-  { label: "Threat Models", icon: ShieldCheck, href: "/threat-models" },
-  { label: "Cost Analysis", icon: TrendingUp, href: "/cost-analysis" },
-  { label: "Organization", icon: Building2, href: "/organizations" },
-  { label: "Knowledge Base", icon: BookOpen, href: "/organizations/knowledge" },
-  { label: "Team", icon: Users, href: "/settings/team" },
-  { label: "Guardian", icon: ShieldCheck, href: "/settings/guardian" },
-  { label: "Plugins", icon: Puzzle, href: "/plugins" },
-  { label: "Quality Center", icon: ShieldCheck, href: "/benchmarks" },
-  { label: "Billing", icon: Settings, href: "/settings/billing" },
-  { label: "Pricing", icon: TrendingUp, href: "/pricing" },
+  { label: "Decision Records", href: "/decisions" },
+  { label: "Threat Models", href: "/threat-models" },
+  { label: "Cost Analysis", href: "/cost-analysis" },
+  { label: "Organization", href: "/organizations" },
+  { label: "Knowledge Base", href: "/organizations/knowledge" },
+  { label: "Team", href: "/settings/team" },
+  { label: "Guardian", href: "/settings/guardian" },
+  { label: "Plugins", href: "/plugins" },
+  { label: "Quality Center", href: "/benchmarks" },
+  { label: "Billing", href: "/settings/billing" },
+  { label: "Pricing", href: "/pricing" },
 ];
+
+function Wordmark({ onNavigate }: { onNavigate?: () => void }) {
+  return (
+    <Link href="/" onClick={onNavigate} className="group block border-b border-border px-6 pb-6 pt-7">
+      <div className="flex items-start justify-between">
+        <span className="font-display text-[2.35rem] leading-[0.8] tracking-[-0.03em] text-foreground">
+          Metis
+        </span>
+        <span className="mt-1 h-2 w-2 bg-primary transition-transform duration-500 group-hover:rotate-45" />
+      </div>
+      <div className="mt-4 flex items-center gap-2 font-mono text-[8px] uppercase tracking-[0.24em] text-secondary">
+        <span>Solution Engineering</span>
+        <span className="h-px flex-1 bg-border" aria-hidden />
+        <span>2026</span>
+      </div>
+    </Link>
+  );
+}
+
+function NavItem({
+  label,
+  href,
+  index,
+  active,
+  onNavigate,
+}: {
+  label: string;
+  href: string;
+  index: number;
+  active: boolean;
+  onNavigate?: () => void;
+}) {
+  return (
+    <Link
+      href={href}
+      onClick={onNavigate}
+      className={cn(
+        "group relative flex items-center justify-between border-b border-border/70 px-6 py-3 transition-colors duration-300",
+        active ? "bg-surface text-foreground" : "text-secondary hover:bg-surface/50 hover:text-foreground",
+      )}
+    >
+      {active ? <span className="absolute inset-y-0 left-0 w-[2px] bg-primary" aria-hidden /> : null}
+      <span className="flex items-baseline gap-3">
+        <span className={cn("font-mono text-[9px] tracking-[0.1em]", active ? "text-primary" : "text-secondary/60")}>
+          {String(index).padStart(2, "0")}
+        </span>
+        <span className="font-mono text-[10px] uppercase tracking-[0.18em]">{label}</span>
+      </span>
+      <ArrowUpRight
+        className={cn(
+          "h-3 w-3 transition-all duration-300",
+          active ? "text-primary" : "-translate-x-1 opacity-0 group-hover:translate-x-0 group-hover:opacity-60",
+        )}
+      />
+    </Link>
+  );
+}
 
 function UserInfo() {
   const { user, logout } = useTheme();
   if (!user) return null;
-  const roleBadge = user.role ? user.role.toUpperCase() : "PRO";
+  const initials = user.full_name
+    .split(" ")
+    .map((part) => part[0])
+    .join("")
+    .slice(0, 2)
+    .toUpperCase();
+
   return (
-    <div className="mt-2 flex items-center gap-2.5 border-t border-border/40 px-2 pt-3">
-      <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-xs font-bold text-primary">
-        {user.full_name.charAt(0).toUpperCase()}
-      </div>
-      <div className="min-w-0 flex-1">
-        <div className="flex items-center gap-1.5">
-          <p className="truncate text-sm font-semibold text-foreground">{user.full_name}</p>
-          <span className="rounded border border-primary/20 bg-primary/10 px-1 py-0.5 text-[9px] font-bold text-primary">
-            {roleBadge}
-          </span>
+    <div className="border-t border-border px-6 py-4">
+      <div className="flex items-center gap-3">
+        <div className="flex h-9 w-9 shrink-0 items-center justify-center border border-border bg-surface font-mono text-[10px] tracking-[0.08em] text-foreground">
+          {initials}
         </div>
-        <p className="truncate text-[11px] text-secondary/60">{user.email}</p>
+        <div className="min-w-0 flex-1">
+          <p className="truncate font-body text-[13px] font-medium text-foreground">{user.full_name}</p>
+          <p className="truncate font-mono text-[9px] uppercase tracking-[0.12em] text-secondary">
+            {user.role || "member"} · {user.email.split("@")[0]}
+          </p>
+        </div>
+        <button
+          onClick={logout}
+          className="p-1.5 text-secondary transition-colors hover:text-primary"
+          title="Sign out"
+          aria-label="Sign out"
+        >
+          <LogOut className="h-3.5 w-3.5" />
+        </button>
       </div>
-      <button
-        onClick={logout}
-        className="rounded-lg p-1.5 text-secondary/50 transition-colors hover:bg-secondary/5 hover:text-foreground"
-        title="Sign out"
-        aria-label="Sign out"
-      >
-        <LogOut className="h-4 w-4" />
-      </button>
     </div>
   );
 }
@@ -99,72 +150,55 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
   };
 
   return (
-    <div className="flex h-full flex-col px-3 py-5">
-      <div className="mb-6 flex shrink-0 items-center justify-between px-2 lg:hidden">
-        <Link href="/" onClick={onNavigate} className="flex items-center gap-3">
-          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-primary shadow-lg shadow-primary/30">
-            <Boxes className="h-5 w-5 text-white" />
-          </div>
-          <span className="text-lg font-bold tracking-tight text-foreground">METIS</span>
+    <div className="flex h-full flex-col">
+      <div className="flex shrink-0 items-center justify-between border-b border-border px-4 py-3 lg:hidden">
+        <Link href="/" onClick={onNavigate} className="font-display text-2xl leading-none">
+          Metis
         </Link>
         <button
           onClick={onNavigate}
-          className="rounded-lg p-2 text-secondary hover:bg-secondary/10 hover:text-foreground"
+          className="p-2 text-secondary hover:text-foreground"
           aria-label="Close navigation"
         >
-          <X className="h-5 w-5" />
+          <X className="h-4 w-4" />
         </button>
       </div>
 
-      <Link href="/" onClick={onNavigate} className="mb-6 hidden shrink-0 items-center gap-3 px-2 lg:flex">
-        <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-primary shadow-lg shadow-primary/30">
-          <Boxes className="h-5 w-5 text-white" />
-        </div>
-        <div className="flex flex-col">
-          <span className="text-lg font-bold leading-none tracking-tight text-foreground">METIS</span>
-          <span className="mt-1 text-[9px] font-semibold uppercase tracking-[0.22em] text-primary">
-            Solution Engineering
-          </span>
-        </div>
-      </Link>
+      <div className="hidden shrink-0 lg:block">
+        <Wordmark onNavigate={onNavigate} />
+      </div>
 
-      <nav className="mb-4 shrink-0 space-y-1">
-        {NAV_ITEMS.map((item) => {
+      <nav className="shrink-0" aria-label="Primary">
+        {NAV_ITEMS.map((item, index) => {
           const isActive = pathname === item.href || (item.href !== "/" && pathname.startsWith(item.href));
           return (
-            <Link
+            <NavItem
               key={item.label}
+              label={item.label}
               href={item.href}
-              onClick={onNavigate}
-              className={cn(
-                "flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium transition-colors",
-                isActive
-                  ? "bg-primary/10 text-primary"
-                  : "text-secondary hover:bg-secondary/5 hover:text-foreground"
-              )}
-            >
-              <item.icon className={cn("h-4 w-4", isActive ? "text-primary" : "opacity-50")} />
-              <span>{item.label}</span>
-            </Link>
+              index={index + 1}
+              active={isActive}
+              onNavigate={onNavigate}
+            />
           );
         })}
       </nav>
 
-      <div className="mb-2 shrink-0">
+      <div className="shrink-0 border-b border-border/70">
         <button
           onClick={() => setIsAdvancedOpen(!isAdvancedOpen)}
-          className="group flex w-full items-center justify-between rounded-lg px-3 py-2 text-secondary/60 transition-colors hover:text-foreground"
+          className="flex w-full items-center justify-between px-6 py-3 text-secondary transition-colors hover:text-foreground"
+          aria-expanded={isAdvancedOpen}
         >
-          <span className="text-[10px] font-semibold uppercase tracking-widest">More</span>
-          {isAdvancedOpen ? (
-            <ChevronDown className="h-3.5 w-3.5 opacity-50" />
-          ) : (
-            <ChevronRight className="h-3.5 w-3.5 opacity-50" />
-          )}
+          <span className="flex items-baseline gap-3">
+            <span className="font-mono text-[9px] tracking-[0.1em] text-secondary/60">05</span>
+            <span className="font-mono text-[10px] uppercase tracking-[0.18em]">More</span>
+          </span>
+          {isAdvancedOpen ? <ChevronDown className="h-3 w-3" /> : <ChevronRight className="h-3 w-3" />}
         </button>
 
         {isAdvancedOpen && (
-          <nav className="ml-4 mt-1 space-y-0.5 border-l border-border/50 pl-2">
+          <div className="max-h-[30vh] overflow-y-auto border-t border-border/50 py-1 custom-scrollbar">
             {ADVANCED_ITEMS.map((item) => {
               const isActive = pathname === item.href || pathname.startsWith(item.href);
               return (
@@ -173,98 +207,85 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
                   href={item.href}
                   onClick={onNavigate}
                   className={cn(
-                    "flex items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-[13px] font-medium transition-colors",
-                    isActive
-                      ? "bg-primary/5 text-primary"
-                      : "text-secondary hover:bg-secondary/5 hover:text-foreground"
+                    "flex items-center justify-between px-6 py-1.5 font-mono text-[9px] uppercase tracking-[0.14em] transition-colors",
+                    isActive ? "text-primary" : "text-secondary/80 hover:text-foreground",
                   )}
                 >
-                  <item.icon className="h-3.5 w-3.5 shrink-0 opacity-50" />
                   <span>{item.label}</span>
+                  {isActive ? <span className="h-1 w-1 bg-primary" aria-hidden /> : null}
                 </Link>
               );
             })}
-          </nav>
+          </div>
         )}
       </div>
 
-      <div className="-mx-1 flex-1 overflow-y-auto px-1 custom-scrollbar">
-        <div className="px-2 pt-3">
-          <h3 className="mb-2 text-[10px] font-semibold uppercase tracking-widest text-secondary/40">
-            Recent Projects
-          </h3>
+      <div className="min-h-0 flex-1 overflow-y-auto custom-scrollbar">
+        <div className="flex items-center justify-between px-6 pb-2 pt-5">
+          <span className="font-mono text-[9px] uppercase tracking-[0.2em] text-secondary">Recent projects</span>
+          <span className="font-mono text-[9px] text-secondary/60">{projects.length}</span>
+        </div>
 
-          <div className="space-y-1">
-            {projects.slice(0, 8).map((project) => (
-              <div key={project.id}>
-                <button
-                  onClick={() => toggleProject(project.id)}
-                  className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-[13px] font-medium text-secondary transition-colors hover:bg-secondary/5 hover:text-foreground"
-                >
-                  {expandedProjects[project.id] ? (
-                    <ChevronDown className="h-3.5 w-3.5 shrink-0 opacity-40" />
-                  ) : (
-                    <ChevronRight className="h-3.5 w-3.5 shrink-0 opacity-40" />
-                  )}
-                  <span className="flex-1 truncate">{project.name}</span>
-                </button>
-
-                {expandedProjects[project.id] && (
-                  <div className="ml-3 mt-0.5 space-y-0.5 border-l border-border/40 pl-2.5">
-                    {project.workflow_runs?.slice(0, 5).map((run, idx) => {
-                      const runIsActive = pathname.includes(run.id);
-                      return (
-                        <Link
-                          key={run.id}
-                          href={`/projects/${project.id}?run=${run.id}`}
-                          onClick={onNavigate}
-                          className={cn(
-                            "flex items-center gap-2 rounded px-1.5 py-1 text-[11px] font-medium transition-colors",
-                            runIsActive
-                              ? "bg-primary/10 text-primary"
-                              : "text-secondary/60 hover:bg-secondary/5 hover:text-foreground"
-                          )}
-                        >
-                          <Clock className="h-2.5 w-2.5 shrink-0 opacity-40" />
-                          <span className="truncate">
-                            Run #{project.workflow_runs.length - idx}
-                          </span>
-                        </Link>
-                      );
-                    })}
-                  </div>
+        <div>
+          {projects.slice(0, 9).map((project, index) => (
+            <div key={project.id}>
+              <button
+                onClick={() => toggleProject(project.id)}
+                className="group flex w-full items-baseline gap-3 px-6 py-2 text-left transition-colors hover:bg-surface/50"
+              >
+                <span className="font-mono text-[8px] text-secondary/50">{String(index + 1).padStart(2, "0")}</span>
+                <span className="min-w-0 flex-1 truncate font-display text-[15px] leading-tight text-foreground/90 transition-colors group-hover:text-primary">
+                  {project.name}
+                </span>
+                {expandedProjects[project.id] ? (
+                  <ChevronDown className="h-3 w-3 shrink-0 text-secondary/50" />
+                ) : (
+                  <ChevronRight className="h-3 w-3 shrink-0 text-secondary/30 transition-colors group-hover:text-secondary" />
                 )}
-              </div>
-            ))}
-            {projects.length === 0 && (
-              <p className="px-2 text-xs text-secondary/50">No projects yet.</p>
-            )}
-          </div>
+              </button>
+
+              {expandedProjects[project.id] && (
+                <div className="pb-1">
+                  {project.workflow_runs?.slice(0, 5).map((run, runIndex) => (
+                    <Link
+                      key={run.id}
+                      href={`/projects/${project.id}?run=${run.id}`}
+                      onClick={onNavigate}
+                      className={cn(
+                        "flex items-center gap-2 py-1 pl-14 pr-6 font-mono text-[9px] uppercase tracking-[0.12em] transition-colors",
+                        pathname.includes(run.id) ? "text-primary" : "text-secondary/60 hover:text-foreground",
+                      )}
+                    >
+                      <span className="h-px w-2 bg-current opacity-40" aria-hidden />
+                      Run {String(project.workflow_runs.length - runIndex).padStart(2, "0")}
+                    </Link>
+                  ))}
+                </div>
+              )}
+            </div>
+          ))}
+          {projects.length === 0 && (
+            <p className="px-6 py-2 font-mono text-[9px] uppercase tracking-[0.14em] text-secondary/50">
+              No projects yet
+            </p>
+          )}
         </div>
       </div>
 
-      <nav className="mt-4 shrink-0 space-y-0.5 border-t border-border/40 pt-3">
-        <Link
-          href="/docs"
-          onClick={onNavigate}
-          className="flex items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-[13px] font-medium text-secondary transition-colors hover:bg-secondary/5 hover:text-foreground"
-        >
-          <BookOpen className="h-4 w-4 opacity-50" />
-          <span>Documentation</span>
-        </Link>
-        <button
-          onClick={toggleTheme}
-          className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left text-[13px] font-medium text-secondary transition-colors hover:bg-secondary/5 hover:text-foreground"
-        >
-          {theme === "dark" ? (
-            <Sun className="h-4 w-4 opacity-50" />
-          ) : (
-            <Moon className="h-4 w-4 opacity-50" />
-          )}
-          <span>{theme === "dark" ? "Light mode" : "Dark mode"}</span>
-        </button>
+      <div className="shrink-0 border-t border-border">
+        <div className="flex items-center justify-between px-6 py-3">
+          <span className="font-mono text-[9px] uppercase tracking-[0.18em] text-secondary">Appearance</span>
+          <button
+            onClick={toggleTheme}
+            className="flex items-center gap-2 font-mono text-[9px] uppercase tracking-[0.16em] text-secondary transition-colors hover:text-foreground"
+            aria-label="Toggle color theme"
+          >
+            {theme === "dark" ? <Sun className="h-3 w-3" /> : <Moon className="h-3 w-3" />}
+            {theme === "dark" ? "Light" : "Dark"}
+          </button>
+        </div>
         <UserInfo />
-      </nav>
+      </div>
     </div>
   );
 }
@@ -288,37 +309,41 @@ export function Sidebar() {
 
   return (
     <>
-      <header className="fixed inset-x-0 top-0 z-40 flex h-14 items-center gap-3 border-b border-border bg-background/95 px-4 backdrop-blur lg:hidden">
+      <header className="fixed inset-x-0 top-0 z-40 flex h-14 items-center justify-between border-b border-border bg-background/95 px-4 backdrop-blur lg:hidden">
         <button
           onClick={() => setMobileOpen(true)}
-          className="rounded-lg p-2 text-secondary hover:bg-secondary/10 hover:text-foreground"
+          className="p-2 text-secondary hover:text-foreground"
           aria-label="Open navigation"
         >
           <Menu className="h-5 w-5" />
         </button>
-        <Link href="/" className="flex items-center gap-2">
-          <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-primary">
-            <Boxes className="h-4 w-4 text-white" />
-          </div>
-          <span className="text-sm font-bold tracking-tight text-foreground">METIS</span>
+        <Link href="/" className="flex items-baseline gap-2">
+          <span className="font-display text-2xl leading-none">Metis</span>
+          <span className="h-1.5 w-1.5 bg-primary" />
         </Link>
+        <span className="font-mono text-[8px] uppercase tracking-[0.18em] text-secondary">Workspace</span>
       </header>
 
       {mobileOpen && (
         <div className="fixed inset-0 z-50 lg:hidden">
           <div
-            className="absolute inset-0 bg-black/50 backdrop-blur-sm"
+            className="absolute inset-0 bg-black/60 backdrop-blur-sm"
             onClick={() => setMobileOpen(false)}
             aria-hidden
           />
-          <aside className="navigation-paradigm absolute inset-y-0 left-0 flex w-72 max-w-[85vw] flex-col overflow-hidden border-r border-border bg-background shadow-2xl">
+          <aside className="absolute inset-y-0 left-0 flex w-[82vw] max-w-[320px] flex-col overflow-hidden border-r border-border bg-background">
             <SidebarContent onNavigate={() => setMobileOpen(false)} />
           </aside>
         </div>
       )}
 
-      <aside className="navigation-paradigm relative z-50 hidden h-full w-64 shrink-0 flex-col overflow-hidden lg:flex">
+      <aside className="relative z-40 hidden h-full w-[264px] shrink-0 flex-col overflow-hidden border-r border-border bg-background lg:flex">
         <SidebarContent />
+        <div className="pointer-events-none absolute right-2 top-1/2 hidden -translate-y-1/2 xl:block">
+          <span className="writing-vertical font-mono text-[8px] uppercase tracking-[0.3em] text-secondary/40">
+            Architecture intelligence — Singapore
+          </span>
+        </div>
       </aside>
     </>
   );

@@ -63,13 +63,13 @@ const CustomNode = ({ data }: { data: CanvasNode & { onClick?: (data: CanvasNode
       <Handle type="target" position={Position.Left} className="h-2 w-2 bg-primary" />
       <div
         className={cn(
-          'relative w-64 cursor-pointer rounded-2xl border-2 px-4 py-3 shadow-xl transition-all duration-300 backdrop-blur-md',
+          'relative w-64 cursor-pointer border px-4 py-3 shadow-lg transition-all duration-300',
           data.isSecurity
-            ? 'border-red-500/50 bg-red-500/10 dark:bg-red-900/30'
+            ? 'border-[#ff5e46]/60 bg-[#2a1210] text-[#ece5da]'
             : data.isDatabase
-              ? 'border-blue-500/50 bg-blue-500/10 dark:bg-blue-900/30'
-              : 'border-primary/30 bg-white/80 dark:bg-slate-800/80',
-          isHovered && 'scale-105 border-primary shadow-2xl shadow-primary/20'
+              ? 'border-[#8fb8a6]/50 bg-[#10201b] text-[#ece5da]'
+              : 'border-[#3a352e] bg-[#171512] text-[#ece5da]',
+          isHovered && 'border-primary shadow-xl shadow-black/40'
         )}
         onMouseEnter={() => setIsHovered(true)}
         onMouseLeave={() => setIsHovered(false)}
@@ -78,39 +78,39 @@ const CustomNode = ({ data }: { data: CanvasNode & { onClick?: (data: CanvasNode
         <div className="mb-2 flex items-center gap-3">
           <div
             className={cn(
-              'rounded-xl p-2',
-              data.isSecurity ? 'bg-red-500/20 text-red-500' : data.isDatabase ? 'bg-blue-500/20 text-blue-500' : 'bg-primary/20 text-primary'
+              'border p-2',
+              data.isSecurity ? 'border-[#ff5e46]/40 text-[#ff5e46]' : data.isDatabase ? 'border-[#8fb8a6]/40 text-[#8fb8a6]' : 'border-[#3a352e] text-[#ece5da]/70'
             )}
           >
             <Icon className="h-4 w-4" />
           </div>
-          <div className="line-clamp-1 text-sm font-bold tracking-tight">{data.label}</div>
+          <div className="line-clamp-1 font-display text-base leading-tight">{data.label}</div>
         </div>
 
-        <div className="mt-3 flex items-center justify-between border-t border-border/50 pt-3 text-[10px] font-black uppercase tracking-widest text-secondary/70">
+        <div className="mt-3 flex items-center justify-between border-t border-[#3a352e] pt-3 font-mono text-[8px] uppercase tracking-[0.18em] text-[#9b9284]">
           <span>{data.type || 'Service'}</span>
         </div>
 
         {isHovered && (data.description || data.cost != null || data.risk) && (
-          <div className="absolute left-1/2 top-full z-50 mt-4 w-72 -translate-x-1/2 animate-in rounded-xl border border-white/10 bg-black p-4 text-xs text-white shadow-2xl fade-in slide-in-from-top-2">
+          <div className="absolute left-1/2 top-full z-50 mt-4 w-72 -translate-x-1/2 border border-[#3a352e] bg-[#0d0c0b] p-4 text-xs text-[#ece5da] shadow-2xl">
             {data.description && (
-              <p className="mb-3 font-medium leading-relaxed text-gray-300">{data.description}</p>
+              <p className="mb-3 leading-relaxed text-[#9b9284]">{data.description}</p>
             )}
             {(data.cost != null || data.risk) && (
-              <div className="flex items-center gap-4 border-t border-white/10 pt-3">
+              <div className="flex items-center gap-4 border-t border-[#3a352e] pt-3">
                 {data.cost != null && (
                   <div>
-                    <span className="mb-0.5 block text-[9px] uppercase tracking-widest text-gray-500">Est. Cost</span>
-                    <span className="font-mono font-bold text-green-400">${data.cost}/mo</span>
+                    <span className="mb-0.5 block font-mono text-[8px] uppercase tracking-[0.16em] text-[#6f675c]">Est. Cost</span>
+                    <span className="font-mono font-bold text-[#8fb8a6]">${data.cost}/mo</span>
                   </div>
                 )}
                 {data.risk && (
                   <div>
-                    <span className="mb-0.5 block text-[9px] uppercase tracking-widest text-gray-500">Risk Level</span>
+                    <span className="mb-0.5 block font-mono text-[8px] uppercase tracking-[0.16em] text-[#6f675c]">Risk Level</span>
                     <span
                       className={cn(
                         'font-mono font-bold',
-                        data.risk === 'High' ? 'text-red-400' : data.risk === 'Medium' ? 'text-yellow-400' : 'text-blue-400'
+                        data.risk === 'High' ? 'text-[#ff5e46]' : data.risk === 'Medium' ? 'text-[#d9a441]' : 'text-[#8fb8a6]'
                       )}
                     >
                       {data.risk}
@@ -160,8 +160,8 @@ export function ArchitectureCanvas({
         target: edge.target,
         label: edge.label || '',
         animated: !readOnly,
-        style: { stroke: '#4f46e5', strokeWidth: 3 },
-        labelStyle: { fontSize: 10, fill: '#94a3b8', fontWeight: 'bold' },
+        style: { stroke: '#8f5a45', strokeWidth: 1.5 },
+        labelStyle: { fontSize: 9, fill: '#9b9284', fontFamily: 'IBM Plex Mono, monospace', letterSpacing: '0.12em' },
         labelBgStyle: { fill: 'transparent' },
       })),
     [architectureData, readOnly]
@@ -278,15 +278,15 @@ export function ArchitectureCanvas({
 
   if (architectureData.nodes.length === 0) {
     return (
-      <div className="flex h-full w-full items-center justify-center rounded-3xl border border-dashed border-border/50 bg-slate-50 dark:bg-slate-900/50">
-        <span className="text-sm font-black uppercase tracking-widest text-secondary/50">No architecture data available</span>
+      <div className="flex h-full w-full items-center justify-center border border-dashed border-border bg-background">
+        <span className="font-mono text-[10px] uppercase tracking-[0.22em] text-secondary/60">00 / No architecture on file</span>
       </div>
     );
   }
 
   return (
     <>
-      <div className="relative h-full w-full overflow-hidden rounded-3xl border border-border/40 bg-[#0B1020] shadow-2xl">
+      <div className="relative h-full w-full overflow-hidden border border-[#2e2a25] bg-[#0b0a09]">
         <ReactFlow
           nodes={nodes}
           edges={edges}
@@ -303,31 +303,31 @@ export function ArchitectureCanvas({
           zoomOnScroll
           panOnDrag
         >
-          <Background color="#1e293b" gap={24} size={2} />
-          <Controls className="overflow-hidden rounded-xl border-white/10 bg-white/10 fill-white shadow-2xl backdrop-blur-md" />
+          <Background color="#26221d" gap={24} size={1} />
+          <Controls className="overflow-hidden rounded-none border border-[#3a352e] bg-[#171512] fill-[#ece5da] shadow-none [&>button]:border-b-[#3a352e] [&>button:hover]:bg-[#26221d]" />
           <MiniMap
-            className="overflow-hidden rounded-xl border border-white/10 bg-black/50"
-            maskColor="rgba(0,0,0,0.3)"
+            className="overflow-hidden rounded-none border border-[#3a352e] bg-[#0d0c0b]"
+            maskColor="rgba(8,7,6,0.72)"
             nodeColor={(node) => {
               const data = node.data as CanvasNode;
-              if (data.isSecurity) return '#ef4444';
-              if (data.isDatabase) return '#3b82f6';
-              return '#6366f1';
+              if (data.isSecurity) return '#ff5e46';
+              if (data.isDatabase) return '#8fb8a6';
+              return '#6f675c';
             }}
           />
 
-          <Panel position="top-right" className="flex items-center gap-3 rounded-full border border-white/10 bg-black/60 px-4 py-2 shadow-2xl backdrop-blur-md">
-            <div className="flex items-center gap-1.5 text-xs font-semibold text-white/70">
-              <Radio className={cn('h-3.5 w-3.5', readOnly ? 'text-slate-400' : isConnected ? 'animate-pulse text-green-400' : 'text-gray-400')} />
-              <span>{readOnly ? 'READ ONLY' : isConnected ? 'LIVE COLLAB' : 'OFFLINE'}</span>
+          <Panel position="top-right" className="flex items-center gap-3 border border-[#3a352e] bg-[#0d0c0b]/90 px-4 py-2">
+            <div className="flex items-center gap-1.5 font-mono text-[9px] uppercase tracking-[0.18em] text-[#9b9284]">
+              <Radio className={cn('h-3 w-3', readOnly ? 'text-[#6f675c]' : isConnected ? 'animate-pulse text-[#8fb8a6]' : 'text-[#d9a441]')} />
+              <span>{readOnly ? 'Read only' : isConnected ? 'Live collab' : 'Offline'}</span>
             </div>
             {!readOnly && (
-              <div className="flex items-center -space-x-2">
+              <div className="flex items-center -space-x-1.5">
                 {activeUsers.map((user, index) => (
                   <div
                     key={user.id || index}
                     title={user.name}
-                    className="flex h-7 w-7 items-center justify-center rounded-full border-2 border-slate-900 text-[10px] font-bold text-white shadow-lg"
+                    className="flex h-6 w-6 items-center justify-center border border-[#0d0c0b] text-[9px] font-bold text-[#ece5da]"
                     style={{ backgroundColor: user.color || '#3b82f6' }}
                   >
                     {user.name.charAt(0).toUpperCase()}
@@ -337,13 +337,13 @@ export function ArchitectureCanvas({
             )}
           </Panel>
 
-          <Panel position="top-left" className="flex items-center gap-2 rounded-full border border-white/10 bg-black/50 px-2 py-1.5 text-xs font-bold uppercase tracking-widest text-white/50 backdrop-blur">
+          <Panel position="top-left" className="flex items-center gap-2 border border-[#3a352e] bg-[#0d0c0b]/90 px-2 py-1.5 text-[9px] font-bold uppercase tracking-[0.18em] text-[#9b9284]">
             {readOnly ? (
               <span className="px-1">Shared snapshot</span>
             ) : (
               showShareButton && projectId && (
-                <Button size="sm" className="h-8 gap-2 rounded-full px-3 text-[10px]" onClick={handleShare}>
-                  <Share2 className="h-3.5 w-3.5" />
+                <Button size="sm" className="h-7 gap-2 rounded-none px-3 font-mono text-[9px] uppercase tracking-[0.18em]" onClick={handleShare}>
+                  <Share2 className="h-3 w-3" />
                   Share
                 </Button>
               )
@@ -353,11 +353,14 @@ export function ArchitectureCanvas({
       </div>
 
       {shareUrl && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm">
-          <div className="w-full max-w-lg space-y-4 rounded-2xl border border-border/80 bg-card p-6 shadow-2xl">
-            <h3 className="text-lg font-bold text-foreground">Public snapshot created</h3>
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4">
+          <div className="w-full max-w-lg space-y-5 border border-border bg-background p-6 shadow-plate">
+            <div className="flex items-center justify-between border-b border-border pb-4">
+              <h3 className="font-display text-xl text-foreground">Public snapshot created</h3>
+              <span className="font-mono text-[9px] uppercase tracking-[0.2em] text-secondary/60">Share / 001</span>
+            </div>
             <p className="text-sm text-secondary">Anyone with this link can view the architecture without signing in.</p>
-            <div className="rounded-xl border border-border/60 bg-background p-3 text-xs text-secondary break-all">{shareUrl}</div>
+            <div className="border border-border bg-surface/60 p-3 font-mono text-[11px] leading-relaxed text-secondary break-all">{shareUrl}</div>
             <div className="flex justify-end gap-3">
               <Button variant="outline" onClick={() => setShareUrl(null)}>
                 Close
@@ -369,7 +372,7 @@ export function ArchitectureCanvas({
                 className="gap-2"
               >
                 <Copy className="h-4 w-4" />
-                Copy Link
+                Copy link
               </Button>
             </div>
           </div>

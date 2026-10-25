@@ -14,7 +14,7 @@ export default function OAuthCallbackPage() {
   const router = useRouter();
   const [state, setState] = useState<CallbackState>({
     status: "working",
-    title: "Authenticating...",
+    title: "Authenticating…",
     detail: "Establishing secure session.",
   });
 
@@ -25,7 +25,7 @@ export default function OAuthCallbackPage() {
     if (verificationToken) {
       setState({
         status: "working",
-        title: "Verifying email...",
+        title: "Verifying email…",
         detail: "Confirming your address with Metis.",
       });
       fetch(`${API_BASE_URL}/auth/verify-email`, {
@@ -86,46 +86,48 @@ export default function OAuthCallbackPage() {
   }, [router]);
 
   return (
-    <div className="flex h-screen items-center justify-center bg-background">
-      <div className="flex flex-col items-center gap-6 text-center">
+    <div className="flex min-h-screen items-center justify-center bg-background px-6">
+      <div className="w-full max-w-md border border-border bg-background p-8 text-center shadow-plate">
+        <div className="flex items-baseline justify-center gap-2">
+          <span className="font-display text-2xl leading-none tracking-tight text-foreground">Metis</span>
+          <span className="h-3 w-px bg-border" aria-hidden />
+          <span className="font-mono text-[9px] uppercase tracking-[0.18em] text-secondary">Access</span>
+        </div>
+
         {state.status === "working" && (
           <>
-            <div className="h-16 w-16 rounded-full border-4 border-primary border-t-transparent animate-spin" />
-            <div className="space-y-2">
-              <h2 className="text-xl font-bold text-foreground">{state.title}</h2>
-              <p className="text-secondary font-medium">{state.detail}</p>
-            </div>
+            <div className="mx-auto mt-10 h-10 w-10 animate-spin border border-primary border-t-transparent" />
+            <h2 className="mt-6 font-display text-2xl text-foreground">{state.title}</h2>
+            <p className="mt-2 text-sm text-secondary">{state.detail}</p>
           </>
         )}
 
         {state.status === "success" && (
-          <div className="space-y-4">
-            <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-green-500/10 text-green-500">
-              <CheckCircle2 className="h-8 w-8" />
-            </div>
-            <h2 className="text-xl font-bold text-foreground">{state.title}</h2>
-            <p className="text-secondary font-medium">{state.detail}</p>
+          <>
+            <CheckCircle2 className="mx-auto mt-10 h-10 w-10 text-accent" />
+            <h2 className="mt-6 font-display text-2xl text-foreground">{state.title}</h2>
+            <p className="mt-2 text-sm text-secondary">{state.detail}</p>
             <button
               onClick={() => router.push("/login")}
-              className="px-6 py-2 rounded-xl border border-border/40 font-bold hover:bg-secondary/5 transition-colors"
+              className="btn btn-secondary mt-6 w-full"
             >
               Go to sign in
             </button>
-          </div>
+          </>
         )}
 
         {state.status === "error" && (
-          <div className="space-y-4">
-            <div className="h-16 w-16 rounded-full bg-red-500/10 flex items-center justify-center mx-auto text-red-500 text-2xl font-black">!</div>
-            <h2 className="text-xl font-bold text-foreground">{state.title}</h2>
-            <p className="text-secondary font-medium">{state.detail}</p>
+          <>
+            <span className="mx-auto mt-10 flex h-10 w-10 items-center justify-center border border-primary font-display text-xl text-primary">!</span>
+            <h2 className="mt-6 font-display text-2xl text-foreground">{state.title}</h2>
+            <p className="mt-2 text-sm text-secondary">{state.detail}</p>
             <button
               onClick={() => router.push("/login")}
-              className="px-6 py-2 rounded-xl border border-border/40 font-bold hover:bg-secondary/5 transition-colors"
+              className="btn btn-secondary mt-6 w-full"
             >
-              Return to Login
+              Return to sign in
             </button>
-          </div>
+          </>
         )}
       </div>
     </div>

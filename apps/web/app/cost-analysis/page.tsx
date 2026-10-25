@@ -3,7 +3,8 @@
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
-import { TrendingUp, Loader2, Search, ArrowUpRight, DollarSign, Lightbulb } from "lucide-react";
+import { Loader2, Search, ArrowUpRight, DollarSign, Lightbulb } from "lucide-react";
+import { PageHeader, SectionHeading } from "@/components/editorial";
 import { fetchProjects } from "@/lib/api";
 import { cn } from "@/lib/utils";
 
@@ -117,22 +118,17 @@ export default function CostAnalysisPage() {
 
   return (
     <div className="flex-1 overflow-y-auto bg-background custom-scrollbar">
-      <div className="mx-auto max-w-6xl space-y-6 px-5 py-8 lg:px-8">
-        <header className="flex flex-wrap items-end justify-between gap-4">
-          <div>
-            <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-secondary">
-              <TrendingUp className="h-3.5 w-3.5" />
-              Cost
-            </p>
-            <h1 className="mt-1 text-2xl font-semibold tracking-tight text-foreground">Cost analysis</h1>
-            <p className="mt-1 text-sm text-secondary">
-              Estimates from the latest completed run of each project.
-            </p>
-          </div>
-        </header>
+      <div className="mx-auto max-w-6xl space-y-10 px-5 py-10 lg:px-8 lg:py-14">
+        <PageHeader
+          index="06"
+          kicker="Cost / Estimate"
+          title="Cost analysis."
+          description="What the architecture costs to run. Figures come from the latest completed run of each project."
+          meta={`${modeled} project${modeled === 1 ? "" : "s"} modeled`}
+        />
 
-        <section className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-          <Stat label="Monthly total" value={`$${Math.round(totalMonthly).toLocaleString()}`} />
+        <section className="grid grid-cols-2 gap-px border border-border bg-border lg:grid-cols-4">
+          <Stat label="Monthly total" value={`$${Math.round(totalMonthly).toLocaleString()}`} marked />
           <Stat label="Annual total" value={`$${Math.round(totalAnnual).toLocaleString()}`} />
           <Stat label="Projects modeled" value={`${modeled}`} />
           <Stat
@@ -141,90 +137,99 @@ export default function CostAnalysisPage() {
           />
         </section>
 
-        <div className="grid gap-5 lg:grid-cols-3">
-          <div className="space-y-3 lg:col-span-2">
+        <div className="grid gap-8 lg:grid-cols-3">
+          <section className="space-y-5 lg:col-span-2">
+            <SectionHeading index="01" title="Portfolio ledger" meta="Monthly / annual" />
+
             <div className="relative max-w-sm">
-              <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-secondary/50" />
+              <Search className="absolute left-0 top-1/2 h-4 w-4 -translate-y-1/2 text-secondary/50" />
               <input
                 value={search}
                 onChange={(event) => setSearch(event.target.value)}
-                placeholder="Search projects…"
-                className="h-9 w-full rounded-lg border border-border bg-surface pl-9 pr-3 text-sm text-foreground outline-none focus:border-primary focus:ring-2 focus:ring-primary/10"
+                placeholder="Search projects"
+                className="input-line pl-7"
               />
             </div>
 
             {filtered.length === 0 ? (
-              <div className="rounded-xl border border-dashed border-border px-6 py-16 text-center">
+              <div className="border border-dashed border-border px-6 py-16 text-center">
                 <DollarSign className="mx-auto h-6 w-6 text-secondary/40" />
-                <h2 className="mt-3 text-sm font-semibold text-foreground">
-                  {search ? "No matching projects" : "No cost models yet"}
+                <h2 className="mt-3 font-display text-2xl text-foreground">
+                  {search ? "No matching projects." : "No cost models yet."}
                 </h2>
                 <p className="mt-1 text-sm text-secondary">
                   {search ? "Try a different search term." : "Run a project pipeline to generate cost estimates."}
                 </p>
               </div>
             ) : (
-              <div className="divide-y divide-border/60 overflow-hidden rounded-xl border border-border bg-surface">
+              <div className="divide-y divide-border border-y border-border">
                 {filtered.map((entry) => (
                   <Link
                     key={entry.projectId}
                     href={`/projects/${entry.projectId}?run=${entry.runId}&tab=cost`}
-                    className="flex items-center gap-4 px-4 py-3 transition-colors hover:bg-secondary/5"
+                    className="group flex items-center gap-4 py-4 transition-colors hover:bg-surface"
                   >
                     <div className="min-w-0 flex-1">
-                      <p className="truncate text-sm font-semibold text-foreground">{entry.projectName}</p>
-                      <p className="truncate text-xs text-secondary">
-                        {entry.providers.map((provider) => provider.provider).join(", ") || "No provider breakdown"}
+                      <p className="truncate font-display text-xl leading-tight text-foreground">
+                        {entry.projectName}
+                      </p>
+                      <p className="mt-1 truncate font-mono text-2xs uppercase tracking-[0.12em] text-secondary">
+                        {entry.providers.map((provider) => provider.provider).join(" / ") || "No provider breakdown"}
                       </p>
                     </div>
-                    <div className="text-right">
-                      <p className="text-sm font-semibold tabular-nums text-foreground">
+                    <div className="shrink-0 text-right">
+                      <p className="font-mono text-sm tabular-nums text-foreground">
                         ${Math.round(entry.monthly).toLocaleString()}
-                        <span className="text-xs font-normal text-secondary">/mo</span>
+                        <span className="text-2xs text-secondary">/mo</span>
                       </p>
-                      <p className="text-[10px] text-secondary/60">
+                      <p className="mt-0.5 font-mono text-2xs tabular-nums text-secondary/70">
                         ${Math.round(entry.annual).toLocaleString()}/yr
                       </p>
                     </div>
-                    <div className="hidden w-20 text-right sm:block">
+                    <div className="hidden w-20 shrink-0 text-right sm:block">
                       <p
                         className={cn(
-                          "text-sm font-semibold tabular-nums",
+                          "font-display text-xl tabular-nums leading-none",
                           entry.costEfficiency == null
                             ? "text-secondary"
                             : entry.costEfficiency >= 80
-                              ? "text-green-500"
+                              ? "text-accent"
                               : entry.costEfficiency >= 60
                                 ? "text-amber-500"
-                                : "text-red-500"
+                                : "text-primary"
                         )}
                       >
                         {entry.costEfficiency ?? "—"}
                       </p>
-                      <p className="text-[10px] uppercase tracking-wider text-secondary/60">Efficiency</p>
+                      <p className="mt-1.5 font-mono text-[9px] uppercase tracking-[0.16em] text-secondary/60">
+                        Efficiency
+                      </p>
                     </div>
-                    <ArrowUpRight className="h-4 w-4 shrink-0 text-secondary/40" />
+                    <ArrowUpRight className="h-4 w-4 shrink-0 text-secondary/40 transition-transform duration-300 group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-primary" />
                   </Link>
                 ))}
               </div>
             )}
-          </div>
+          </section>
 
-          <aside className="space-y-5">
-            <section className="rounded-xl border border-border bg-surface p-4">
-              <h2 className="mb-3 text-sm font-semibold text-foreground">Service breakdown</h2>
+          <aside className="space-y-6">
+            <section className="border border-border bg-surface p-5">
+              <div className="flex items-baseline justify-between border-b border-border pb-3">
+                <h2 className="font-display text-2xl leading-none text-foreground">Service mix</h2>
+                <span className="font-mono text-2xs uppercase tracking-[0.16em] text-secondary">Share</span>
+              </div>
               {serviceBreakdown.length === 0 ? (
-                <p className="text-sm text-secondary">No provider breakdown available.</p>
+                <p className="pt-4 text-sm text-secondary">No provider breakdown available.</p>
               ) : (
-                <div className="space-y-3">
+                <div className="space-y-4 pt-4">
                   {serviceBreakdown.map((item) => (
                     <div key={item.label}>
-                      <div className="flex items-center justify-between text-xs">
-                        <span className="capitalize text-secondary">{item.label.replace(/_/g, " ")}</span>
-                        <span className="font-medium text-foreground">{item.value}%</span>
+                      <div className="flex items-center justify-between font-mono text-2xs uppercase tracking-[0.12em]">
+                        <span className="text-secondary">{item.label.replace(/_/g, " ")}</span>
+                        <span className="text-foreground">{item.value}%</span>
                       </div>
-                      <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-secondary/10">
-                        <div className="h-full rounded-full bg-primary" style={{ width: `${item.value}%` }} />
+                      <div className="mt-2 h-px bg-border">
+                        <div className="h-px bg-primary" style={{ width: `${item.value}%` }} />
                       </div>
                     </div>
                   ))}
@@ -232,19 +237,21 @@ export default function CostAnalysisPage() {
               )}
             </section>
 
-            <section className="rounded-xl border border-border bg-surface p-4">
-              <div className="mb-3 flex items-center gap-2">
+            <section className="border border-border bg-surface p-5">
+              <div className="flex items-center gap-2 border-b border-border pb-3">
                 <Lightbulb className="h-4 w-4 text-primary" />
-                <h2 className="text-sm font-semibold text-foreground">Optimizations</h2>
+                <h2 className="font-display text-2xl leading-none text-foreground">Optimizations</h2>
               </div>
               {optimizations.length === 0 ? (
-                <p className="text-sm text-secondary">No optimization opportunities recorded.</p>
+                <p className="pt-4 text-sm text-secondary">No optimization opportunities recorded.</p>
               ) : (
-                <ul className="space-y-2">
+                <ul className="divide-y divide-border/70">
                   {optimizations.slice(0, 8).map((item, index) => (
-                    <li key={index} className="text-sm text-secondary">
-                      <span className="text-foreground">{item.text}</span>
-                      <span className="block text-[11px] text-secondary/60">{item.project}</span>
+                    <li key={index} className="py-3">
+                      <span className="block font-mono text-[9px] uppercase tracking-[0.16em] text-primary">
+                        {String(index + 1).padStart(2, "0")} / {item.project}
+                      </span>
+                      <span className="mt-1 block text-sm text-foreground">{item.text}</span>
                     </li>
                   ))}
                 </ul>
@@ -257,11 +264,11 @@ export default function CostAnalysisPage() {
   );
 }
 
-function Stat({ label, value }: { label: string; value: string }) {
+function Stat({ label, value, marked }: { label: string; value: string; marked?: boolean }) {
   return (
-    <div className="rounded-xl border border-border bg-surface p-4">
-      <p className="text-xs font-medium text-secondary">{label}</p>
-      <p className="mt-2 text-2xl font-semibold tabular-nums text-foreground">{value}</p>
+    <div className={cn("min-w-0 bg-background p-5", marked && "relative")}>
+      <p className="font-mono text-2xs uppercase tracking-[0.18em] text-secondary">{label}</p>
+      <p className={cn("stat-value mt-3 text-3xl", marked ? "text-primary" : "text-foreground")}>{value}</p>
     </div>
   );
 }

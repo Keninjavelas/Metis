@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { CheckCircle2, X } from "lucide-react";
 
-import { Badge, Button } from "@/components/ui";
+import { Button } from "@/components/ui";
 
 export function PostCheckoutSuccessModal() {
   const [isOpen, setIsOpen] = useState(false);
@@ -22,46 +22,44 @@ export function PostCheckoutSuccessModal() {
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm">
-      <div className="relative w-full max-w-md space-y-4 rounded-xl border border-border bg-surface p-5 shadow-2xl">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-background/85 p-4 backdrop-blur-md">
+      <div className="relative w-full max-w-md border border-border bg-background p-6 shadow-2xl">
         <button
           onClick={() => setIsOpen(false)}
-          className="absolute right-3 top-3 rounded-lg p-1 text-secondary hover:bg-secondary/10 hover:text-foreground"
+          className="absolute right-4 top-4 text-secondary transition-colors hover:text-foreground"
           aria-label="Close"
         >
           <X className="h-5 w-5" />
         </button>
 
-        <div className="flex h-11 w-11 items-center justify-center rounded-lg bg-green-500/10 text-green-600 dark:text-green-400">
+        <div className="flex h-12 w-12 items-center justify-center border border-accent/40 text-accent">
           <CheckCircle2 className="h-5 w-5" />
         </div>
 
-        <div className="space-y-2">
-          <Badge tone="olive">Checkout returned</Badge>
-          <h2 className="text-lg font-semibold text-foreground">Thanks for your purchase</h2>
+        <div className="mt-5 space-y-3">
+          <span className="tag tag-accent">Checkout returned</span>
+          <h2 className="font-display text-3xl leading-none text-foreground">Thank you for your purchase.</h2>
           <p className="text-sm leading-relaxed text-secondary">
             Lemon Squeezy is confirming the subscription. Your plan and usage limits update after its webhook reaches
             Metis, which usually takes a few moments.
           </p>
         </div>
 
-        <div className="rounded-lg border border-border bg-background p-3 text-xs leading-relaxed text-secondary">
+        <div className="mt-5 border border-border bg-surface p-3 text-xs leading-relaxed text-secondary">
           If the plan on the billing page does not change, refresh it or contact{" "}
-          <a href="mailto:sales@metis.ai" className="font-medium text-primary hover:underline">
+          <a href="mailto:sales@metis.ai" className="text-primary link-underline">
             sales@metis.ai
           </a>
           . No payment details are stored by Metis.
         </div>
 
-        <div className="flex justify-end gap-2">
-          <Button variant="outline" onClick={() => setIsOpen(false)} className="rounded-lg">
+        <div className="mt-6 flex justify-end gap-2">
+          <Button variant="outline" onClick={() => setIsOpen(false)}>
             Close
           </Button>
-          <Link href="/settings/billing">
-            <Button onClick={() => setIsOpen(false)} className="rounded-lg">
-              View billing
-            </Button>
-          </Link>
+          <Button asChild onClick={() => setIsOpen(false)}>
+            <Link href="/settings/billing">View billing</Link>
+          </Button>
         </div>
       </div>
     </div>

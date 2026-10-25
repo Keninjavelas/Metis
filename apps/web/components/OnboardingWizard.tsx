@@ -74,7 +74,7 @@ export function OnboardingWizard() {
       {/* Dynamic position container */}
       <div
         className={cn(
-          "w-full max-w-lg bg-card border border-border/80 rounded-2xl shadow-2xl p-6 relative space-y-6 transition-all duration-500",
+          "relative w-full max-w-lg space-y-6 border border-border bg-background p-6 shadow-plate transition-all duration-500",
           currentStep.position === "left" && "sm:mr-[400px]",
           currentStep.position === "right" && "sm:ml-[400px]"
         )}
@@ -97,12 +97,12 @@ export function OnboardingWizard() {
 
         {/* Step Content */}
         <div className="flex items-start gap-4">
-          <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-primary/10 text-primary shrink-0">
+          <div className="flex h-12 w-12 shrink-0 items-center justify-center border border-border text-primary">
             <StepIcon className="h-6 w-6" />
           </div>
 
           <div className="space-y-1.5 flex-1">
-            <h3 className="text-lg font-bold text-foreground">{currentStep.title}</h3>
+            <h3 className="font-display text-xl text-foreground">{currentStep.title}</h3>
             <p className="text-xs text-secondary leading-relaxed">{currentStep.description}</p>
           </div>
         </div>
@@ -113,7 +113,7 @@ export function OnboardingWizard() {
             <div
               key={idx}
               className={cn(
-                "h-1.5 flex-1 rounded-full transition-all duration-300",
+                "h-px flex-1 transition-all duration-300",
                 idx === currentStepIndex ? "bg-primary" : idx < currentStepIndex ? "bg-primary/50" : "bg-secondary/20"
               )}
             />

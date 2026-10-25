@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { HelpCircle } from "lucide-react";
+
+import { PageHeader, Reveal } from "@/components/editorial";
 
 const FAQS = [
   {
@@ -31,32 +32,41 @@ const FAQS = [
 export default function FAQPage() {
   return (
     <div className="flex-1 overflow-y-auto bg-background custom-scrollbar">
-      <div className="mx-auto max-w-3xl space-y-6 px-5 py-8 lg:px-8">
-        <header className="border-b border-border pb-6">
-          <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-secondary">
-            <HelpCircle className="h-3.5 w-3.5" />
-            Help center
-          </p>
-          <h1 className="mt-1 text-2xl font-semibold tracking-tight text-foreground">Frequently asked questions</h1>
-        </header>
+      <div className="mx-auto max-w-3xl space-y-10 px-5 py-10 lg:px-8 lg:py-14">
+        <PageHeader
+          index="01"
+          kicker="Help center"
+          title={
+            <>
+              Frequently asked <em className="text-primary">questions.</em>
+            </>
+          }
+          description="Short answers to the questions that come up before a design review."
+          meta="Q&A / 001"
+        />
 
-        <div className="divide-y divide-border overflow-hidden rounded-xl border border-border bg-surface">
-          {FAQS.map((faq) => (
-            <details key={faq.q} className="group px-5 py-4">
-              <summary className="cursor-pointer list-none text-sm font-medium text-foreground marker:hidden">
-                <span className="flex items-center justify-between gap-4">
-                  {faq.q}
-                  <span className="text-secondary transition-transform group-open:rotate-45">+</span>
-                </span>
-              </summary>
-              <p className="mt-2 text-sm leading-relaxed text-secondary">{faq.a}</p>
-            </details>
-          ))}
-        </div>
+        <Reveal>
+          <div className="border-t border-border">
+            {FAQS.map((faq, index) => (
+              <details key={faq.q} className="group border-b border-border">
+                <summary className="flex cursor-pointer list-none items-baseline gap-4 py-5 marker:hidden">
+                  <span className="font-mono text-2xs tracking-[0.16em] text-primary">0{index + 1}</span>
+                  <span className="flex-1 font-display text-lg leading-snug text-foreground transition-colors group-open:text-primary">
+                    {faq.q}
+                  </span>
+                  <span className="font-mono text-lg leading-none text-secondary transition-transform duration-300 group-open:rotate-45">
+                    +
+                  </span>
+                </summary>
+                <p className="mb-5 pl-9 text-sm leading-relaxed text-secondary">{faq.a}</p>
+              </details>
+            ))}
+          </div>
+        </Reveal>
 
-        <p className="text-sm text-secondary">
+        <p className="border-t border-border pt-6 text-sm text-secondary">
           Still need help? Open the in-app guide from any workspace page, or read the{" "}
-          <Link href="/docs" className="font-medium text-primary hover:underline">
+          <Link href="/docs" className="link-underline text-primary">
             documentation
           </Link>
           .

@@ -2,17 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import {
-  Building2,
-  ShieldCheck,
-  Zap,
-  ArrowRight,
-  Loader2,
-  Moon,
-  Sun,
-  FlaskConical,
-} from "lucide-react";
-import { Button, Input, Badge } from "@/components/ui";
+import { ArrowRight, ArrowUpRight, Loader2, Moon, Sun } from "lucide-react";
 import { motion } from "framer-motion";
 import { useTheme } from "@/lib/theme-context";
 import { fetchClient } from "@/lib/api/client";
@@ -21,6 +11,42 @@ const DEMO_EMAIL = "guest@metis.local";
 const DEMO_PASSWORD = "metis-guest";
 
 type AuthMode = "login" | "signup" | "forgot" | "reset";
+
+const MODE_META: Record<
+  AuthMode,
+  { index: string; label: string; title: string; copy: string }
+> = {
+  login: {
+    index: "01",
+    label: "Sign in",
+    title: "Sign in.",
+    copy: "Use your account credentials to continue into the workspace.",
+  },
+  signup: {
+    index: "02",
+    label: "Create account",
+    title: "Create account.",
+    copy: "Start a new organization workspace. You will be the first admin.",
+  },
+  forgot: {
+    index: "03",
+    label: "Recover access",
+    title: "Recover access.",
+    copy: "Enter your work email and we will send you a reset link.",
+  },
+  reset: {
+    index: "04",
+    label: "New password",
+    title: "New password.",
+    copy: "Your reset link is valid for a limited time. Choose a new password below.",
+  },
+};
+
+const PRINCIPLES = [
+  { index: "01", title: "Review before you commit", meta: "Human in the loop" },
+  { index: "02", title: "Evidence over assertion", meta: "Artifacts, not opinions" },
+  { index: "03", title: "Guardrails, not gatekeeping", meta: "SOC 2 · HIPAA · PCI" },
+];
 
 export default function LoginPage() {
   const router = useRouter();
@@ -165,393 +191,478 @@ export default function LoginPage() {
     }
   };
 
+  const resetMode = (next: AuthMode) => {
+    setMode(next);
+    setError(null);
+    setNotice(null);
+  };
+
   const busy = loading || demoLoading !== null;
+  const meta = MODE_META[mode];
 
   return (
-    <div className="flex min-h-screen bg-background">
-      <button
-        type="button"
-        onClick={toggleTheme}
-        aria-label="Toggle color theme"
-        className="fixed right-5 top-5 z-50 flex h-10 w-10 items-center justify-center rounded-full border border-border bg-surface text-secondary transition-colors hover:text-foreground"
-      >
-        {theme === "dark" ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
-      </button>
-
-      {/* Brand panel */}
-      <div className="relative hidden w-1/2 flex-col justify-between overflow-hidden bg-primary p-16 text-white lg:flex">
-        <div className="relative z-10 flex items-center gap-3">
-          <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-white/20 bg-white/10">
-            <Building2 className="h-5 w-5" />
-          </div>
-          <span className="text-xl font-black uppercase tracking-tight">Metis</span>
-        </div>
-
-        <div className="relative z-10 max-w-lg space-y-6">
-          <h1 className="text-5xl font-black leading-[0.95] tracking-tight">
-            Design the system. <br />
-            <span className="text-white/40">Ship the evidence.</span>
-          </h1>
-          <p className="text-base font-medium leading-relaxed text-white/75">
-            A solution-engineering workspace that turns requirements into validated
-            architecture, with traceability and guardrails built in.
-          </p>
-          <div className="grid gap-5 pt-4">
-            <FeatureItem
-              icon={Zap}
-              title="AI-native design"
-              desc="Go from requirement to reviewed architecture in minutes."
-            />
-            <FeatureItem
-              icon={ShieldCheck}
-              title="Compliance guardrails"
-              desc="Map decisions to SOC 2, HIPAA, and PCI-DSS controls."
-            />
-          </div>
-        </div>
-
-        <div className="relative z-10 flex gap-8 border-t border-white/10 pt-6 text-[11px] font-bold uppercase tracking-[0.2em] text-white/40">
-          <span>Local-first</span>
-          <span>Auditable</span>
-          <span>BYOK</span>
-        </div>
-
-        <div className="pointer-events-none absolute -right-40 top-1/3 h-[560px] w-[560px] rounded-full bg-white/10 blur-[120px]" />
-      </div>
-
-      {/* Auth panel */}
-      <div className="flex w-full items-center justify-center px-5 py-12 lg:w-1/2">
-        <motion.div
-          initial={{ opacity: 0, y: 12 }}
-          animate={{ opacity: 1, y: 0 }}
-          className="w-full max-w-md space-y-7"
+    <div className="relative min-h-screen bg-background lg:grid lg:grid-cols-[1.08fr_1fr]">
+      {/* Manifesto */}
+      <aside className="relative hidden flex-col justify-between overflow-hidden bg-foreground px-12 py-9 text-background lg:flex xl:px-16">
+        <div
+          aria-hidden
+          className="pointer-events-none absolute inset-0 opacity-[0.07]"
+          style={{
+            backgroundImage:
+              "linear-gradient(to right, currentColor 1px, transparent 1px), linear-gradient(to bottom, currentColor 1px, transparent 1px)",
+            backgroundSize: "72px 72px",
+          }}
+        />
+        <span
+          aria-hidden
+          className="pointer-events-none absolute -bottom-24 -left-10 select-none font-display text-[22rem] leading-none tracking-[-0.08em] text-transparent"
+          style={{ WebkitTextStroke: "1px rgb(var(--background) / 0.14)" }}
         >
-          <div className="space-y-2">
-            <Badge tone="primary" className="rounded-full px-3 py-1 text-[10px] font-bold uppercase tracking-[0.2em]">
-              Workspace Access
-            </Badge>
-            <h2 className="text-3xl font-bold tracking-tight text-foreground">
-              {mode === "login" && "Sign in to Metis"}
-              {mode === "signup" && "Create your workspace"}
-              {mode === "forgot" && "Reset your password"}
-              {mode === "reset" && "Choose a new password"}
-            </h2>
-            <p className="text-sm text-secondary">
-              {mode === "login" && "Use your account credentials to continue."}
-              {mode === "signup" && "Start a new organization workspace. You will be the first admin."}
-              {mode === "forgot" && "Enter your work email and we will send you a reset link."}
-              {mode === "reset" && "Your reset link is valid for a limited time. Choose a new password below."}
-            </p>
+          M
+        </span>
+
+        <div className="relative z-10 flex items-center justify-between">
+          <div className="flex items-center gap-3">
+            <span className="font-display text-[1.9rem] leading-none tracking-[-0.03em]">Metis</span>
+            <span className="mt-1 h-2 w-2 bg-primary" aria-hidden />
           </div>
+          <span className="font-mono text-[8px] uppercase tracking-[0.24em] text-background/45">
+            Architecture intelligence — 001
+          </span>
+        </div>
 
-          {error && (
-            <div
-              role="alert"
-              className="rounded-xl border border-red-500/25 bg-red-500/10 p-3 text-sm font-medium text-red-500"
-            >
-              {error}
-            </div>
-          )}
+        <div className="relative z-10 max-w-xl py-12">
+          <div className="flex items-center gap-3">
+            <span className="h-px w-8 bg-primary" aria-hidden />
+            <span className="eyebrow text-background/50">Solution engineering workspace</span>
+          </div>
+          <h1 className="mt-7 font-display text-[clamp(3.4rem,5.2vw,5.75rem)] leading-[0.88] tracking-[-0.04em]">
+            Architecture,
+            <br />
+            <em className="text-primary">considered.</em>
+          </h1>
+          <p className="mt-8 max-w-[42ch] font-body text-[15px] leading-relaxed text-background/60">
+            Metis turns requirements into validated architecture — reviewed, traceable,
+            and ready for the room where decisions get made.
+          </p>
 
-          {notice && (
-            <div
-              role="status"
-              className="rounded-xl border border-green-500/25 bg-green-500/10 p-3 text-sm font-medium text-green-600 dark:text-green-400"
-            >
-              {notice}
-            </div>
-          )}
-
-          {mode === "login" && (
-            <form onSubmit={handleLoginSubmit} className="space-y-4" noValidate>
-              <div className="space-y-2">
-                <label htmlFor="email" className="text-xs font-semibold uppercase tracking-wider text-secondary">
-                  Email or username
-                </label>
-                <Input
-                  id="email"
-                  name="email"
-                  type="text"
-                  inputMode="email"
-                  autoComplete="username"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="name@company.com"
-                  className="h-12 text-base"
-                  required
-                />
-              </div>
-              <div className="space-y-2">
-                <div className="flex items-center justify-between">
-                  <label htmlFor="password" className="text-xs font-semibold uppercase tracking-wider text-secondary">
-                    Password
-                  </label>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setMode("forgot");
-                      setError(null);
-                      setNotice(null);
-                    }}
-                    className="text-xs font-semibold text-primary transition-colors hover:underline"
-                  >
-                    Forgot password?
-                  </button>
+          <div className="mt-12 border-t border-background/20">
+            {PRINCIPLES.map((principle) => (
+              <div
+                key={principle.index}
+                className="grid grid-cols-[2.25rem_1fr] gap-4 border-b border-background/20 py-4"
+              >
+                <span className="font-mono text-[9px] tracking-[0.14em] text-primary">
+                  {principle.index}
+                </span>
+                <div className="flex flex-col gap-1 sm:flex-row sm:items-baseline sm:justify-between sm:gap-6">
+                  <span className="font-body text-sm font-medium text-background">
+                    {principle.title}
+                  </span>
+                  <span className="font-mono text-[8px] uppercase tracking-[0.16em] text-background/40">
+                    {principle.meta}
+                  </span>
                 </div>
-                <Input
-                  id="password"
-                  name="password"
-                  type="password"
-                  autoComplete="current-password"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder="Your password"
-                  className="h-12 text-base"
-                  required
-                />
               </div>
-              <Button type="submit" className="h-12 w-full" disabled={busy}>
-                {loading ? (
-                  <>
-                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                    Signing in...
-                  </>
-                ) : (
-                  <>
-                    Sign in
-                    <ArrowRight className="ml-2 h-4 w-4" />
-                  </>
-                )}
-              </Button>
-            </form>
-          )}
+            ))}
+          </div>
+        </div>
 
-          {mode === "signup" && (
-            <form onSubmit={handleSignupSubmit} className="space-y-4" noValidate>
-              <div className="space-y-2">
-                <label htmlFor="fullName" className="text-xs font-semibold uppercase tracking-wider text-secondary">
-                  Full name
-                </label>
-                <Input
-                  id="fullName"
-                  type="text"
-                  autoComplete="name"
-                  value={fullName}
-                  onChange={(e) => setFullName(e.target.value)}
-                  placeholder="Jane Smith"
-                  className="h-12 text-base"
-                  required
-                />
-              </div>
-              <div className="space-y-2">
-                <label htmlFor="signup-email" className="text-xs font-semibold uppercase tracking-wider text-secondary">
-                  Work email
-                </label>
-                <Input
-                  id="signup-email"
-                  type="email"
-                  autoComplete="email"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="name@company.com"
-                  className="h-12 text-base"
-                  required
-                />
-              </div>
-              <div className="space-y-2">
-                <label htmlFor="signup-password" className="text-xs font-semibold uppercase tracking-wider text-secondary">
-                  Password
-                </label>
-                <Input
-                  id="signup-password"
-                  type="password"
-                  autoComplete="new-password"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder="At least 8 characters"
-                  className="h-12 text-base"
-                  required
-                  minLength={8}
-                />
-              </div>
-              <Button type="submit" className="h-12 w-full" disabled={busy}>
-                {loading ? (
-                  <>
-                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                    Creating workspace...
-                  </>
-                ) : (
-                  <>
-                    Create workspace
-                    <ArrowRight className="ml-2 h-4 w-4" />
-                  </>
-                )}
-              </Button>
-            </form>
-          )}
+        <div className="relative z-10 flex items-end justify-between gap-6">
+          <div className="flex gap-6 font-mono text-[8px] uppercase tracking-[0.22em] text-background/40">
+            <span>Local-first</span>
+            <span>Auditable</span>
+            <span>BYOK</span>
+          </div>
+          <BrandSeal />
+        </div>
+      </aside>
 
-          {mode === "forgot" && (
-            <form onSubmit={handleForgotSubmit} className="space-y-4" noValidate>
-              <div className="space-y-2">
-                <label htmlFor="forgot-email" className="text-xs font-semibold uppercase tracking-wider text-secondary">
-                  Work email
-                </label>
-                <Input
-                  id="forgot-email"
-                  type="email"
-                  autoComplete="email"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="name@company.com"
-                  className="h-12 text-base"
-                  required
-                />
-              </div>
-              <Button type="submit" className="h-12 w-full" disabled={loading}>
-                {loading ? (
-                  <>
-                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                    Sending reset link...
-                  </>
-                ) : (
-                  <>
-                    Send reset link
-                    <ArrowRight className="ml-2 h-4 w-4" />
-                  </>
-                )}
-              </Button>
-            </form>
-          )}
-
-          {mode === "reset" && (
-            <form onSubmit={handleResetSubmit} className="space-y-4" noValidate>
-              <div className="space-y-2">
-                <label htmlFor="reset-password" className="text-xs font-semibold uppercase tracking-wider text-secondary">
-                  New password
-                </label>
-                <Input
-                  id="reset-password"
-                  type="password"
-                  autoComplete="new-password"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder="At least 8 characters"
-                  className="h-12 text-base"
-                  required
-                  minLength={8}
-                />
-              </div>
-              <div className="space-y-2">
-                <label htmlFor="reset-confirm" className="text-xs font-semibold uppercase tracking-wider text-secondary">
-                  Confirm new password
-                </label>
-                <Input
-                  id="reset-confirm"
-                  type="password"
-                  autoComplete="new-password"
-                  value={confirmPassword}
-                  onChange={(e) => setConfirmPassword(e.target.value)}
-                  placeholder="Repeat your new password"
-                  className="h-12 text-base"
-                  required
-                  minLength={8}
-                />
-              </div>
-              <Button type="submit" className="h-12 w-full" disabled={loading || !resetToken}>
-                {loading ? (
-                  <>
-                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                    Updating password...
-                  </>
-                ) : (
-                  <>
-                    Update password
-                    <ArrowRight className="ml-2 h-4 w-4" />
-                  </>
-                )}
-              </Button>
-            </form>
-          )}
-
+      {/* Access panel */}
+      <section className="relative flex min-h-screen flex-col">
+        <div className="flex items-center justify-between border-b border-border px-5 py-4 sm:px-8 lg:px-10">
+          <div className="flex items-center gap-3 lg:hidden">
+            <span className="font-display text-2xl leading-none tracking-[-0.03em]">Metis</span>
+            <span className="h-1.5 w-1.5 bg-primary" aria-hidden />
+          </div>
+          <div className="hidden items-center gap-3 lg:flex">
+            <span className="h-1 w-1 bg-primary" aria-hidden />
+            <span className="eyebrow">Workspace access</span>
+            <span className="h-px w-8 bg-border" aria-hidden />
+            <span className="font-mono text-2xs tracking-[0.16em] text-secondary">001</span>
+          </div>
           <button
             type="button"
-            onClick={() => {
-              if (mode === "forgot" || mode === "reset") {
-                setMode("login");
-                setResetToken("");
-                setConfirmPassword("");
-              } else {
-                setMode(mode === "login" ? "signup" : "login");
-              }
-              setError(null);
-              setNotice(null);
-            }}
-            className="text-sm font-semibold text-secondary transition-colors hover:text-foreground"
+            onClick={toggleTheme}
+            aria-label="Toggle color theme"
+            className="flex h-9 w-9 items-center justify-center border border-border text-secondary transition-colors hover:border-foreground/40 hover:text-foreground"
           >
-            {mode === "login" && "Don't have an account? Create one"}
-            {mode === "signup" && "Already have an account? Sign in"}
-            {(mode === "forgot" || mode === "reset") && "Back to sign in"}
+            {theme === "dark" ? <Sun className="h-3.5 w-3.5" /> : <Moon className="h-3.5 w-3.5" />}
           </button>
+        </div>
 
-          {mode !== "forgot" && mode !== "reset" && (
-            <div className="space-y-3 rounded-2xl border border-border bg-surface/60 p-4">
-              <div className="flex items-center gap-2">
-                <FlaskConical className="h-4 w-4 text-amber-500" />
-                <p className="text-xs font-bold uppercase tracking-wider text-secondary">
-                  Try it without an account
+        <div className="flex flex-1 items-center justify-center px-5 py-12 sm:px-8">
+          <motion.div
+            initial={{ opacity: 0, y: 14 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.7, ease: [0.16, 1, 0.3, 1] }}
+            className="w-full max-w-[420px]"
+          >
+            <div className="flex items-center gap-3">
+              <span className="font-mono text-2xs tracking-[0.16em] text-primary">{meta.index}</span>
+              <span className="h-px w-8 bg-border" aria-hidden />
+              <span className="eyebrow">{meta.label}</span>
+            </div>
+
+            <h1 className="mt-6 font-display text-[2.9rem] leading-[0.92] tracking-[-0.035em] text-foreground sm:text-[3.25rem]">
+              {meta.title}
+            </h1>
+            <p className="mt-3 max-w-sm text-sm leading-relaxed text-secondary">{meta.copy}</p>
+
+            {error && (
+              <div
+                role="alert"
+                className="mt-7 border-l-2 border-primary bg-primary/[0.06] px-4 py-3 text-sm leading-relaxed text-foreground"
+              >
+                {error}
+              </div>
+            )}
+
+            {notice && (
+              <div
+                role="status"
+                className="mt-7 border-l-2 border-accent bg-accent/[0.07] px-4 py-3 text-sm leading-relaxed text-foreground"
+              >
+                {notice}
+              </div>
+            )}
+
+            <div className="mt-9">
+              {mode === "login" && (
+                <form onSubmit={handleLoginSubmit} className="space-y-6" noValidate>
+                  <div>
+                    <label htmlFor="email" className="field-label">
+                      Email or username
+                    </label>
+                    <input
+                      id="email"
+                      name="email"
+                      type="text"
+                      inputMode="email"
+                      autoComplete="username"
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                      placeholder="name@company.com"
+                      className="input-line h-11"
+                      required
+                    />
+                  </div>
+                  <div>
+                    <div className="flex items-baseline justify-between gap-4">
+                      <label htmlFor="password" className="field-label mb-0">
+                        Password
+                      </label>
+                      <button
+                        type="button"
+                        onClick={() => resetMode("forgot")}
+                        className="font-mono text-2xs uppercase tracking-[0.14em] text-primary transition-opacity hover:opacity-70"
+                      >
+                        Forgot password?
+                      </button>
+                    </div>
+                    <input
+                      id="password"
+                      name="password"
+                      type="password"
+                      autoComplete="current-password"
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      placeholder="Your password"
+                      className="input-line mt-2 h-11"
+                      required
+                    />
+                  </div>
+                  <button
+                    type="submit"
+                    className="btn btn-primary h-12 w-full justify-between px-5"
+                    disabled={busy}
+                  >
+                    {loading ? (
+                      <span className="flex items-center gap-2">
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                        Signing in…
+                      </span>
+                    ) : (
+                      <>
+                        <span>Sign in</span>
+                        <ArrowRight className="h-4 w-4" />
+                      </>
+                    )}
+                  </button>
+                </form>
+              )}
+
+              {mode === "signup" && (
+                <form onSubmit={handleSignupSubmit} className="space-y-6" noValidate>
+                  <div>
+                    <label htmlFor="fullName" className="field-label">
+                      Full name
+                    </label>
+                    <input
+                      id="fullName"
+                      type="text"
+                      autoComplete="name"
+                      value={fullName}
+                      onChange={(e) => setFullName(e.target.value)}
+                      placeholder="Jane Smith"
+                      className="input-line h-11"
+                      required
+                    />
+                  </div>
+                  <div>
+                    <label htmlFor="signup-email" className="field-label">
+                      Work email
+                    </label>
+                    <input
+                      id="signup-email"
+                      type="email"
+                      autoComplete="email"
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                      placeholder="name@company.com"
+                      className="input-line h-11"
+                      required
+                    />
+                  </div>
+                  <div>
+                    <label htmlFor="signup-password" className="field-label">
+                      Password
+                    </label>
+                    <input
+                      id="signup-password"
+                      type="password"
+                      autoComplete="new-password"
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      placeholder="At least 8 characters"
+                      className="input-line h-11"
+                      required
+                      minLength={8}
+                    />
+                  </div>
+                  <button
+                    type="submit"
+                    className="btn btn-primary h-12 w-full justify-between px-5"
+                    disabled={busy}
+                  >
+                    {loading ? (
+                      <span className="flex items-center gap-2">
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                        Creating workspace…
+                      </span>
+                    ) : (
+                      <>
+                        <span>Create workspace</span>
+                        <ArrowRight className="h-4 w-4" />
+                      </>
+                    )}
+                  </button>
+                </form>
+              )}
+
+              {mode === "forgot" && (
+                <form onSubmit={handleForgotSubmit} className="space-y-6" noValidate>
+                  <div>
+                    <label htmlFor="forgot-email" className="field-label">
+                      Work email
+                    </label>
+                    <input
+                      id="forgot-email"
+                      type="email"
+                      autoComplete="email"
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                      placeholder="name@company.com"
+                      className="input-line h-11"
+                      required
+                    />
+                  </div>
+                  <button
+                    type="submit"
+                    className="btn btn-primary h-12 w-full justify-between px-5"
+                    disabled={loading}
+                  >
+                    {loading ? (
+                      <span className="flex items-center gap-2">
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                        Sending reset link…
+                      </span>
+                    ) : (
+                      <>
+                        <span>Send reset link</span>
+                        <ArrowRight className="h-4 w-4" />
+                      </>
+                    )}
+                  </button>
+                </form>
+              )}
+
+              {mode === "reset" && (
+                <form onSubmit={handleResetSubmit} className="space-y-6" noValidate>
+                  <div>
+                    <label htmlFor="reset-password" className="field-label">
+                      New password
+                    </label>
+                    <input
+                      id="reset-password"
+                      type="password"
+                      autoComplete="new-password"
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      placeholder="At least 8 characters"
+                      className="input-line h-11"
+                      required
+                      minLength={8}
+                    />
+                  </div>
+                  <div>
+                    <label htmlFor="reset-confirm" className="field-label">
+                      Confirm new password
+                    </label>
+                    <input
+                      id="reset-confirm"
+                      type="password"
+                      autoComplete="new-password"
+                      value={confirmPassword}
+                      onChange={(e) => setConfirmPassword(e.target.value)}
+                      placeholder="Repeat your new password"
+                      className="input-line h-11"
+                      required
+                      minLength={8}
+                    />
+                  </div>
+                  <button
+                    type="submit"
+                    className="btn btn-primary h-12 w-full justify-between px-5"
+                    disabled={loading || !resetToken}
+                  >
+                    {loading ? (
+                      <span className="flex items-center gap-2">
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                        Updating password…
+                      </span>
+                    ) : (
+                      <>
+                        <span>Update password</span>
+                        <ArrowRight className="h-4 w-4" />
+                      </>
+                    )}
+                  </button>
+                </form>
+              )}
+            </div>
+
+            <button
+              type="button"
+              onClick={() => {
+                if (mode === "forgot" || mode === "reset") {
+                  setMode("login");
+                  setResetToken("");
+                  setConfirmPassword("");
+                } else {
+                  setMode(mode === "login" ? "signup" : "login");
+                }
+                setError(null);
+                setNotice(null);
+              }}
+              className="link-underline mt-7 font-mono text-2xs uppercase tracking-[0.16em] text-secondary transition-colors hover:text-foreground"
+            >
+              {mode === "login" && "No account? Create one"}
+              {mode === "signup" && "Already have an account? Sign in"}
+              {(mode === "forgot" || mode === "reset") && "Back to sign in"}
+            </button>
+
+            {mode !== "forgot" && mode !== "reset" && (
+              <div className="mt-9 border-t border-border pt-6">
+                <div className="flex items-center justify-between gap-4">
+                  <span className="eyebrow">No account needed</span>
+                  <span className="font-mono text-[8px] uppercase tracking-[0.18em] text-secondary/60">
+                    Try the demo
+                  </span>
+                </div>
+                <div className="mt-4 grid gap-2 sm:grid-cols-2">
+                  <button
+                    type="button"
+                    aria-label="Demo workspace"
+                    className="group flex flex-col gap-2 border border-border bg-surface/40 p-4 text-left transition-colors hover:border-foreground/50 hover:bg-surface disabled:opacity-40"
+                    disabled={busy}
+                    onClick={() => handleDemo("guest")}
+                  >
+                    <span className="flex w-full items-center justify-between font-mono text-2xs uppercase tracking-[0.14em] text-foreground">
+                      Demo workspace
+                      {demoLoading === "guest" ? (
+                        <Loader2 className="h-3.5 w-3.5 animate-spin text-primary" />
+                      ) : (
+                        <ArrowUpRight className="h-3.5 w-3.5 text-secondary transition-transform duration-300 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-primary" />
+                      )}
+                    </span>
+                    <span className="text-[11px] leading-relaxed text-secondary">
+                      Five seeded projects with completed reviews.
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    aria-label="Hackathon demo"
+                    className="group flex flex-col gap-2 border border-border bg-surface/40 p-4 text-left transition-colors hover:border-foreground/50 hover:bg-surface disabled:opacity-40"
+                    disabled={busy}
+                    onClick={() => handleDemo("hackathon")}
+                  >
+                    <span className="flex w-full items-center justify-between font-mono text-2xs uppercase tracking-[0.14em] text-foreground">
+                      Hackathon demo
+                      {demoLoading === "hackathon" ? (
+                        <Loader2 className="h-3.5 w-3.5 animate-spin text-primary" />
+                      ) : (
+                        <ArrowUpRight className="h-3.5 w-3.5 text-secondary transition-transform duration-300 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-primary" />
+                      )}
+                    </span>
+                    <span className="text-[11px] leading-relaxed text-secondary">
+                      A fresh run, streamed end to end.
+                    </span>
+                  </button>
+                </div>
+                <p className="mt-4 font-mono text-[8px] leading-relaxed uppercase tracking-[0.12em] text-secondary/60">
+                  Local credentials · guest@metis.local / metis-guest
                 </p>
               </div>
-              <div className="grid gap-2 sm:grid-cols-2">
-                <Button
-                  type="button"
-                  variant="outline"
-                  className="h-10 w-full text-sm"
-                  disabled={busy}
-                  onClick={() => handleDemo("guest")}
-                >
-                  {demoLoading === "guest" ? (
-                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                  ) : null}
-                  Demo workspace
-                </Button>
-                <Button
-                  type="button"
-                  variant="outline"
-                  className="h-10 w-full text-sm"
-                  disabled={busy}
-                  onClick={() => handleDemo("hackathon")}
-                >
-                  {demoLoading === "hackathon" ? (
-                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                  ) : null}
-                  Hackathon demo
-                </Button>
-              </div>
-              <p className="text-[11px] leading-relaxed text-secondary/70">
-                The demo workspace is seeded with sample projects, runs, and outputs.
-                Local development credentials:{" "}
-                <code className="rounded bg-secondary/10 px-1 py-0.5 font-mono">guest@metis.local</code>{" "}
-                /{" "}
-                <code className="rounded bg-secondary/10 px-1 py-0.5 font-mono">metis-guest</code>
-              </p>
-            </div>
-          )}
-        </motion.div>
-      </div>
+            )}
+          </motion.div>
+        </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border px-5 py-4 font-mono text-[8px] uppercase tracking-[0.2em] text-secondary sm:px-8 lg:px-10">
+          <span>Metis — Solution engineering</span>
+          <span>Local-first · Auditable · BYOK</span>
+        </div>
+      </section>
     </div>
   );
 }
 
-function FeatureItem({ icon: Icon, title, desc }: any) {
+function BrandSeal() {
   return (
-    <div className="flex gap-3">
-      <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-white/20 bg-white/10">
-        <Icon className="h-4 w-4" />
-      </div>
-      <div>
-        <h3 className="text-sm font-bold">{title}</h3>
-        <p className="text-sm leading-relaxed text-white/60">{desc}</p>
-      </div>
+    <div className="relative flex h-20 w-20 items-center justify-center" aria-hidden>
+      <svg viewBox="0 0 200 200" className="seal-spin absolute inset-0 h-full w-full text-background/40">
+        <defs>
+          <path id="login-seal-ring" d="M100,100 m-78,0 a78,78 0 1,1 156,0 a78,78 0 1,1 -156,0" />
+        </defs>
+        <text className="fill-current font-mono" fontSize="9" letterSpacing="4">
+          <textPath href="#login-seal-ring">
+            METIS · SOLUTION ENGINEERING · REVIEWED · TRACEABLE · AUDITABLE ·
+          </textPath>
+        </text>
+      </svg>
+      <span className="flex h-8 w-8 items-center justify-center border border-background/30 bg-primary font-mono text-[10px] font-semibold text-primary-foreground">
+        M
+      </span>
     </div>
   );
 }

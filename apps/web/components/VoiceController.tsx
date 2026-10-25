@@ -141,17 +141,17 @@ export function VoiceController({ onSpeechResult, onCanvasAction }: VoiceControl
 
   return (
     <div className="relative">
-      <div className="flex items-center gap-3 p-3 rounded-2xl bg-card border border-border/60 shadow-lg">
+      <div className="flex items-center gap-3 border border-border bg-background p-3 shadow-plate-soft">
         <button
           onClick={isListening ? stopListening : startListening}
           className={cn(
-            "relative flex h-10 w-10 items-center justify-center rounded-xl font-bold transition-all shadow-md",
-            isListening ? "bg-red-500 text-white animate-pulse" : "bg-primary text-white hover:bg-primary/90"
+            "relative flex h-10 w-10 items-center justify-center font-bold transition-all",
+            isListening ? "animate-pulse bg-primary text-white" : "bg-foreground text-background hover:bg-primary hover:text-white"
           )}
         >
           {isListening ? <MicOff className="h-5 w-5" /> : <Mic className="h-5 w-5" />}
           {isListening && (
-            <span className="absolute -inset-1 rounded-2xl border-2 border-red-500 animate-ping opacity-75" />
+            <span className="absolute -inset-1 border border-primary animate-ping opacity-75" />
           )}
         </button>
 

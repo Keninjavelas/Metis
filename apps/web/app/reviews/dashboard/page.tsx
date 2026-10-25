@@ -4,20 +4,21 @@ import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { listReviews } from "@/lib/api/reviews";
 import { fetchProjects } from "@/lib/api";
-import { 
-  ShieldCheck, 
-  Search, 
+import {
+  ShieldCheck,
+  Search,
   CheckCircle2,
   AlertTriangle,
   Clock,
   Archive,
   ArrowUpRight,
-  Filter
 } from "lucide-react";
-import { Button, Input, Badge } from "@/components/ui";
-import { motion } from "framer-motion";
-import { cn } from "@/lib/utils";
 import Link from "next/link";
+import { PageHeader, Reveal } from "@/components/editorial";
+import { Button } from "@/components/ui";
+import { cn } from "@/lib/utils";
+
+const FILTERS = ["all", "submitted", "in_review", "approved", "rejected", "changes_requested"];
 
 export default function ReviewDashboardPage() {
   const [filter, setFilter] = useState<string>("all");
@@ -37,23 +38,22 @@ export default function ReviewDashboardPage() {
 
   const getStatusColor = (status: string) => {
     switch (status) {
-      case "approved": return "text-green-500 bg-green-500/10";
-      case "rejected": return "text-red-500 bg-red-500/10";
-      case "changes_requested": return "text-amber-500 bg-amber-500/10";
-      case "in_review": return "text-blue-500 bg-blue-500/10";
-      case "submitted": return "text-purple-500 bg-purple-500/10";
-      case "archived": return "text-gray-500 bg-gray-500/10";
-      default: return "text-secondary bg-secondary/10";
+      case "approved": return "text-accent";
+      case "rejected": return "text-primary";
+      case "changes_requested": return "text-amber-600 dark:text-amber-400";
+      case "in_review": return "text-secondary";
+      case "archived": return "text-secondary/60";
+      default: return "text-secondary";
     }
   };
 
   const getStatusIcon = (status: string) => {
     switch (status) {
-      case "approved": return <CheckCircle2 className="h-4 w-4" />;
-      case "rejected": return <AlertTriangle className="h-4 w-4" />;
-      case "in_review": return <Clock className="h-4 w-4 animate-pulse" />;
-      case "archived": return <Archive className="h-4 w-4" />;
-      default: return <ShieldCheck className="h-4 w-4" />;
+      case "approved": return <CheckCircle2 className="h-3.5 w-3.5" />;
+      case "rejected": return <AlertTriangle className="h-3.5 w-3.5" />;
+      case "in_review": return <Clock className="h-3.5 w-3.5" />;
+      case "archived": return <Archive className="h-3.5 w-3.5" />;
+      default: return <ShieldCheck className="h-3.5 w-3.5" />;
     }
   };
 
@@ -69,95 +69,93 @@ export default function ReviewDashboardPage() {
   });
 
   return (
-    <div className="flex-1 overflow-y-auto custom-scrollbar">
-      <div className="max-w-7xl mx-auto py-8 px-8 space-y-8">
-        <header className="flex items-end justify-between border-b border-border/40 pb-6">
-          <div className="space-y-4">
-            <div className="flex items-center gap-3">
-              <div className="p-2.5 rounded-xl bg-primary/10 text-primary">
-                <ShieldCheck className="h-5 w-5" />
-              </div>
-              <h1 className="text-2xl font-black tracking-tight text-foreground uppercase italic">Governance Dashboard</h1>
-            </div>
-            <p className="text-secondary font-medium">
-              Manage and review architecture proposals across your organization.
-            </p>
-          </div>
-          <div className="flex items-center gap-4">
+    <div className="flex-1 overflow-y-auto bg-background custom-scrollbar">
+      <div className="mx-auto max-w-7xl space-y-10 px-5 py-10 lg:px-8 lg:py-14">
+        <PageHeader
+          index="01"
+          kicker="Governance"
+          title={
+            <>
+              Review <em className="text-primary">dashboard.</em>
+            </>
+          }
+          description="Manage and review architecture proposals across your organization."
+          meta="Review ledger"
+          actions={
             <div className="relative">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-secondary/40" />
-              <Input
-                placeholder="Search reviews..."
+              <Search className="absolute left-0 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-secondary/50" />
+              <input
+                placeholder="Search reviews…"
                 value={search}
                 onChange={(event) => setSearch(event.target.value)}
-                className="pl-10 w-64 bg-secondary/5 border-transparent focus:bg-transparent rounded-xl"
+                aria-label="Search reviews"
+                className="h-9 w-56 border-b border-border bg-transparent pl-6 pr-2 text-xs text-foreground outline-none transition-colors placeholder:text-secondary/40 focus:border-primary"
               />
             </div>
-          </div>
-        </header>
+          }
+        />
 
-        <div className="flex gap-4">
-          {["all", "submitted", "in_review", "approved", "rejected", "changes_requested"].map(f => (
-            <Button
+        <div className="flex flex-wrap gap-2" role="group" aria-label="Filter reviews by status">
+          {FILTERS.map((f) => (
+            <button
               key={f}
-              variant={filter === f ? "primary" : "outline"}
               onClick={() => setFilter(f)}
-              className={cn("rounded-full uppercase tracking-widest text-[10px] font-black h-8 px-4", filter !== f && "border-border/40 hover:bg-primary/5")}
+              className={cn("tag capitalize transition-colors", filter === f ? "tag-accent" : "hover:text-foreground")}
             >
               {f.replace("_", " ")}
-            </Button>
+            </button>
           ))}
         </div>
 
-        <div className="grid gap-4">
+        <div>
           {isLoading ? (
-            <div className="h-32 border border-border/40 rounded-3xl animate-pulse bg-secondary/5" />
+            <div className="h-24 animate-pulse border border-border bg-surface/40" />
           ) : isError ? (
-            <div className="rounded-xl border border-red-500/20 bg-red-500/5 p-4 text-sm text-red-500">
+            <div className="border-l-2 border-primary bg-primary/[0.06] p-4 text-sm text-primary">
               Reviews could not be loaded for this organization.
             </div>
           ) : filteredReviews.length === 0 ? (
-            <div className="text-center py-12 text-secondary/40 font-bold uppercase tracking-widest text-xs">
-              {search || filter !== "all" ? "No reviews match this filter." : "No reviews found."}
+            <div className="flex flex-col items-center justify-center border border-dashed border-border py-16 text-center">
+              <span className="font-mono text-2xs uppercase tracking-[0.2em] text-secondary/50">00 / Empty ledger</span>
+              <p className="mt-2 font-display text-xl text-foreground">
+                {search || filter !== "all" ? "No reviews match this filter." : "No reviews found."}
+              </p>
             </div>
           ) : (
-            filteredReviews.map((review: any) => (
-              <motion.div 
-                key={review.id}
-                initial={{ opacity: 0, y: 10 }}
-                animate={{ opacity: 1, y: 0 }}
-                className="flex items-center justify-between p-5 rounded-3xl bg-white dark:bg-white/[0.02] border border-border/40 hover:border-primary/20 transition-all group"
-              >
-                <div className="flex items-center gap-6">
-                  <div className={cn("h-12 w-12 rounded-2xl flex items-center justify-center transition-colors", getStatusColor(review.status))}>
-                    {getStatusIcon(review.status)}
-                  </div>
-                  <div className="space-y-1">
-                    <h3 className="text-lg font-black text-foreground">
-                      {projectNames.get(review.project_id) ?? `Project ${review.project_id.substring(0, 8)}…`}
-                    </h3>
-                    <div className="flex items-center gap-2 text-xs font-bold text-secondary/40 uppercase tracking-widest">
-                      <span>{new Date(review.created_at).toLocaleDateString()}</span>
-                      <span>•</span>
-                      <span>Run: {review.workflow_run_id.substring(0, 8)}</span>
+            <div className="border-t border-border">
+              {filteredReviews.map((review: any, index: number) => (
+                <Reveal key={review.id} delay={Math.min(index * 0.03, 0.2)}>
+                  <div className="group grid gap-4 border-b border-border py-5 transition-colors hover:bg-surface/40 sm:grid-cols-[auto_1fr_auto] sm:items-center">
+                    <div className="flex items-center gap-4">
+                      <span className="font-mono text-2xs tracking-[0.16em] text-secondary/50">
+                        {String(index + 1).padStart(2, "0")}
+                      </span>
+                      <span className={cn("border border-border p-2", getStatusColor(review.status))}>
+                        {getStatusIcon(review.status)}
+                      </span>
                     </div>
+                    <div className="min-w-0">
+                      <h3 className="truncate font-display text-xl leading-tight text-foreground">
+                        {projectNames.get(review.project_id) ?? `Project ${review.project_id.substring(0, 8)}…`}
+                      </h3>
+                      <div className="mt-1 flex flex-wrap items-center gap-2 font-mono text-[9px] uppercase tracking-[0.14em] text-secondary/60">
+                        <span>{new Date(review.created_at).toLocaleDateString()}</span>
+                        <span className="h-1 w-1 bg-secondary/40" aria-hidden />
+                        <span>Run {review.workflow_run_id.substring(0, 8)}</span>
+                        <span className="h-1 w-1 bg-secondary/40" aria-hidden />
+                        <span className={getStatusColor(review.status)}>{review.status.replace("_", " ")}</span>
+                      </div>
+                    </div>
+                    <Link href={`/projects/${review.project_id}/diff?to=${review.workflow_run_id}`}>
+                      <Button variant="outline" className="gap-2">
+                        View diff
+                        <ArrowUpRight className="h-3.5 w-3.5" />
+                      </Button>
+                    </Link>
                   </div>
-                </div>
-                
-                <div className="flex items-center gap-6">
-                  <span className={cn("px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-widest", getStatusColor(review.status))}>
-                    {review.status.replace("_", " ")}
-                  </span>
-                  
-                  <Link href={`/projects/${review.project_id}/diff?to=${review.workflow_run_id}`}>
-                    <Button variant="outline" className="h-10 px-4 rounded-xl border-border/40 gap-2 font-bold group-hover:border-primary/40 group-hover:text-primary transition-colors">
-                      View Diff
-                      <ArrowUpRight className="h-4 w-4" />
-                    </Button>
-                  </Link>
-                </div>
-              </motion.div>
-            ))
+                </Reveal>
+              ))}
+            </div>
           )}
         </div>
       </div>

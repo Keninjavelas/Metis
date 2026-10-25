@@ -90,22 +90,22 @@ export function DeployPanel({ projectId, tfCode }: { projectId: string; tfCode?:
   const wasSimulated = deployLog.some(log => log.simulated);
 
   return (
-    <div data-testid="deploy-panel" className="panel p-6 space-y-6 bg-white dark:bg-white/[0.02]">
+    <div data-testid="deploy-panel" className="panel space-y-6 p-5">
       <div className="flex items-center gap-3 border-b border-border/40 pb-4">
         <Rocket className="h-5 w-5 text-primary" />
-        <h3 className="text-sm font-black uppercase tracking-widest">Universal Launchpad</h3>
+        <h3 className="font-display text-xl leading-none text-foreground">Universal Launchpad</h3>
       </div>
 
       <div className="space-y-4">
         <div className="space-y-2">
-          <label className="text-[10px] font-black uppercase tracking-[0.2em] text-secondary/60">Target Environment</label>
+          <label className="font-mono text-[8px] uppercase tracking-[0.18em] text-secondary/60">Target Environment</label>
           <div className="relative">
             <select 
               data-testid="deploy-target"
               value={targetCloud} 
               onChange={(e) => setTargetCloud(e.target.value)}
               disabled={isDeploying}
-              className="w-full appearance-none bg-secondary/5 border border-border/40 rounded-xl px-4 py-3 text-sm font-bold text-foreground focus:outline-none focus:ring-2 focus:ring-primary/20 disabled:opacity-50"
+              className="w-full appearance-none border border-border bg-background px-4 py-3 font-mono text-xs uppercase tracking-[0.08em] text-foreground focus:border-foreground focus:outline-none disabled:opacity-50"
             >
               {CLOUD_PROVIDERS.map((p) => (
                 <option key={p.value} value={p.value}>{p.label}</option>
@@ -125,12 +125,7 @@ export function DeployPanel({ projectId, tfCode }: { projectId: string; tfCode?:
             data-testid="deploy-button"
             onClick={handleDeploy}
             disabled={isDeploying}
-            className={cn(
-              "w-full rounded-xl gap-3 font-black uppercase tracking-widest text-xs h-14 transition-all",
-              isDeploying 
-                ? "bg-secondary/10 text-secondary border-border/40" 
-                : "bg-gradient-to-r from-blue-500 to-indigo-600 text-white shadow-xl hover:scale-[1.02] active:scale-[0.98]"
-            )}
+            className="h-12 w-full gap-2"
           >
             {isDeploying ? (
               <>
@@ -148,7 +143,7 @@ export function DeployPanel({ projectId, tfCode }: { projectId: string; tfCode?:
           <Button 
             data-testid="deploy-result-button"
             onClick={() => window.open(hasSuccessUrl, '_blank')}
-            className="w-full rounded-xl gap-3 font-black uppercase tracking-widest text-xs h-14 bg-gradient-to-r from-green-500 to-emerald-600 text-white shadow-xl hover:scale-[1.02] transition-all"
+            className="h-12 w-full gap-2"
           >
             <ExternalLink className="h-4 w-4" />
             {wasSimulated ? 'View Simulation Result' : 'View Deployment Summary'}
@@ -157,26 +152,26 @@ export function DeployPanel({ projectId, tfCode }: { projectId: string; tfCode?:
       </div>
 
       {deployLog.length > 0 && (
-        <div className="mt-4 rounded-xl border border-primary/20 bg-black/95 shadow-inner overflow-hidden font-mono text-[11px]">
-          <div className="bg-primary/10 px-4 py-2 border-b border-primary/20 flex items-center justify-between">
-            <span className="text-primary font-bold uppercase tracking-widest">Deployment Logs</span>
-            <div className={cn("h-2 w-2 rounded-full", isDeploying ? "bg-primary animate-pulse" : "bg-green-500")} />
+        <div className="mt-4 overflow-hidden border border-border bg-[#0d0c0b] font-mono text-[11px] text-[#ece5da]">
+          <div className="flex items-center justify-between border-b border-[#2e2a25] px-4 py-2.5">
+            <span className="text-[9px] uppercase tracking-[0.2em] text-[#ff5e46]">Deployment logs</span>
+            <div className={cn("h-1.5 w-1.5", isDeploying ? "animate-pulse bg-[#ff5e46]" : "bg-[#8fb8a6]")} />
           </div>
-          <div className="h-48 overflow-y-auto p-4 space-y-2 scrollbar-thin scrollbar-track-transparent scrollbar-thumb-primary/20">
+          <div className="h-48 overflow-y-auto p-4 space-y-2 custom-scrollbar">
             {deployLog.map((log, i) => (
               <div key={i} className={cn(
                 "flex items-start gap-2 leading-relaxed break-words",
-                log.isSuccess ? "text-green-400 font-bold" : "text-gray-300"
+                log.isSuccess ? "font-bold text-[#8fb8a6]" : "text-[#ece5da]/70"
               )}>
-                <span className="text-gray-600 select-none opacity-50">❯</span>
-                <span className={cn(log.message.includes('Error') || log.message.includes('❌') ? "text-red-400" : "")}>
+                <span className="select-none text-[#6f675c]">❯</span>
+                <span className={cn(log.message.includes('Error') || log.message.includes('❌') ? "text-[#ff5e46]" : "")}>
                   {log.message}
                 </span>
               </div>
             ))}
             {isDeploying && (
-              <div className="flex items-center gap-2 text-primary animate-pulse">
-                <span className="text-gray-600 select-none">❯</span>
+              <div className="flex items-center gap-2 text-[#ff5e46] animate-pulse">
+                <span className="select-none text-[#6f675c]">❯</span>
                 <span>█</span>
               </div>
             )}

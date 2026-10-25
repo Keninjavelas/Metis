@@ -146,21 +146,21 @@ export function StreamingConsole({ runId, onComplete, onError, hackathonMode = f
   const getLineColor = (type: LogLineType) => {
     switch (type) {
       case 'stage':
-        return 'text-yellow-400 font-bold';
+        return 'text-[#ff5e46] font-bold';
       case 'thought':
-        return 'text-cyan-400';
+        return 'text-[#8fb8a6]';
       case 'token':
-        return 'text-green-400 opacity-80';
+        return 'text-[#ece5da]/80';
       case 'thinking':
-        return 'text-fuchsia-400 font-bold';
+        return 'text-[#d9a441] font-bold';
       case 'complete':
-        return 'text-green-400 font-bold';
+        return 'text-[#8fb8a6] font-bold';
       case 'error':
-        return 'text-red-500 font-bold';
+        return 'text-[#ff5e46] font-bold';
       case 'result':
-        return 'text-blue-400';
+        return 'text-[#ece5da]';
       default:
-        return 'text-gray-400';
+        return 'text-[#ece5da]/50';
     }
   };
 
@@ -186,50 +186,92 @@ export function StreamingConsole({ runId, onComplete, onError, hackathonMode = f
   const summaryCards = logs.filter((log) => log.type === 'stage_summary');
 
   return (
-    <div data-testid="streaming-console" className="relative w-full overflow-hidden rounded-lg border border-green-500/20 bg-black/95 font-mono shadow-2xl shadow-green-500/10 backdrop-blur-sm">
-      <div className="flex items-center justify-between border-b border-green-500/20 bg-black/80 px-4 py-2">
-        <div className="flex items-center gap-2">
-          <div className={cn('h-3 w-3 rounded-full', isConnected && !isComplete ? 'animate-pulse bg-green-500' : isComplete ? 'bg-green-500' : 'bg-gray-500')} />
-          <span className={cn('text-xs font-bold uppercase tracking-widest', isConnected ? 'text-green-400' : 'text-gray-500')}>
-            {hackathonMode ? 'HACKATHON REPLAY' : isConnected && !isComplete ? 'LIVE STREAM' : isComplete ? 'COMPLETED' : 'OFFLINE'}
+    <div
+      data-testid="streaming-console"
+      className="relative w-full overflow-hidden border border-[#2e2a25] bg-[#0d0c0b] font-mono text-[#ece5da]"
+    >
+      <div className="flex items-center justify-between border-b border-[#2e2a25] px-4 py-2.5">
+        <div className="flex items-center gap-3">
+          <span
+            className={cn(
+              'h-1.5 w-1.5',
+              isConnected && !isComplete
+                ? 'animate-pulse bg-[#ff5e46]'
+                : isComplete
+                  ? 'bg-[#8fb8a6]'
+                  : 'bg-[#6f675c]'
+            )}
+          />
+          <span
+            className={cn(
+              'text-[9px] font-bold uppercase tracking-[0.2em]',
+              isConnected && !isComplete
+                ? 'text-[#ff5e46]'
+                : isComplete
+                  ? 'text-[#8fb8a6]'
+                  : 'text-[#6f675c]'
+            )}
+          >
+            {hackathonMode
+              ? 'Hackathon replay'
+              : isConnected && !isComplete
+                ? 'Live execution'
+                : isComplete
+                  ? 'Completed'
+                  : 'Standby'}
           </span>
-          <span className="ml-2 text-xs text-gray-500">{runId ? `Run ID: ${runId.slice(0, 8)}` : 'Standby'}</span>
+          <span className="text-[9px] uppercase tracking-[0.12em] text-[#6f675c]">
+            {runId ? `Run ${runId.slice(0, 8)}` : 'No run'}
+          </span>
         </div>
+        <span className="hidden text-[9px] uppercase tracking-[0.16em] text-[#6f675c] sm:block">
+          Metis / Agent stream
+        </span>
       </div>
 
       {hackathonMode ? (
-        <div className="grid gap-4 p-4 md:grid-cols-2">
+        <div className="grid gap-px bg-[#2e2a25] md:grid-cols-2">
           {summaryCards.length === 0 ? (
-            <div className="col-span-full rounded-xl border border-white/10 bg-white/5 p-6 text-center text-sm text-gray-500">
-              Preparing condensed hackathon replay...
+            <div className="col-span-full bg-[#0d0c0b] p-8 text-center text-sm text-[#6f675c]">
+              Preparing condensed hackathon replay…
             </div>
           ) : (
             summaryCards.map((log, index) => (
-              <div key={`${log.stage}-${index}`} className="rounded-xl border border-white/10 bg-white/5 p-4">
-                <p className="text-[10px] font-black uppercase tracking-[0.2em] text-green-400">{log.stage?.replace(/_/g, ' ')}</p>
-                <p className="mt-2 text-sm text-slate-100">{log.content}</p>
+              <div key={`${log.stage}-${index}`} className="bg-[#0d0c0b] p-4">
+                <p className="text-[9px] font-bold uppercase tracking-[0.18em] text-[#ff5e46]">
+                  {String(index + 1).padStart(2, '0')} / {log.stage?.replace(/_/g, ' ')}
+                </p>
+                <p className="mt-2 text-sm leading-relaxed text-[#ece5da]">{log.content}</p>
               </div>
             ))
           )}
         </div>
       ) : (
-        <div className="h-[500px] overflow-y-auto p-4 text-sm leading-relaxed scrollbar-thin scrollbar-track-black scrollbar-thumb-green-500/30">
+        <div className="h-[500px] overflow-y-auto p-4 text-sm leading-relaxed custom-scrollbar">
           {logs.length === 0 && (
-            <div className="flex h-full items-center justify-center text-gray-600 select-none">
-              <span className="animate-pulse">Awaiting execution...</span>
+            <div className="flex h-full select-none items-center justify-center text-[#6f675c]">
+              <span className="animate-pulse">Awaiting execution…</span>
             </div>
           )}
 
           {logs.map((log, index) => (
-            <div key={index} className={cn('group flex items-start gap-3 rounded px-2 py-1 transition-colors hover:bg-white/5', getLineColor(log.type))}>
-              <span className="mt-0.5 w-5 select-none text-center text-gray-600 group-hover:text-green-500/40">{getPrefix(log.type)}</span>
-              <span className="break-all whitespace-pre-wrap tracking-wide">{log.content}</span>
+            <div
+              key={index}
+              className={cn(
+                'group flex items-start gap-3 border-b border-[#2e2a25]/60 px-2 py-1.5 transition-colors hover:bg-[#ece5da]/5',
+                getLineColor(log.type)
+              )}
+            >
+              <span className="mt-0.5 w-4 select-none text-center text-[#6f675c] group-hover:text-[#ff5e46]/60">
+                {getPrefix(log.type)}
+              </span>
+              <span className="whitespace-pre-wrap break-all tracking-wide">{log.content}</span>
             </div>
           ))}
 
           {!isComplete && logs.length > 0 && (
-            <div className="mt-2 flex items-center gap-3 px-2 text-green-400">
-              <span className="mt-0.5 w-5 text-center text-gray-600">-</span>
+            <div className="mt-2 flex items-center gap-3 px-2 text-[#ff5e46]">
+              <span className="mt-0.5 w-4 text-center text-[#6f675c]">-</span>
               <span className="animate-pulse">█</span>
             </div>
           )}

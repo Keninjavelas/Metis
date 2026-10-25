@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { ShieldCheck, Search, Loader2, Target, Lock, AlertTriangle, ArrowUpRight } from "lucide-react";
-import { Badge } from "@/components/ui";
+import { PageHeader } from "@/components/editorial";
 import { fetchProjects } from "@/lib/api";
 import { cn } from "@/lib/utils";
 
@@ -28,17 +28,17 @@ const LEVELS = ["low", "medium", "high"];
 
 function severityClass(severity: string) {
   const normalized = severity.toLowerCase();
-  if (normalized === "critical") return "bg-red-500/10 text-red-500 border-red-500/20";
-  if (normalized === "high") return "bg-orange-500/10 text-orange-500 border-orange-500/20";
-  if (normalized === "medium") return "bg-amber-500/10 text-amber-500 border-amber-500/20";
-  return "bg-secondary/10 text-secondary border-border";
+  if (normalized === "critical") return "bg-primary/10 text-primary border-primary/30";
+  if (normalized === "high") return "bg-amber-500/10 text-amber-600 border-amber-500/30";
+  if (normalized === "medium") return "bg-secondary/10 text-secondary border-border";
+  return "bg-secondary/5 text-secondary/70 border-border";
 }
 
 function cellTone(count: number) {
   if (count === 0) return "bg-secondary/5 text-secondary/40";
-  if (count >= 3) return "bg-red-500/30 text-red-200";
-  if (count === 2) return "bg-orange-500/25 text-orange-200";
-  return "bg-amber-500/20 text-amber-200";
+  if (count >= 3) return "bg-primary/30 text-foreground";
+  if (count === 2) return "bg-amber-500/25 text-foreground";
+  return "bg-accent/15 text-foreground";
 }
 
 export default function ThreatModelsPage() {
@@ -102,41 +102,41 @@ export default function ThreatModelsPage() {
   return (
     <div className="flex-1 overflow-y-auto bg-background custom-scrollbar">
       <div className="mx-auto max-w-6xl space-y-6 px-5 py-8 lg:px-8">
-        <header>
-          <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-secondary">
-            <ShieldCheck className="h-3.5 w-3.5" />
-            Security
-          </p>
-          <h1 className="mt-1 text-2xl font-semibold tracking-tight text-foreground">Threat models</h1>
-          <p className="mt-1 text-sm text-secondary">
-            {threats.length} threat{threats.length === 1 ? "" : "s"} across {coveredProjects} project
-            {coveredProjects === 1 ? "" : "s"}.
-          </p>
-        </header>
+        <PageHeader
+          index="01"
+          kicker="Security"
+          title={
+            <>
+              Threat <em className="text-primary">models.</em>
+            </>
+          }
+          description={`${threats.length} threat${threats.length === 1 ? "" : "s"} across ${coveredProjects} project${coveredProjects === 1 ? "" : "s"}.`}
+          meta="STRIDE inventory"
+        />
 
-        <section className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <section className="grid grid-cols-2 gap-px border border-border bg-border lg:grid-cols-4">
           <Stat label="Threats" value={threats.length} />
-          <Stat label="High / critical" value={highOrCritical} tone="text-red-500" />
-          <Stat label="With mitigation" value={withMitigation} tone="text-green-500" />
+          <Stat label="High / critical" value={highOrCritical} tone="text-primary" />
+          <Stat label="With mitigation" value={withMitigation} tone="text-accent" />
           <Stat label="Projects covered" value={coveredProjects} />
         </section>
 
         <div className="grid gap-5 lg:grid-cols-3">
           <div className="space-y-3 lg:col-span-2">
             <div className="relative max-w-sm">
-              <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-secondary/50" />
+              <Search className="absolute left-0 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-secondary/50" />
               <input
                 value={search}
                 onChange={(event) => setSearch(event.target.value)}
                 placeholder="Search threats…"
-                className="h-9 w-full rounded-lg border border-border bg-surface pl-9 pr-3 text-sm text-foreground outline-none focus:border-primary focus:ring-2 focus:ring-primary/10"
+                className="w-full border-b border-border bg-transparent py-2 pl-6 pr-3 text-xs text-foreground outline-none transition-colors placeholder:text-secondary/50 focus:border-primary"
               />
             </div>
 
             {filtered.length === 0 ? (
-              <div className="rounded-xl border border-dashed border-border px-6 py-16 text-center">
+              <div className="border border-dashed border-border px-6 py-16 text-center">
                 <ShieldCheck className="mx-auto h-6 w-6 text-secondary/40" />
-                <h2 className="mt-3 text-sm font-semibold text-foreground">
+                <h2 className="mt-2 font-display text-xl text-foreground">
                   {search ? "No matching threats" : "No threat models yet"}
                 </h2>
                 <p className="mt-1 text-sm text-secondary">
@@ -146,11 +146,11 @@ export default function ThreatModelsPage() {
             ) : (
               <div className="space-y-2">
                 {filtered.map((threat) => (
-                  <article key={threat.key} className="rounded-xl border border-border bg-surface p-4">
+                  <article key={threat.key} className="border border-border bg-background p-4">
                     <div className="flex flex-wrap items-start justify-between gap-2">
                       <div className="min-w-0">
                         <div className="flex flex-wrap items-center gap-2">
-                          <h2 className="text-sm font-semibold text-foreground">{threat.title}</h2>
+                          <h2 className="font-display text-lg leading-tight text-foreground">{threat.title}</h2>
                           <span
                             className={cn(
                               "rounded border px-1.5 py-0.5 text-[10px] font-semibold uppercase",
@@ -199,7 +199,7 @@ export default function ThreatModelsPage() {
                       )}
                       {threat.mitigation && (
                         <div className="flex items-start gap-1.5 sm:col-span-2">
-                          <ShieldCheck className="mt-0.5 h-3.5 w-3.5 shrink-0 text-green-500/70" />
+                          <ShieldCheck className="mt-0.5 h-3.5 w-3.5 shrink-0 text-accent" />
                           <span>
                             <span className="font-medium text-foreground">Mitigation:</span> {threat.mitigation}
                           </span>
@@ -212,7 +212,7 @@ export default function ThreatModelsPage() {
                         {threat.mapping.map((tag) => (
                           <span
                             key={tag}
-                            className="rounded border border-border px-1.5 py-0.5 text-[10px] font-medium text-secondary"
+                            className="tag"
                           >
                             {tag}
                           </span>
@@ -226,9 +226,9 @@ export default function ThreatModelsPage() {
           </div>
 
           <aside className="space-y-5">
-            <section className="rounded-xl border border-border bg-surface p-4">
+            <section className="border border-border bg-background p-4">
               <div className="mb-3 flex items-center justify-between">
-                <h2 className="text-sm font-semibold text-foreground">Risk matrix</h2>
+                <h2 className="font-display text-xl text-foreground">Risk matrix</h2>
                 <span className="text-[10px] uppercase tracking-wider text-secondary/60">Impact ↓</span>
               </div>
               <div className="grid grid-cols-3 gap-1.5">
@@ -239,7 +239,7 @@ export default function ThreatModelsPage() {
                       <div
                         key={`${likelihood}:${impact}`}
                         className={cn(
-                          "flex aspect-square flex-col items-center justify-center rounded-lg text-center",
+                          "flex aspect-square flex-col items-center justify-center border border-border/60 text-center",
                           cellTone(count)
                         )}
                         title={`Likelihood ${likelihood}, impact ${impact}`}
@@ -254,8 +254,8 @@ export default function ThreatModelsPage() {
               <p className="mt-2 text-[10px] uppercase tracking-wider text-secondary/60">Likelihood →</p>
             </section>
 
-            <section className="rounded-xl border border-border bg-surface p-4">
-              <h2 className="mb-3 text-sm font-semibold text-foreground">Coverage by project</h2>
+            <section className="border border-border bg-background p-4">
+              <h2 className="mb-3 font-display text-xl text-foreground">Coverage by project</h2>
               <div className="space-y-2">
                 {Array.from(new Set(threats.map((threat) => threat.projectId))).map((projectId) => {
                   const projectThreats = threats.filter((threat) => threat.projectId === projectId);
@@ -280,7 +280,7 @@ export default function ThreatModelsPage() {
 
 function Stat({ label, value, tone }: { label: string; value: number; tone?: string }) {
   return (
-    <div className="rounded-xl border border-border bg-surface p-4">
+    <div className="border border-border bg-background p-4">
       <p className="text-xs font-medium text-secondary">{label}</p>
       <p className={cn("mt-2 text-2xl font-semibold tabular-nums text-foreground", tone)}>{value}</p>
     </div>

@@ -5,15 +5,16 @@ import { fetchProjects } from "@/lib/api";
 import { ProjectPresenceCard } from "@/components/project-presence-card";
 import { PageHeader } from "@/components/editorial";
 import { Button } from "@/components/ui";
-import { Loader2, Plus, Search } from "lucide-react";
+import { AlertCircle, Loader2, Plus, RefreshCw, Search } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 
 export default function ProjectsDashboard() {
   const [search, setSearch] = useState("");
-  const { data: projects = [], isLoading } = useQuery({
+  const { data: projects = [], isLoading, isError, error, refetch, isFetching } = useQuery({
     queryKey: ["projects"],
     queryFn: fetchProjects,
+    retry: 1,
   });
 
   const filteredProjects = projects.filter(
@@ -45,38 +46,59 @@ export default function ProjectsDashboard() {
           }
         />
 
-        <div className="mt-8 flex flex-wrap items-end justify-between gap-4 border-b border-border pb-4">
+        <div className="mt-7 flex flex-wrap items-center justify-between gap-3">
           <div className="relative w-full max-w-sm">
-            <Search className="pointer-events-none absolute left-0 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-secondary/50" />
+            <Search className="pointer-events-none absolute left-3.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-secondary/50" />
             <input
               value={search}
               onChange={(event) => setSearch(event.target.value)}
               placeholder="Search projects…"
               aria-label="Search projects"
-              className="input-line h-10 pl-6 text-sm"
+              className="input-line h-10 pl-9 text-[13px]"
             />
           </div>
-          <span className="font-mono text-[8px] uppercase tracking-[0.18em] text-secondary/60">
-            {isLoading ? "Loading index" : `${filteredProjects.length} shown`}
+          <span className="text-[11px] text-secondary/70">
+            {isLoading ? "Loading projects" : `${filteredProjects.length} ${filteredProjects.length === 1 ? "project" : "projects"}`}
           </span>
         </div>
 
-        {isLoading ? (
-          <div className="mt-8 flex items-center justify-center py-20">
-            <Loader2 className="h-5 w-5 animate-spin text-primary" />
+        {isError ? (
+          <div className="mt-8 rounded-2xl border border-primary/25 bg-surface px-6 py-16 text-center shadow-card">
+            <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-primary/10 text-primary">
+              <AlertCircle className="h-5 w-5" />
+            </span>
+            <p className="mt-4 font-display text-3xl tracking-[-0.02em] text-foreground">
+              The index didn’t load.
+            </p>
+            <p className="mx-auto mt-2 max-w-sm text-[13px] leading-relaxed text-secondary">
+              {(error as Error)?.message || "The workspace could not be reached. Check your connection and try again."}
+            </p>
+            <Button className="mt-6" onClick={() => refetch()} disabled={isFetching}>
+              <RefreshCw className={`mr-2 h-3.5 w-3.5 ${isFetching ? "animate-spin" : ""}`} />
+              {isFetching ? "Reconnecting…" : "Try again"}
+            </Button>
+          </div>
+        ) : isLoading ? (
+          <div className="mt-8 grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+            {[0, 1, 2, 3, 4, 5].map((index) => (
+              <div key={index} className="h-[248px] animate-pulse rounded-2xl border border-border bg-surface" />
+            ))}
           </div>
         ) : filteredProjects.length > 0 ? (
-          <div className="mt-8 grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+          <div className="mt-6 grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
             {filteredProjects.map((project, index) => (
               <ProjectPresenceCard key={project.id} project={project} index={index + 1} />
             ))}
           </div>
         ) : (
-          <div className="mt-8 border-b border-border py-20 text-center">
-            <p className="font-display text-4xl tracking-[-0.02em] text-foreground">
+          <div className="mt-8 rounded-2xl border border-border bg-surface px-6 py-20 text-center shadow-card">
+            <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-primary/10 text-primary">
+              <Search className="h-5 w-5" />
+            </span>
+            <p className="mt-4 font-display text-3xl tracking-[-0.02em] text-foreground">
               {search ? "Nothing on file." : "The index is empty."}
             </p>
-            <p className="mx-auto mt-3 max-w-sm text-sm leading-relaxed text-secondary">
+            <p className="mx-auto mt-2 max-w-sm text-[13px] leading-relaxed text-secondary">
               {search
                 ? `No projects match “${search}”. Try a different name or framework.`
                 : "Create a project from a requirements brief, or launch a demo scenario from the workspace."}

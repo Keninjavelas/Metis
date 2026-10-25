@@ -7,7 +7,8 @@ import { Providers } from "@/components/providers";
 import { Sidebar } from "@/components/sidebar";
 import { GuidedTour } from "@/components/guided-tour";
 import { FeedbackModal } from "@/components/feedback-modal";
-import { EditorialCursor } from "@/components/editorial";
+import { ApiStatusToast } from "@/components/api-status";
+import { subscribeToApiStatus, warmupApi } from "@/lib/api/client";
 import { useTheme } from "@/lib/theme-context";
 import { useMetisStore } from "@/lib/store";
 import "./globals.css";
@@ -18,6 +19,11 @@ import { PostCheckoutSuccessModal } from "@/components/PostCheckoutSuccessModal"
 function TopRail() {
   const pathname = usePathname();
   const [clock, setClock] = useState("--:--:--");
+  const [apiState, setApiState] = useState<"waking" | "online" | "offline">("online");
+
+  useEffect(() => {
+    return subscribeToApiStatus(setApiState);
+  }, []);
 
   useEffect(() => {
     const format = () =>
@@ -33,32 +39,41 @@ function TopRail() {
     return () => window.clearInterval(timer);
   }, []);
 
-  const section = pathname?.startsWith("/projects/")
-    ? "Project workspace"
-    : pathname?.startsWith("/projects")
-      ? "Project index"
-      : pathname?.startsWith("/reviews")
-        ? "Review desk"
-        : pathname?.startsWith("/settings")
-          ? "Settings"
-          : pathname?.startsWith("/organizations")
-            ? "Organization"
-            : pathname?.startsWith("/pricing")
-              ? "Plans"
-              : "Workspace";
+  const sections: [string, string][] = [
+    ["/projects/", "Project workspace"],
+    ["/projects", "Project index"],
+    ["/reviews", "Review desk"],
+    ["/settings", "Settings"],
+    ["/organizations", "Organization"],
+    ["/pricing", "Plans"],
+    ["/docs", "Guide"],
+    ["/decisions", "Decision records"],
+    ["/threat-models", "Threat models"],
+    ["/cost-analysis", "Cost analysis"],
+    ["/benchmarks", "Quality center"],
+    ["/plugins", "Plugins"],
+  ];
+  const section = sections.find(([prefix]) => pathname?.startsWith(prefix))?.[1] ?? "Workspace";
+  const status = {
+    online: { label: "Live workspace", dot: "bg-accent" },
+    waking: { label: "Waking workspace", dot: "animate-pulse bg-amber-500" },
+    offline: { label: "Connection lost", dot: "bg-primary" },
+  }[apiState];
 
   return (
-    <div className="hidden h-8 shrink-0 items-center justify-between border-b border-border px-6 font-mono text-[8px] uppercase tracking-[0.2em] text-secondary lg:flex">
-      <div className="flex items-center gap-3">
-        <span className="h-1 w-1 bg-primary" aria-hidden />
-        <span>Metis</span>
-        <span className="h-px w-4 bg-border" aria-hidden />
-        <span className="text-foreground/70">{section}</span>
+    <div className="hidden h-11 shrink-0 items-center justify-between border-b border-border bg-background/80 px-8 backdrop-blur-xl lg:flex">
+      <div className="flex items-center gap-2 text-[12px] text-secondary">
+        <span className="font-medium text-foreground/80">Metis</span>
+        <span className="text-border">/</span>
+        <span>{section}</span>
       </div>
-      <div className="flex items-center gap-5">
-        <span>Architecture intelligence</span>
-        <span className="h-px w-4 bg-border" aria-hidden />
-        <span className="tabular-nums text-foreground/70">{clock} SGT</span>
+      <div className="flex items-center gap-4 text-[11px] text-secondary">
+        <span className="inline-flex items-center gap-1.5">
+          <span className={`h-1.5 w-1.5 rounded-full ${status.dot}`} aria-hidden />
+          {status.label}
+        </span>
+        <span className="h-3 w-px bg-border" aria-hidden />
+        <span className="font-mono tabular-nums text-foreground/60">{clock} SGT</span>
       </div>
     </div>
   );
@@ -70,8 +85,20 @@ function AppLayout({ children }: { children: React.ReactNode }) {
   const isPresentationMode = useMetisStore((state) => state.isPresentationMode);
   const isPublicPage = pathname?.startsWith("/login") || pathname?.startsWith("/snapshot/");
 
+  // Keep the free-tier API awake while a signed-in tab is open.
+  useEffect(() => {
+    if (!user) return;
+    const timer = window.setInterval(() => void warmupApi(), 8 * 60 * 1000);
+    return () => window.clearInterval(timer);
+  }, [user]);
+
   if (!user || isPublicPage) {
-    return <div className="min-h-screen bg-background">{children}</div>;
+    return (
+      <div className="min-h-screen bg-background">
+        {children}
+        <ApiStatusToast />
+      </div>
+    );
   }
 
   return (
@@ -81,9 +108,8 @@ function AppLayout({ children }: { children: React.ReactNode }) {
       <div className="flex flex-1 overflow-hidden">
         {!isPresentationMode && <Sidebar />}
         <main className={`relative flex-1 overflow-hidden${!isPresentationMode ? " pt-14 lg:pt-0" : ""}`}>
-          <div className="pointer-events-none absolute inset-0 grid-field opacity-70" aria-hidden />
           <div
-            className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_50%_0%,rgb(var(--background))_0%,transparent_62%)]"
+            className="pointer-events-none absolute inset-x-0 top-0 h-[420px] bg-[radial-gradient(60%_100%_at_50%_0%,rgb(var(--primary)/0.045),transparent_70%)]"
             aria-hidden
           />
           <div className="relative flex h-full flex-col overflow-hidden">
@@ -92,6 +118,7 @@ function AppLayout({ children }: { children: React.ReactNode }) {
           </div>
         </main>
       </div>
+      <ApiStatusToast />
     </div>
   );
 }
@@ -100,11 +127,11 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
   return (
     <html lang="en" className="paradigm-synthesis" data-scroll-behavior="smooth" suppressHydrationWarning>
       <head>
-        <meta name="theme-color" content="#0d0c0b" />
+        <meta name="theme-color" content="#faf8f3" />
         <script
           dangerouslySetInnerHTML={{
             __html:
-              "(function(){try{var t=localStorage.getItem('metis_theme')||'dark';document.documentElement.classList.toggle('dark',t==='dark');document.documentElement.style.colorScheme=t;}catch(e){}})();",
+              "(function(){try{var t=localStorage.getItem('metis_theme')||'light';document.documentElement.classList.toggle('dark',t==='dark');document.documentElement.style.colorScheme=t;}catch(e){}})();",
           }}
         />
       </head>
@@ -113,7 +140,6 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
           <AppLayout>{children}</AppLayout>
           <GuidedTour />
           <FeedbackModal />
-          <EditorialCursor />
         </Providers>
       </body>
     </html>

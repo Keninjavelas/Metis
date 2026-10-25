@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowRight, ArrowUpRight, Loader2, Moon, Sun } from "lucide-react";
+import { ArrowRight, ArrowUpRight, CheckCircle2, Loader2, Moon, Sun } from "lucide-react";
 import { motion } from "framer-motion";
 import { useTheme } from "@/lib/theme-context";
 import { fetchClient } from "@/lib/api/client";
@@ -61,6 +61,11 @@ export default function LoginPage() {
   const [notice, setNotice] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [demoLoading, setDemoLoading] = useState<"guest" | "hackathon" | null>(null);
+  const [hydrated, setHydrated] = useState(false);
+
+  useEffect(() => {
+    setHydrated(true);
+  }, []);
 
   useEffect(() => {
     if (user) {
@@ -183,8 +188,8 @@ export default function LoginPage() {
     } catch (err: any) {
       setError(
         err.message === "Invalid email or password."
-          ? "The demo workspace is not seeded on this deployment. Run `python -m scripts.seed_guests` or create an account."
-          : err.message || "Could not start the demo."
+          ? "This demo isn’t available on this deployment yet. Create an account and you’ll get the same workspace."
+          : err.message || "Could not start the demo. Please try again."
       );
     } finally {
       setDemoLoading(null);
@@ -206,73 +211,117 @@ export default function LoginPage() {
       <aside className="relative hidden flex-col justify-between overflow-hidden bg-foreground px-12 py-9 text-background lg:flex xl:px-16">
         <div
           aria-hidden
-          className="pointer-events-none absolute inset-0 opacity-[0.07]"
+          className="pointer-events-none absolute -right-24 -top-28 h-[420px] w-[420px] rounded-full bg-primary/25 blur-[110px]"
+        />
+        <div
+          aria-hidden
+          className="pointer-events-none absolute -bottom-32 -left-20 h-[360px] w-[360px] rounded-full bg-amber-400/15 blur-[110px]"
+        />
+        <div
+          aria-hidden
+          className="pointer-events-none absolute inset-0 opacity-[0.05]"
           style={{
             backgroundImage:
               "linear-gradient(to right, currentColor 1px, transparent 1px), linear-gradient(to bottom, currentColor 1px, transparent 1px)",
-            backgroundSize: "72px 72px",
+            backgroundSize: "80px 80px",
           }}
         />
-        <span
-          aria-hidden
-          className="pointer-events-none absolute -bottom-24 -left-10 select-none font-display text-[22rem] leading-none tracking-[-0.08em] text-transparent"
-          style={{ WebkitTextStroke: "1px rgb(var(--background) / 0.14)" }}
-        >
-          M
-        </span>
 
         <div className="relative z-10 flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <span className="font-display text-[1.9rem] leading-none tracking-[-0.03em]">Metis</span>
-            <span className="mt-1 h-2 w-2 bg-primary" aria-hidden />
+          <div className="flex items-center gap-2.5">
+            <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-background font-display text-lg leading-none text-foreground">
+              M
+            </span>
+            <span className="font-display text-[1.6rem] leading-none tracking-[-0.03em]">Metis</span>
+            <span className="ml-1 rounded-full border border-background/20 px-2 py-0.5 text-[9px] font-medium uppercase tracking-[0.08em] text-background/55">
+              Workspace
+            </span>
           </div>
-          <span className="font-mono text-[8px] uppercase tracking-[0.24em] text-background/45">
-            Architecture intelligence — 001
+          <span className="text-[10px] font-medium uppercase tracking-[0.14em] text-background/40">
+            Architecture intelligence
           </span>
         </div>
 
-        <div className="relative z-10 max-w-xl py-12">
-          <div className="flex items-center gap-3">
-            <span className="h-px w-8 bg-primary" aria-hidden />
-            <span className="eyebrow text-background/50">Solution engineering workspace</span>
+        <div className="relative z-10 max-w-xl py-10">
+          <div className="inline-flex items-center gap-2 rounded-full border border-background/15 bg-background/[0.06] px-3 py-1.5 text-[10px] font-medium uppercase tracking-[0.12em] text-background/60">
+            <span className="h-1.5 w-1.5 rounded-full bg-primary" aria-hidden />
+            Solution engineering workspace
           </div>
-          <h1 className="mt-7 font-display text-[clamp(3.4rem,5.2vw,5.75rem)] leading-[0.88] tracking-[-0.04em]">
+          <h1 className="mt-6 font-display text-[clamp(3.1rem,4.8vw,5.25rem)] leading-[0.9] tracking-[-0.04em]">
             Architecture,
             <br />
             <em className="text-primary">considered.</em>
           </h1>
-          <p className="mt-8 max-w-[42ch] font-body text-[15px] leading-relaxed text-background/60">
+          <p className="mt-6 max-w-[44ch] text-[15px] leading-relaxed text-background/60">
             Metis turns requirements into validated architecture — reviewed, traceable,
             and ready for the room where decisions get made.
           </p>
 
-          <div className="mt-12 border-t border-background/20">
-            {PRINCIPLES.map((principle) => (
-              <div
-                key={principle.index}
-                className="grid grid-cols-[2.25rem_1fr] gap-4 border-b border-background/20 py-4"
-              >
-                <span className="font-mono text-[9px] tracking-[0.14em] text-primary">
-                  {principle.index}
-                </span>
-                <div className="flex flex-col gap-1 sm:flex-row sm:items-baseline sm:justify-between sm:gap-6">
-                  <span className="font-body text-sm font-medium text-background">
-                    {principle.title}
-                  </span>
-                  <span className="font-mono text-[8px] uppercase tracking-[0.16em] text-background/40">
-                    {principle.meta}
-                  </span>
-                </div>
+          <div className="relative mt-8 rounded-2xl border border-background/15 bg-background/[0.06] p-5 shadow-[0_30px_80px_-20px_rgba(0,0,0,0.55)] backdrop-blur-md">
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex items-center gap-2 text-[10px] font-medium uppercase tracking-[0.1em] text-background/45">
+                <span className="h-1.5 w-1.5 rounded-full bg-accent" aria-hidden />
+                Run 04 · E-Commerce
               </div>
-            ))}
+              <span className="rounded-full border border-emerald-400/30 bg-emerald-400/10 px-2 py-0.5 text-[9px] font-semibold uppercase tracking-[0.08em] text-emerald-300">
+                Completed
+              </span>
+            </div>
+
+            <div className="mt-4 flex items-end justify-between gap-6">
+              <div>
+                <p className="text-[10px] font-medium uppercase tracking-[0.12em] text-background/40">
+                  Health index
+                </p>
+                <p className="mt-1 font-display text-[3.4rem] leading-none tracking-[-0.05em]">
+                  85<span className="ml-1 text-sm text-background/35">/100</span>
+                </p>
+              </div>
+              <div className="flex-1 space-y-2.5 pb-1">
+                {[
+                  { label: "Security", value: 90 },
+                  { label: "Scalability", value: 80 },
+                  { label: "Cost efficiency", value: 80 },
+                ].map((metric) => (
+                  <div key={metric.label}>
+                    <div className="mb-1 flex items-center justify-between text-[9px] text-background/45">
+                      <span>{metric.label}</span>
+                      <span className="font-mono tabular-nums text-background/70">{metric.value}</span>
+                    </div>
+                    <div className="h-1 overflow-hidden rounded-full bg-background/10">
+                      <div
+                        className="h-full rounded-full bg-background/70"
+                        style={{ width: `${metric.value}%` }}
+                      />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            <div className="mt-4 flex items-center justify-between border-t border-background/10 pt-3 text-[10px] text-background/40">
+              <span className="inline-flex items-center gap-1.5">
+                <CheckCircle2 className="h-3 w-3 text-emerald-300/80" />
+                12 artifacts reviewed
+              </span>
+              <span>PCI DSS · SOC 2</span>
+            </div>
+
+            <div className="absolute -right-4 -top-4 hidden items-center gap-1.5 rounded-full border border-background/15 bg-background px-2.5 py-1 text-[10px] font-semibold text-foreground shadow-float xl:inline-flex">
+              <CheckCircle2 className="h-3 w-3 text-accent" />
+              Review ready
+            </div>
           </div>
         </div>
 
-        <div className="relative z-10 flex items-end justify-between gap-6">
-          <div className="flex gap-6 font-mono text-[8px] uppercase tracking-[0.22em] text-background/40">
-            <span>Local-first</span>
-            <span>Auditable</span>
-            <span>BYOK</span>
+        <div className="relative z-10 flex items-end justify-between gap-6 border-t border-background/10 pt-5">
+          <div className="flex flex-wrap gap-x-5 gap-y-2 text-[10px] font-medium text-background/40">
+            {PRINCIPLES.map((principle) => (
+              <span key={principle.index} className="inline-flex items-center gap-1.5">
+                <span className="h-1 w-1 rounded-full bg-primary/70" aria-hidden />
+                {principle.title}
+              </span>
+            ))}
           </div>
           <BrandSeal />
         </div>
@@ -280,22 +329,23 @@ export default function LoginPage() {
 
       {/* Access panel */}
       <section className="relative flex min-h-screen flex-col">
-        <div className="flex items-center justify-between border-b border-border px-5 py-4 sm:px-8 lg:px-10">
-          <div className="flex items-center gap-3 lg:hidden">
-            <span className="font-display text-2xl leading-none tracking-[-0.03em]">Metis</span>
-            <span className="h-1.5 w-1.5 bg-primary" aria-hidden />
+        <div className="flex items-center justify-between border-b border-border px-5 py-3.5 sm:px-8 lg:px-10">
+          <div className="flex items-center gap-2.5 lg:hidden">
+            <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-foreground font-display text-sm text-background">
+              M
+            </span>
+            <span className="font-display text-xl leading-none tracking-[-0.03em]">Metis</span>
           </div>
-          <div className="hidden items-center gap-3 lg:flex">
-            <span className="h-1 w-1 bg-primary" aria-hidden />
-            <span className="eyebrow">Workspace access</span>
-            <span className="h-px w-8 bg-border" aria-hidden />
-            <span className="font-mono text-2xs tracking-[0.16em] text-secondary">001</span>
+          <div className="hidden items-center gap-2 text-[12px] text-secondary lg:flex">
+            <span className="font-medium text-foreground/80">Metis</span>
+            <span className="text-border">/</span>
+            <span>Workspace access</span>
           </div>
           <button
             type="button"
             onClick={toggleTheme}
             aria-label="Toggle color theme"
-            className="flex h-9 w-9 items-center justify-center border border-border text-secondary transition-colors hover:border-foreground/40 hover:text-foreground"
+            className="flex h-8 w-8 items-center justify-center rounded-full border border-border text-secondary transition-colors hover:border-foreground/20 hover:bg-surface hover:text-foreground"
           >
             {theme === "dark" ? <Sun className="h-3.5 w-3.5" /> : <Moon className="h-3.5 w-3.5" />}
           </button>
@@ -308,21 +358,20 @@ export default function LoginPage() {
             transition={{ duration: 0.7, ease: [0.16, 1, 0.3, 1] }}
             className="w-full max-w-[420px]"
           >
-            <div className="flex items-center gap-3">
-              <span className="font-mono text-2xs tracking-[0.16em] text-primary">{meta.index}</span>
-              <span className="h-px w-8 bg-border" aria-hidden />
-              <span className="eyebrow">{meta.label}</span>
+            <div className="inline-flex items-center gap-2 rounded-full border border-border bg-surface px-3 py-1.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-secondary">
+              <span className="h-1.5 w-1.5 rounded-full bg-primary" aria-hidden />
+              {meta.label}
             </div>
 
-            <h1 className="mt-6 font-display text-[2.9rem] leading-[0.92] tracking-[-0.035em] text-foreground sm:text-[3.25rem]">
+            <h1 className="mt-5 font-display text-[2.7rem] leading-[0.95] tracking-[-0.035em] text-foreground sm:text-[3rem]">
               {meta.title}
             </h1>
-            <p className="mt-3 max-w-sm text-sm leading-relaxed text-secondary">{meta.copy}</p>
+            <p className="mt-3 max-w-sm text-[13.5px] leading-relaxed text-secondary">{meta.copy}</p>
 
             {error && (
               <div
                 role="alert"
-                className="mt-7 border-l-2 border-primary bg-primary/[0.06] px-4 py-3 text-sm leading-relaxed text-foreground"
+                className="mt-6 rounded-xl border border-primary/25 bg-primary/[0.05] px-4 py-3 text-[13px] leading-relaxed text-foreground"
               >
                 {error}
               </div>
@@ -331,7 +380,7 @@ export default function LoginPage() {
             {notice && (
               <div
                 role="status"
-                className="mt-7 border-l-2 border-accent bg-accent/[0.07] px-4 py-3 text-sm leading-relaxed text-foreground"
+                className="mt-6 rounded-xl border border-accent/25 bg-accent/[0.06] px-4 py-3 text-[13px] leading-relaxed text-foreground"
               >
                 {notice}
               </div>
@@ -385,7 +434,7 @@ export default function LoginPage() {
                   <button
                     type="submit"
                     className="btn btn-primary h-12 w-full justify-between px-5"
-                    disabled={busy}
+                    disabled={busy || !hydrated}
                   >
                     {loading ? (
                       <span className="flex items-center gap-2">
@@ -453,7 +502,7 @@ export default function LoginPage() {
                   <button
                     type="submit"
                     className="btn btn-primary h-12 w-full justify-between px-5"
-                    disabled={busy}
+                    disabled={busy || !hydrated}
                   >
                     {loading ? (
                       <span className="flex items-center gap-2">
@@ -490,7 +539,7 @@ export default function LoginPage() {
                   <button
                     type="submit"
                     className="btn btn-primary h-12 w-full justify-between px-5"
-                    disabled={loading}
+                    disabled={loading || !hydrated}
                   >
                     {loading ? (
                       <span className="flex items-center gap-2">
@@ -544,7 +593,7 @@ export default function LoginPage() {
                   <button
                     type="submit"
                     className="btn btn-primary h-12 w-full justify-between px-5"
-                    disabled={loading || !resetToken}
+                    disabled={loading || !resetToken || !hydrated}
                   >
                     {loading ? (
                       <span className="flex items-center gap-2">
@@ -583,56 +632,78 @@ export default function LoginPage() {
             </button>
 
             {mode !== "forgot" && mode !== "reset" && (
-              <div className="mt-9 border-t border-border pt-6">
-                <div className="flex items-center justify-between gap-4">
-                  <span className="eyebrow">No account needed</span>
-                  <span className="font-mono text-[8px] uppercase tracking-[0.18em] text-secondary/60">
-                    Try the demo
+              <div className="mt-8 rounded-2xl border border-border bg-surface p-4 shadow-card">
+                <div className="flex items-center justify-between gap-3">
+                  <div>
+                    <p className="text-[12.5px] font-semibold text-foreground">Explore without an account</p>
+                    <p className="mt-0.5 text-[11px] text-secondary">Two guided demos. No setup required.</p>
+                  </div>
+                  <span className="rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-semibold text-primary">
+                    Live
                   </span>
                 </div>
-                <div className="mt-4 grid gap-2 sm:grid-cols-2">
+
+                <div className="mt-3 space-y-2">
                   <button
                     type="button"
                     aria-label="Demo workspace"
-                    className="group flex flex-col gap-2 border border-border bg-surface/40 p-4 text-left transition-colors hover:border-foreground/50 hover:bg-surface disabled:opacity-40"
-                    disabled={busy}
+                    className="group flex w-full items-center gap-3 rounded-xl border border-primary/20 bg-primary/[0.035] p-3 text-left transition-all hover:border-primary/40 hover:bg-primary/[0.06] disabled:opacity-50"
+                    disabled={busy || !hydrated}
                     onClick={() => handleDemo("guest")}
                   >
-                    <span className="flex w-full items-center justify-between font-mono text-2xs uppercase tracking-[0.14em] text-foreground">
-                      Demo workspace
-                      {demoLoading === "guest" ? (
-                        <Loader2 className="h-3.5 w-3.5 animate-spin text-primary" />
-                      ) : (
-                        <ArrowUpRight className="h-3.5 w-3.5 text-secondary transition-transform duration-300 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-primary" />
-                      )}
+                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 font-mono text-[10px] font-medium text-primary">
+                      01
                     </span>
-                    <span className="text-[11px] leading-relaxed text-secondary">
-                      Five seeded projects with completed reviews.
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-[12.5px] font-semibold leading-tight text-foreground">
+                        Demo workspace
+                      </span>
+                      <span className="mt-0.5 block text-[11px] leading-snug text-secondary">
+                        Five projects with completed reviews.
+                      </span>
                     </span>
+                    {demoLoading === "guest" ? (
+                      <Loader2 className="h-4 w-4 shrink-0 animate-spin text-primary" />
+                    ) : (
+                      <ArrowRight className="h-4 w-4 shrink-0 text-primary transition-transform duration-300 group-hover:translate-x-0.5" />
+                    )}
                   </button>
+
                   <button
                     type="button"
                     aria-label="Hackathon demo"
-                    className="group flex flex-col gap-2 border border-border bg-surface/40 p-4 text-left transition-colors hover:border-foreground/50 hover:bg-surface disabled:opacity-40"
-                    disabled={busy}
+                    className="group flex w-full items-center gap-3 rounded-xl border border-border bg-surface-elevated p-3 text-left transition-all hover:border-foreground/20 disabled:opacity-50"
+                    disabled={busy || !hydrated}
                     onClick={() => handleDemo("hackathon")}
                   >
-                    <span className="flex w-full items-center justify-between font-mono text-2xs uppercase tracking-[0.14em] text-foreground">
-                      Hackathon demo
-                      {demoLoading === "hackathon" ? (
-                        <Loader2 className="h-3.5 w-3.5 animate-spin text-primary" />
-                      ) : (
-                        <ArrowUpRight className="h-3.5 w-3.5 text-secondary transition-transform duration-300 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-primary" />
-                      )}
+                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-foreground/[0.05] font-mono text-[10px] font-medium text-secondary">
+                      02
                     </span>
-                    <span className="text-[11px] leading-relaxed text-secondary">
-                      A fresh run, streamed end to end.
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-[12.5px] font-semibold leading-tight text-foreground">
+                        Hackathon demo
+                      </span>
+                      <span className="mt-0.5 block text-[11px] leading-snug text-secondary">
+                        A fresh run, streamed end to end.
+                      </span>
                     </span>
+                    {demoLoading === "hackathon" ? (
+                      <Loader2 className="h-4 w-4 shrink-0 animate-spin text-primary" />
+                    ) : (
+                      <ArrowUpRight className="h-4 w-4 shrink-0 text-secondary transition-all duration-300 group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-primary" />
+                    )}
                   </button>
                 </div>
-                <p className="mt-4 font-mono text-[8px] leading-relaxed uppercase tracking-[0.12em] text-secondary/60">
-                  Local credentials · guest@metis.local / metis-guest
-                </p>
+
+                {demoLoading ? (
+                  <p
+                    role="status"
+                    className="mt-3 flex items-start gap-2 rounded-lg bg-primary/[0.05] px-3 py-2 text-[11px] leading-snug text-secondary"
+                  >
+                    <Loader2 className="mt-0.5 h-3 w-3 shrink-0 animate-spin text-primary" />
+                    Waking the workspace. The free API sleeps when idle — the first load can take up to a minute.
+                  </p>
+                ) : null}
               </div>
             )}
           </motion.div>
@@ -660,7 +731,7 @@ function BrandSeal() {
           </textPath>
         </text>
       </svg>
-      <span className="flex h-8 w-8 items-center justify-center border border-background/30 bg-primary font-mono text-[10px] font-semibold text-primary-foreground">
+      <span className="flex h-8 w-8 items-center justify-center rounded-full bg-primary font-mono text-[10px] font-semibold text-primary-foreground shadow-float">
         M
       </span>
     </div>

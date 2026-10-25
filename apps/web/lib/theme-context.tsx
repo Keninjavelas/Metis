@@ -1,6 +1,7 @@
 "use client";
 
 import React, { createContext, useContext, useState, useEffect, useCallback } from "react";
+import { fetchClient, warmupApi } from "./api/client";
 
 export type ThemeParadigm = "synthesis";
 export type ThemeMode = "light" | "dark";
@@ -45,7 +46,7 @@ function applyTheme(theme: ThemeMode) {
 
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
   const [paradigm] = useState<ThemeParadigm>("synthesis");
-  const [theme, setTheme] = useState<ThemeMode>("dark");
+  const [theme, setTheme] = useState<ThemeMode>("light");
   const [auth, setAuth] = useState<AuthState | null>(null);
   const [loading, setLoading] = useState(true);
 
@@ -56,7 +57,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
         setTheme(savedTheme);
         applyTheme(savedTheme);
       } else {
-        applyTheme("dark");
+        applyTheme("light");
       }
       const savedAuth = localStorage.getItem(AUTH_STORAGE_KEY);
       if (savedAuth) {
@@ -66,6 +67,9 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
       localStorage.removeItem(AUTH_STORAGE_KEY);
     }
     setLoading(false);
+    // Start the free-tier API boot while the visitor reads the page, so the
+    // first sign-in or demo click does not have to wait for a cold start.
+    void warmupApi();
   }, []);
 
   const toggleTheme = useCallback(() => {
@@ -78,18 +82,11 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const login = useCallback(async (email: string, password: string) => {
-    const response = await fetch(`${API_BASE}/auth/login`, {
+    const data = await fetchClient("/auth/login", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ email, password }),
     });
 
-    if (!response.ok) {
-      const error = await response.json().catch(() => ({ detail: "Login failed" }));
-      throw new Error(typeof error.detail === "string" ? error.detail : "Login failed");
-    }
-
-    const data = await response.json();
     const state: AuthState = {
       access_token: data.access_token,
       user: data.user,
@@ -99,18 +96,11 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const signup = useCallback(async (email: string, fullName: string, password: string) => {
-    const response = await fetch(`${API_BASE}/auth/signup`, {
+    const data = await fetchClient("/auth/signup", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ email, full_name: fullName, password }),
     });
 
-    if (!response.ok) {
-      const error = await response.json().catch(() => ({ detail: "Signup failed" }));
-      throw new Error(typeof error.detail === "string" ? error.detail : "Signup failed");
-    }
-
-    const data = await response.json();
     const state: AuthState = {
       access_token: data.access_token,
       user: data.user,

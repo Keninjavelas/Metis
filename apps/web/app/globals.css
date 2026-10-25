@@ -304,7 +304,8 @@
   }
 
   .btn-primary {
-    @apply border-primary bg-primary text-primary-foreground shadow-[0_10px_24px_-12px_rgb(220_72_46_/_0.65)];
+    @apply border-primary bg-primary text-primary-foreground;
+    box-shadow: 0 10px 24px -12px rgb(var(--primary) / 0.55);
   }
 
   .btn-primary:hover {
@@ -443,6 +444,60 @@
 
   .api-status-track {
     animation: status-sweep 1.4s ease-in-out infinite;
+  }
+
+  /* React Flow chrome aligned with the product tokens. */
+  .metis-canvas .react-flow__controls {
+    overflow: hidden;
+    border: 1px solid rgb(var(--border));
+    border-radius: 10px;
+    background: rgb(var(--surface));
+    box-shadow: 0 1px 2px rgb(24 21 18 / 0.05);
+  }
+
+  .metis-canvas .react-flow__controls-button {
+    width: 28px;
+    height: 28px;
+    border-bottom: 1px solid rgb(var(--border));
+    background: rgb(var(--surface));
+    color: rgb(var(--foreground));
+    fill: currentColor;
+  }
+
+  .metis-canvas .react-flow__controls-button:hover {
+    background: rgb(var(--background));
+  }
+
+  .metis-canvas .react-flow__controls-button:last-child {
+    border-bottom: 0;
+  }
+
+  .metis-canvas .react-flow__minimap {
+    overflow: hidden;
+    border: 1px solid rgb(var(--border));
+    border-radius: 10px;
+    background: rgb(var(--surface));
+    box-shadow: 0 1px 2px rgb(24 21 18 / 0.05);
+  }
+
+  .metis-canvas .react-flow__attribution {
+    background: transparent;
+    color: rgb(var(--secondary) / 0.7);
+    font-family: "IBM Plex Mono", monospace;
+    font-size: 8px;
+    letter-spacing: 0.08em;
+  }
+
+  .metis-canvas .react-flow__attribution a {
+    color: inherit;
+  }
+
+  .metis-canvas .react-flow__edge-textbg {
+    rx: 8;
+  }
+
+  .metis-canvas .react-flow__node {
+    font-family: inherit;
   }
 }
 

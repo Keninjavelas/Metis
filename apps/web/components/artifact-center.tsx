@@ -175,9 +175,9 @@ export function ArtifactCenter({ run, presentationMode = false }: ArtifactCenter
           </div>
         )}
 
-        <div className="relative flex-1 overflow-hidden bg-[#0b0a09]">
+        <div className="relative flex-1 overflow-hidden bg-background">
           {!selectedArtifact ? (
-            <div className="flex h-full items-center justify-center text-sm text-white/50">Select an artifact</div>
+            <div className="flex h-full items-center justify-center text-sm text-secondary">Select an artifact</div>
           ) : selectedArtifact.file_name === "architecture.json" ? (
             <div className="h-full p-2">
               <ArchitectureCanvasLoader artifactId={selectedArtifact.id} projectId={run.project_id} />

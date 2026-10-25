@@ -18,23 +18,26 @@ interface StreamingConsoleProps {
   runId: string | null;
   onComplete?: (result: unknown) => void;
   onError?: (error: string) => void;
+  onStage?: (stage: string) => void;
   hackathonMode?: boolean;
 }
 
-export function StreamingConsole({ runId, onComplete, onError, hackathonMode = false }: StreamingConsoleProps) {
+export function StreamingConsole({ runId, onComplete, onError, onStage, hackathonMode = false }: StreamingConsoleProps) {
   const [logs, setLogs] = useState<LogLine[]>([]);
   const [isConnected, setIsConnected] = useState(false);
   const [isComplete, setIsComplete] = useState(false);
   const consoleEndRef = useRef<HTMLDivElement>(null);
   const onCompleteRef = useRef(onComplete);
   const onErrorRef = useRef(onError);
+  const onStageRef = useRef(onStage);
 
   // Callers pass inline lambdas; keeping them in refs prevents every log update
   // from re-running the stream effect and opening duplicate SSE connections.
   useEffect(() => {
     onCompleteRef.current = onComplete;
     onErrorRef.current = onError;
-  }, [onComplete, onError]);
+    onStageRef.current = onStage;
+  }, [onComplete, onError, onStage]);
 
   useEffect(() => {
     consoleEndRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
@@ -62,6 +65,13 @@ export function StreamingConsole({ runId, onComplete, onError, hackathonMode = f
     }) => {
       const nextType = data.type as LogLineType;
       const content = data.summary || data.content || '';
+
+      if (data.stage) {
+        onStageRef.current?.(String(data.stage).toLowerCase());
+      } else if (nextType === 'stage') {
+        const parsed = /(?:starting|replaying):\s*([a-z_]+)/i.exec(content);
+        if (parsed?.[1]) onStageRef.current?.(parsed[1].toLowerCase());
+      }
 
       setLogs((current) => {
         if (nextType === 'token' && current.length > 0 && current[current.length - 1].type === 'token') {

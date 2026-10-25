@@ -84,7 +84,7 @@ export default function ProjectWorkspace() {
   const pathname = usePathname();
   const router = useRouter();
   const queryClient = useQueryClient();
-  const { user } = useTheme();
+  const { user, authLoading } = useTheme();
   const isPresentationMode = useMetisStore((state) => state.isPresentationMode);
   const setPresentationMode = useMetisStore((state) => state.setPresentationMode);
 
@@ -106,8 +106,8 @@ export default function ProjectWorkspace() {
   const [pipelineError, setPipelineError] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!user) router.replace("/login");
-  }, [user, router]);
+    if (!authLoading && !user) router.replace("/login");
+  }, [user, authLoading, router]);
 
   useEffect(() => {
     return () => setPresentationMode(false);
@@ -215,7 +215,7 @@ export default function ProjectWorkspace() {
               <ChevronRight className="h-3 w-3 shrink-0 text-border" />
               <span className="truncate font-medium text-foreground/75">{project.name}</span>
             </div>
-            <span className="hidden shrink-0 text-[11px] text-secondary/60 sm:block">
+            <span className="hidden shrink-0 text-[11px] text-secondary sm:block">
               {run ? `Run v${run.version ?? 1}` : "No run yet"}
               {run?.started_at ? ` · ${formatDate(run.started_at)}` : ""}
             </span>
@@ -240,7 +240,7 @@ export default function ProjectWorkspace() {
                 ) : null}
                 {project.is_demo && <span className="tag">Demo</span>}
                 {project.frameworks?.length ? (
-                  <span className="text-[11px] text-secondary/60">
+                  <span className="text-[11px] text-secondary">
                     {project.frameworks.join(" · ")}
                   </span>
                 ) : null}
@@ -708,7 +708,7 @@ function OverviewTab({
               {item.value ? (
                 <CheckCircle2 className="h-4 w-4 text-accent" />
               ) : (
-                <span className="text-[10.5px] text-secondary/60">
+                <span className="text-[10.5px] text-secondary">
                   Not generated
                 </span>
               )}
@@ -785,7 +785,7 @@ function PatternsTab({ run, onExplain }: { run: WorkflowRun; onExplain: (topic: 
             <div key={`${pattern.name}-${index}`} className="rounded-xl border border-border bg-surface-elevated p-4">
               <div className="flex items-baseline justify-between gap-3">
                 <h3 className="font-display text-lg leading-tight text-foreground">{pattern.name}</h3>
-                <span className="font-mono text-[10px] text-secondary/50">
+                <span className="font-mono text-[10px] text-secondary">
                   P{String(index + 1).padStart(2, "0")}
                 </span>
               </div>
@@ -866,7 +866,7 @@ function ArchitectureTab({ run, onExplain }: { run: WorkflowRun; onExplain: (top
           <div className="space-y-3">
             {asArray(architecture.datastores).map((store, index) => (
               <div key={`${store.name}-${index}`} className="flex items-start gap-3">
-                <Database className="mt-0.5 h-4 w-4 shrink-0 text-secondary/60" />
+                <Database className="mt-0.5 h-4 w-4 shrink-0 text-secondary" />
                 <div>
                   <p className="text-sm font-medium text-foreground">{store.name}</p>
                   <p className="text-sm text-secondary">{store.purpose}</p>

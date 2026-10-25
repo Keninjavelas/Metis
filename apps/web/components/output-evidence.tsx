@@ -40,7 +40,7 @@ export function OutputEvidence({
   return (
     <div
       className={cn(
-        "flex flex-wrap items-center gap-x-2.5 gap-y-1 px-0.5 font-mono text-[9px] uppercase tracking-[0.08em] text-secondary/60",
+        "flex flex-wrap items-center gap-x-2.5 gap-y-1 px-0.5 font-mono text-[9px] uppercase tracking-[0.08em] text-secondary",
         className,
       )}
     >

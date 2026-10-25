@@ -49,7 +49,7 @@ const CAPABILITIES = [
 export default function Home() {
   const router = useRouter();
   const queryClient = useQueryClient();
-  const { user } = useTheme();
+  const { user, authLoading } = useTheme();
   const [showIntake, setShowIntake] = useState(false);
   const [isPresentationOpen, setIsPresentationOpen] = useState(false);
   const [isEmbedBadgeOpen, setIsEmbedBadgeOpen] = useState(false);
@@ -58,8 +58,8 @@ export default function Home() {
   const [greeting, setGreeting] = useState("Welcome back");
 
   useEffect(() => {
-    if (!user) router.replace("/login");
-  }, [user, router]);
+    if (!authLoading && !user) router.replace("/login");
+  }, [user, authLoading, router]);
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -263,7 +263,7 @@ export default function Home() {
                   />
                 </div>
               ) : (
-                <p className="mt-3 text-[11px] text-secondary/70">{stat.detail}</p>
+                <p className="mt-3 text-[11px] text-secondary">{stat.detail}</p>
               )}
             </div>
           ))}
@@ -374,7 +374,7 @@ export default function Home() {
             </section>
 
             <section className="overflow-hidden rounded-2xl border border-border bg-surface p-5 shadow-card">
-              <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-secondary/70">
+              <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-secondary">
                 The review loop
               </p>
               <ol className="mt-3 space-y-0">
@@ -835,7 +835,7 @@ function IntakeWizard({ onClose }: { onClose: () => void }) {
               placeholder="SOC2, PCI DSS, HIPAA"
               className="h-11 text-sm"
             />
-            <p className="mt-2 text-[11px] text-secondary/70">
+            <p className="mt-2 text-[11px] text-secondary">
               Comma-separated · scopes the compliance analysis
             </p>
           </div>
@@ -847,7 +847,7 @@ function IntakeWizard({ onClose }: { onClose: () => void }) {
           )}
 
           <div className="flex items-center justify-between gap-4 border-t border-border pt-5">
-            <span className="hidden text-[11px] text-secondary/70 sm:block">
+            <span className="hidden text-[11px] text-secondary sm:block">
               Runs immediately after creation
             </span>
             <div className="flex gap-2">

@@ -125,7 +125,7 @@ function SortHeader({
         onClick={onClick}
         className={cn(
           'inline-flex items-center gap-1 font-mono text-[9px] uppercase tracking-[0.12em] transition-colors',
-          active ? 'text-foreground' : 'text-secondary/70 hover:text-foreground',
+          active ? 'text-foreground' : 'text-secondary hover:text-foreground',
         )}
       >
         {label}
@@ -229,13 +229,13 @@ export function SecurityRegister({
               )}
             >
               {label}
-              <span className="ml-1.5 font-mono text-[9px] text-secondary/60">{count}</span>
+              <span className="ml-1.5 font-mono text-[9px] text-secondary">{count}</span>
             </button>
           ))}
         </div>
 
         <div className="relative w-full lg:max-w-[260px]">
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-secondary/50" />
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-secondary" />
           <Input
             value={query}
             onChange={(event) => setQuery(event.target.value)}
@@ -280,14 +280,14 @@ export function SecurityRegister({
             </button>
           ) : null,
         )}
-        <span className="ml-auto font-mono text-[9px] uppercase tracking-[0.1em] text-secondary/55">
+        <span className="ml-auto font-mono text-[9px] uppercase tracking-[0.1em] text-secondary">
           {filtered.length} of {rows.length} shown
         </span>
       </div>
 
       {filtered.length === 0 ? (
         <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-border bg-background px-6 py-10 text-center">
-          <ShieldCheck className="h-5 w-5 text-secondary/50" />
+          <ShieldCheck className="h-5 w-5 text-secondary" />
           <p className="mt-2 text-sm font-medium text-foreground">Nothing matches those filters</p>
           <button
             type="button"
@@ -328,7 +328,7 @@ export function SecurityRegister({
                     direction={sort.direction}
                     onClick={() => toggleSort('meta')}
                   />
-                  <th scope="col" className="px-3 py-2 text-left font-mono text-[9px] uppercase tracking-[0.12em] text-secondary/70">
+                  <th scope="col" className="px-3 py-2 text-left font-mono text-[9px] uppercase tracking-[0.12em] text-secondary">
                     {controlsLabel}
                   </th>
                 </tr>
@@ -376,7 +376,7 @@ export function SecurityRegister({
                   <SeverityPill severity={row.severity} />
                 </div>
                 {row.detail && <p className="mt-1 text-[11px] leading-relaxed text-secondary">{row.detail}</p>}
-                <div className="mt-2 flex flex-wrap items-center gap-2 font-mono text-[9px] uppercase tracking-[0.08em] text-secondary/70">
+                <div className="mt-2 flex flex-wrap items-center gap-2 font-mono text-[9px] uppercase tracking-[0.08em] text-secondary">
                   <span className="capitalize">Likelihood {row.likelihood}</span>
                   <span aria-hidden>·</span>
                   <span className="capitalize">{row.meta}</span>
@@ -427,7 +427,7 @@ const COVERAGE_STYLE: Record<CoverageStatus, { label: string; pill: string; dot:
   },
   out_of_scope: {
     label: 'Out of scope',
-    pill: 'border-border bg-background text-secondary/60',
+    pill: 'border-border bg-background text-secondary',
     dot: 'bg-border',
   },
 };
@@ -565,7 +565,7 @@ export function ComplianceReport({
                   {style.label}
                 </span>
               </div>
-              <p className="mt-2 font-mono text-[9px] uppercase tracking-[0.08em] text-secondary/60">
+              <p className="mt-2 font-mono text-[9px] uppercase tracking-[0.08em] text-secondary">
                 {framework.status === 'out_of_scope'
                   ? 'Not requested'
                   : framework.status === 'no_evidence'
@@ -573,7 +573,7 @@ export function ComplianceReport({
                     : `${framework.controls} controls · ${framework.gaps} gaps`}
               </p>
               {framework.evidenceName && framework.evidenceName !== framework.label && (
-                <p className="mt-0.5 truncate text-[10px] text-secondary/60">{framework.evidenceName}</p>
+                <p className="mt-0.5 truncate text-[10px] text-secondary">{framework.evidenceName}</p>
               )}
             </div>
           );
@@ -614,7 +614,7 @@ export function ComplianceReport({
               ))}
             </div>
             <div className="relative w-full sm:w-[220px]">
-              <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-secondary/50" />
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-secondary" />
               <Input
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}
@@ -628,7 +628,7 @@ export function ComplianceReport({
 
         {filtered.length === 0 ? (
           <div className="flex flex-col items-center justify-center px-6 py-10 text-center">
-            <FileWarning className="h-5 w-5 text-secondary/50" />
+            <FileWarning className="h-5 w-5 text-secondary" />
             <p className="mt-2 text-sm font-medium text-foreground">No controls match</p>
             <p className="mt-1 text-[11px] text-secondary">Clear the filters to see the full assessment.</p>
           </div>
@@ -700,7 +700,7 @@ export function ComplianceReport({
                       {finding.status === 'in_place' ? 'In place' : 'Gap'}
                     </span>
                   </div>
-                  <p className="mt-1 font-mono text-[9px] uppercase tracking-[0.08em] text-secondary/60">
+                  <p className="mt-1 font-mono text-[9px] uppercase tracking-[0.08em] text-secondary">
                     {finding.framework}
                   </p>
                 </div>

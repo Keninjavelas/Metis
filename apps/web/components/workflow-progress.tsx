@@ -138,7 +138,7 @@ export function WorkflowProgress({
             </span>
           )}
         </div>
-        <p className="font-mono text-[9px] uppercase tracking-[0.1em] text-secondary/60">
+        <p className="font-mono text-[9px] uppercase tracking-[0.1em] text-secondary">
           {completed}/{STAGES.length} stages
           {run?.status && !isRunning ? ` · ${run.status}` : ''}
         </p>
@@ -147,6 +147,7 @@ export function WorkflowProgress({
       <ol className="-mx-1 mt-2 flex items-start gap-0 overflow-x-auto px-1 pb-1 custom-scrollbar">
         {STAGES.map((stage, index) => {
           const state = states[index];
+          const stateLabel = state === 'idle' ? 'not started' : state;
           const isActive = activeKey === stage.key;
           return (
             <li key={stage.key} className="min-w-[68px] flex-1">
@@ -154,7 +155,6 @@ export function WorkflowProgress({
                 type="button"
                 onClick={() => onSelectStage(stage.tab)}
                 aria-current={isActive ? 'step' : undefined}
-                aria-label={`${stage.label}: ${state === 'idle' ? 'not started' : state}`}
                 title={stage.label}
                 className="group flex w-full flex-col text-left"
               >
@@ -165,8 +165,8 @@ export function WorkflowProgress({
                       state === 'complete' && 'border-accent bg-accent text-white',
                       state === 'running' && 'animate-pulse border-primary bg-primary text-primary-foreground',
                       state === 'error' && 'border-primary bg-primary/[0.08] text-primary',
-                      state === 'queued' && 'border-border bg-background text-secondary/50',
-                      state === 'idle' && 'border-border bg-background text-secondary/40',
+                      state === 'queued' && 'border-border bg-background text-secondary',
+                      state === 'idle' && 'border-border bg-background text-secondary',
                     )}
                   >
                     {state === 'complete' ? (
@@ -201,6 +201,7 @@ export function WorkflowProgress({
                 >
                   <span className="sm:hidden">{stage.shortLabel}</span>
                   <span className="hidden sm:inline">{stage.label}</span>
+                  <span className="sr-only">: {stateLabel}</span>
                 </span>
               </button>
             </li>
@@ -247,7 +248,7 @@ export function WorkspaceSkeleton({ activeStage }: { activeStage?: string | null
           </div>
         ))}
       </div>
-      <p className="flex items-center gap-2 px-1 font-mono text-[9px] uppercase tracking-[0.12em] text-secondary/60">
+      <p className="flex items-center gap-2 px-1 font-mono text-[9px] uppercase tracking-[0.12em] text-secondary">
         <Loader2 className="h-3 w-3 animate-spin" />
         {activeStage ? `Generating ${activeStage.replace(/_/g, ' ')}` : 'Preparing workspace'}
       </p>

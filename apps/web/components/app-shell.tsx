@@ -147,7 +147,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     return () => window.clearInterval(timer);
   }, [user]);
 
-  if (mounted && authLoading && !isPublicPage) {
+  if (!isPublicPage && (!mounted || authLoading)) {
     return <BootScreen />;
   }
 

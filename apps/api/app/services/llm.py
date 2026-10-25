@@ -16,6 +16,7 @@ from app.schemas.domain import (
     ADROutput,
     AlternativesOutput,
     ArchitectureHealthScores,
+    ArchitectureConnection,
     ArchitectureOption,
     ArchitectureOutput,
     ArchitectureReviewOutput,
@@ -120,10 +121,25 @@ class DeterministicProvider(BaseProvider):
         if not comps:
             comps.append(ServiceDefinition(name="Generic Service", responsibility="[Trace: REQ-1] Core application processing"))
 
+        datastores = ["PostgreSQL", "Redis"]
+        apis = ["REST API", "GraphQL API"]
+        connections = [
+            ArchitectureConnection(source=api, target=service.name, label="routes")
+            for api in apis
+            for service in comps
+        ]
+        connections.append(
+            ArchitectureConnection(source=comps[0].name, target="PostgreSQL", label="persists")
+        )
+        connections.append(
+            ArchitectureConnection(source=comps[0].name, target="Redis", label="caches")
+        )
+
         return ArchitectureOutput(
             services=comps,
-            datastores=["PostgreSQL", "Redis"],
-            apis=["REST API", "GraphQL API"],
+            datastores=datastores,
+            apis=apis,
+            connections=connections,
             deployment_model="Multi-AZ Cloud",
             scaling_strategy="Horizontal Auto-scaling"
         )
@@ -286,6 +302,7 @@ class DeterministicProvider(BaseProvider):
         
         return response_model.model_validate(value), {
             "provider_name": self.provider_name,
+            "model_name": "metis-deterministic",
             "token_count": {"input": 0, "output": 0},
         }
 
@@ -320,6 +337,12 @@ class DeterministicProvider(BaseProvider):
 
 class JSONHttpProvider(BaseProvider):
     provider_name = "generic"
+    default_model_name: str | None = None
+
+    def _model_metadata(self) -> str | None:
+        if self.config and getattr(self.config, "model_name", None):
+            return self.config.model_name
+        return self.default_model_name
 
     async def _request(self, body: dict[str, Any], stream_queue: asyncio.Queue | None = None) -> tuple[str, dict[str, Any]]:
         raise NotImplementedError
@@ -361,12 +384,14 @@ class JSONHttpProvider(BaseProvider):
         parsed = json.loads(raw)
         return response_model.model_validate(parsed), {
             "provider_name": self.provider_name,
+            "model_name": self._model_metadata(),
             "token_count": metadata.get("token_count"),
         }
 
 
 class OpenAIProvider(JSONHttpProvider):
     provider_name = "openai"
+    default_model_name = "gpt-4o-mini"
 
     async def check_connection(self) -> tuple[bool, str]:
         api_key = getattr(self, "runtime_api_key", None)
@@ -491,6 +516,7 @@ class OpenAIProvider(JSONHttpProvider):
 
 class AnthropicProvider(JSONHttpProvider):
     provider_name = "anthropic"
+    default_model_name = "claude-3-5-sonnet-latest"
 
     async def check_connection(self) -> tuple[bool, str]:
         api_key = getattr(self, "runtime_api_key", None)
@@ -560,6 +586,7 @@ class AnthropicProvider(JSONHttpProvider):
 
 class GeminiProvider(JSONHttpProvider):
     provider_name = "gemini"
+    default_model_name = "gemini-1.5-pro"
 
     async def check_connection(self) -> tuple[bool, str]:
         api_key = getattr(self, "runtime_api_key", None)
@@ -625,6 +652,7 @@ class GeminiProvider(JSONHttpProvider):
 
 class OllamaProvider(JSONHttpProvider):
     provider_name = "ollama"
+    default_model_name = "llama3.1"
 
     async def check_connection(self) -> tuple[bool, str]:
         base_url = (

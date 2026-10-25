@@ -11,6 +11,7 @@ from app.db.session import get_db
 from app.models.entities import AgentOutput, Organization, Project, User, UserRole, WorkflowRun
 from app.schemas.domain import (
     ADROutput,
+    ArchitectureConnection,
     ArchitectureHealthScores,
     ArchitectureOutput,
     ArchitectureReviewOutput,
@@ -139,6 +140,15 @@ def seed_hackathon_project(
         ],
         apis=[
             {"name": "Merchant Checkout API", "protocol": "HTTPS", "description": "External payment submission"},
+        ],
+        connections=[
+            ArchitectureConnection(source="Merchant Checkout API", target="API Gateway", label="HTTPS"),
+            ArchitectureConnection(source="API Gateway", target="Payment Service", label="routes"),
+            ArchitectureConnection(source="Payment Service", target="Fraud Service", label="risk score"),
+            ArchitectureConnection(source="Payment Service", target="Aurora PostgreSQL", label="ledger writes"),
+            ArchitectureConnection(source="Payment Service", target="Redis", label="idempotency"),
+            ArchitectureConnection(source="Payment Service", target="Settlement Worker", label="settlement events"),
+            ArchitectureConnection(source="Settlement Worker", target="Aurora PostgreSQL", label="ledger updates"),
         ],
         deployment_model="microservices",
         scaling_strategy="Autoscale stateless services and queue-backed workers independently",

@@ -1,3 +1,5 @@
+from datetime import UTC, datetime
+
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, Field
 from sqlalchemy import select
@@ -6,22 +8,37 @@ from sqlalchemy.orm import selectinload
 from app.api.deps import get_current_user
 from app.db.session import get_db
 from app.models.entities import Project, User, WorkflowRun
-from app.schemas.domain import GuideResponse
+from app.schemas.domain import GuideAnswer, GuideEvidence, GuideResponse
 from app.services.llm import generate_or_fallback
 from app.services.what_if_cache import cache as what_if_cache
 
 router = APIRouter(prefix="/projects/{project_id}/guide", tags=["guide"])
+
+CONTEXT_SECTIONS = [
+    ("requirements", "Requirements"),
+    ("pattern_selection", "Pattern selection"),
+    ("architecture", "Architecture"),
+    ("review", "Architecture review"),
+    ("cost_modeling", "Cost model"),
+    ("threat_modeling", "Threat model"),
+    ("adrs", "Decision records"),
+    ("risks", "Risk register"),
+    ("compliance", "Compliance assessment"),
+    ("delivery", "Delivery plan"),
+]
 
 
 class ContextualGuideRequest(BaseModel):
     topic: str = Field(min_length=1)
     prompt: str = Field(min_length=1)
     run_id: str | None = None
+    workspace_view: str | None = None
 
 
 class ProjectGuideRequest(BaseModel):
     question: str = Field(min_length=1)
     run_id: str | None = None
+    workspace_view: str | None = None
 
 
 class WhatIfRequest(BaseModel):
@@ -110,55 +127,99 @@ def _get_project_and_run(
     return project, (project.workflow_runs[0] if project.workflow_runs else None)
 
 
-@router.post("/explain", response_model=GuideResponse)
+def _build_evidence(
+    *,
+    context: dict,
+    metadata: dict,
+    workspace_view: str | None,
+) -> GuideEvidence:
+    sources = [label for key, label in CONTEXT_SECTIONS if context.get(key)]
+    if not sources and context.get("project", {}).get("source_text"):
+        sources = ["Project brief"]
+    run = context.get("run", {})
+    if run.get("id") and run.get("status") == "completed" and len(sources) >= 5:
+        confidence = "high"
+        basis = f"{len(sources)} generated sections were available for grounding."
+    elif run.get("id") and sources:
+        confidence = "medium"
+        basis = f"{len(sources)} generated section{'s' if len(sources) != 1 else ''} available for grounding."
+    else:
+        confidence = "low"
+        basis = "No completed workflow run backs this answer."
+    return GuideEvidence(
+        generated_at=datetime.now(UTC),
+        provider=metadata.get("provider_name") or "unknown",
+        model=metadata.get("model_name"),
+        workspace_view=workspace_view,
+        context_sources=sources,
+        evidence_confidence=confidence,
+        confidence_basis=basis,
+    )
+
+
+@router.post("/explain", response_model=GuideAnswer)
 async def explain_project_context(
     project_id: str,
     payload: ContextualGuideRequest,
     db=Depends(get_db),
     current_user: User = Depends(get_current_user),
-) -> GuideResponse:
+) -> GuideAnswer:
     project, workflow_run = _get_project_and_run(
         project_id, payload.run_id, db, organization_id=current_user.organization_id
     )
-    response, _ = await generate_or_fallback(
+    workspace = _build_project_context(project, workflow_run)
+    response, metadata = await generate_or_fallback(
         db=db,
         task_name="guide_contextual",
         brief=payload.prompt,
         response_model=GuideResponse,
         context={
             "topic": payload.topic,
-            "workspace": _build_project_context(project, workflow_run),
+            "workspace": workspace,
+            **({"workspace_view": payload.workspace_view} if payload.workspace_view else {}),
         },
         is_demo=project.is_demo,
         organization_id=current_user.organization_id,
     )
     if payload.topic and payload.topic not in response.title:
         response.title = f"{payload.topic} Explanation"
-    return response
+    return GuideAnswer(
+        **response.model_dump(),
+        evidence=_build_evidence(
+            context=workspace, metadata=metadata, workspace_view=payload.workspace_view
+        ),
+    )
 
 
-@router.post("/ask", response_model=GuideResponse)
+@router.post("/ask", response_model=GuideAnswer)
 async def ask_about_project(
     project_id: str,
     payload: ProjectGuideRequest,
     db=Depends(get_db),
     current_user: User = Depends(get_current_user),
-) -> GuideResponse:
+) -> GuideAnswer:
     project, workflow_run = _get_project_and_run(
         project_id, payload.run_id, db, organization_id=current_user.organization_id
     )
-    response, _ = await generate_or_fallback(
+    workspace = _build_project_context(project, workflow_run)
+    response, metadata = await generate_or_fallback(
         db=db,
         task_name="guide_project_query",
         brief=payload.question,
         response_model=GuideResponse,
         context={
-            "workspace": _build_project_context(project, workflow_run),
+            "workspace": workspace,
+            **({"workspace_view": payload.workspace_view} if payload.workspace_view else {}),
         },
         is_demo=project.is_demo,
         organization_id=current_user.organization_id,
     )
-    return response
+    return GuideAnswer(
+        **response.model_dump(),
+        evidence=_build_evidence(
+            context=workspace, metadata=metadata, workspace_view=payload.workspace_view
+        ),
+    )
 
 
 @router.post("/what-if")

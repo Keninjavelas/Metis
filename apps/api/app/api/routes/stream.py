@@ -27,7 +27,7 @@ async def _replay_completed_run(stream_queue: asyncio.Queue, run: WorkflowRun, h
             )
     else:
         for output in outputs:
-            await stream_queue.put({"type": "stage", "content": f"Replaying: {output.agent_name.upper()}"})
+            await stream_queue.put({"type": "stage", "content": f"Replaying: {output.agent_name.upper()}", "stage": output.agent_name})
             await stream_queue.put({"type": "result", "content": f"Loaded saved output for {output.agent_name}."})
     await stream_queue.put({"type": "complete", "content": "Replay complete."})
 

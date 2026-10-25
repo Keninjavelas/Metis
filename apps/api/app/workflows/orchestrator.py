@@ -216,7 +216,7 @@ async def execute_workflow(
                         await stream_queue.put({"type": "token", "content": f"[Chairperson] {token}"})
                     await stream_queue.put({"type": "thought", "content": "Formalizing the architecture output..."})
                 else:
-                    await stream_queue.put({"type": "stage", "content": f"Starting: {stage_name.upper()}"})
+                    await stream_queue.put({"type": "stage", "content": f"Starting: {stage_name.upper()}", "stage": stage_name})
                     thoughts = [
                         f"Analyzing context for {stage_name}...",
                         f"Retrieving best practices for {stage_name}...",
@@ -247,7 +247,7 @@ async def execute_workflow(
                         }
                     )
                 else:
-                    await stream_queue.put({"type": "stage", "content": f"Completed: {stage_name.upper()}"})
+                    await stream_queue.put({"type": "stage", "content": f"Completed: {stage_name.upper()}", "stage": stage_name})
 
             stage_end = time.time()
             duration_ms = int((stage_end - stage_start) * 1000)

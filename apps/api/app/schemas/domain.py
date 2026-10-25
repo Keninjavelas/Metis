@@ -1,4 +1,5 @@
-from typing import Any
+from datetime import datetime
+from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
@@ -27,10 +28,18 @@ class ServiceDefinition(BaseModel):
     responsibility: str
 
 
+class ArchitectureConnection(BaseModel):
+    source: str
+    target: str
+    label: str = ""
+    protocol: str = ""
+
+
 class ArchitectureOutput(BaseModel):
     services: list[Any] = Field(default_factory=list)
     datastores: list[Any] = Field(default_factory=list)
     apis: list[Any] = Field(default_factory=list)
+    connections: list[ArchitectureConnection] = Field(default_factory=list)
     deployment_model: str = "container"
     scaling_strategy: str = "Horizontal scaling with auto-scaling"
     infrastructure_provider: str = "aws"
@@ -159,6 +168,24 @@ class GuideResponse(BaseModel):
     key_points: list[str] = Field(default_factory=list)
     suggested_questions: list[str] = Field(default_factory=list)
     citations: list[str] = Field(default_factory=list)
+
+
+class GuideEvidence(BaseModel):
+    """Observable provenance for a guide answer. Confidence is a coverage
+    heuristic over available run outputs and citations, never a model
+    self-assessment."""
+
+    generated_at: datetime
+    provider: str
+    model: str | None = None
+    workspace_view: str | None = None
+    context_sources: list[str] = Field(default_factory=list)
+    evidence_confidence: Literal["high", "medium", "low"] = "low"
+    confidence_basis: str = ""
+
+
+class GuideAnswer(GuideResponse):
+    evidence: GuideEvidence
 
 
 class DemoScenario(BaseModel):

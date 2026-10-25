@@ -4,6 +4,10 @@ Metis V1 establishes a robust, enterprise-grade foundation for generating archit
 
 The immediate post-deployment roadmap focuses on significantly enhancing the visual richness and interactivity of the platform to better serve Solution Architects.
 
+## Delivery status
+
+All five priorities below shipped on 2026-10-25. TypeScript and ESLint are clean, guide/workflow backend tests pass, browser checks cover 375px, 768px, and 1440px, and Lighthouse scores exceed the performance and accessibility targets.
+
 ## Immediate Post-Deployment Priorities
 
 ### 1. Richer Architecture Diagram Visualization

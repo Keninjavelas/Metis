@@ -35,6 +35,12 @@ then starts Uvicorn.
 `render.yaml` sets `TRUST_PROXY_HEADERS=true` and provisions managed Redis. Set
 the `sync: false` values in the Render dashboard before the first deploy.
 
+The live service (`srv-d9370jnavr4c73bh01hg`, `https://metis-72f9.onrender.com`)
+was created directly in the Render dashboard rather than from this blueprint, so
+blueprint edits do not propagate to it. Keep its Dockerfile path
+(`infrastructure/docker/api.Dockerfile`), health check (`/ready`), and
+environment variables in sync manually.
+
 The blueprint currently requests Render's free plans so it can deploy on a Hobby
 workspace without a card. Free instances spin down after 15 minutes of idle
 traffic, Key Value is in-memory only, free PostgreSQL expires after 30 days,
@@ -123,10 +129,10 @@ variables (redeploy after changing them, since Next.js inlines them):
 ## Railway (alternative)
 
 `railway.toml` builds the same Docker image and uses `/ready` as the health
-check. Configure the same environment variables in the Railway dashboard.
+check. The image entrypoint runs migrations and the demo seed before starting
+Uvicorn. Configure the same environment variables in the Railway dashboard.
 If `WORKFLOW_EXECUTION_MODE=celery`, add a second service that runs
-`celery -A app.worker.celery_app worker`; the start command in `railway.toml`
-only starts the web process.
+`celery -A app.worker.celery_app worker`.
 
 ## Post-deploy verification
 

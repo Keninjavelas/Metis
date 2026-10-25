@@ -2,8 +2,7 @@
 # See: https://docs.railway.app/reference/railway-up
 #
 # This file is the single source of truth for Railway. It declares:
-#   - A FastAPI web service (the API + a worker in the same image, started
-#     via Procfile)
+#   - A FastAPI web service using the image's entrypoint and CMD
 #   - A Postgres database (uses Railway's managed Postgres plugin)
 #   - A Redis service for Celery
 #   - A MinIO instance (uses Railway's object storage plugin in production;
@@ -18,7 +17,6 @@ builder = "DOCKERFILE"
 dockerfilePath = "infrastructure/docker/api.Dockerfile"
 
 [deploy]
-startCommand = "sh -c 'alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port $PORT'"
 healthcheckPath = "/ready"
 healthcheckTimeout = 30
 restartPolicyType = "ON_FAILURE"

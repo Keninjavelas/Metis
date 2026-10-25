@@ -64,14 +64,14 @@ The current test-mode store (`506135`) uses:
 | --- | --- |
 | Pro product / variant | `1468748` / `2290546` |
 | Team product / variant | `1468960` / `2290857` |
-| Webhook | `145877` → `https://metis-api-jwos.onrender.com/api/webhooks/lemonsqueezy` |
+| Webhook | `145877` → `https://metis-72f9.onrender.com/api/webhooks/lemonsqueezy` |
 | Webhook events | `order_created`, `subscription_created`, `subscription_updated`, `subscription_resumed`, `subscription_unpaused`, `subscription_expired`, `subscription_paused` |
 
 Production backend values:
 
 ```dotenv
 FRONTEND_URL=https://web-five-silk-59.vercel.app
-BACKEND_URL=https://metis-api-jwos.onrender.com
+BACKEND_URL=https://metis-72f9.onrender.com
 ALLOWED_ORIGINS=https://web-five-silk-59.vercel.app
 LEMONSQUEEZY_API_KEY=<from Lemon Squeezy API settings>
 LEMONSQUEEZY_STORE_ID=506135
@@ -114,7 +114,7 @@ variables (redeploy after changing them, since Next.js inlines them):
 
 | Variable | Example |
 | --- | --- |
-| `NEXT_PUBLIC_API_BASE_URL` | `https://metis-api-jwos.onrender.com` |
+| `NEXT_PUBLIC_API_BASE_URL` | `https://metis-72f9.onrender.com` |
 | `NEXT_PUBLIC_APP_URL` | `https://web-five-silk-59.vercel.app` |
 | `NEXT_PUBLIC_ENABLE_BILLING` | `true` — the backend has Lemon Squeezy configured |
 

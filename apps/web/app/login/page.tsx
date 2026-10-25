@@ -3,7 +3,6 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowRight, ArrowUpRight, CheckCircle2, Loader2, Moon, Sun } from "lucide-react";
-import { motion } from "framer-motion";
 import { useTheme } from "@/lib/theme-context";
 import { fetchClient } from "@/lib/api/client";
 
@@ -328,7 +327,7 @@ export default function LoginPage() {
       </aside>
 
       {/* Access panel */}
-      <section className="relative flex min-h-screen flex-col">
+      <main className="relative flex min-h-screen flex-col">
         <div className="flex items-center justify-between border-b border-border px-5 py-3.5 sm:px-8 lg:px-10">
           <div className="flex items-center gap-2.5 lg:hidden">
             <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-foreground font-display text-sm text-background">
@@ -352,12 +351,7 @@ export default function LoginPage() {
         </div>
 
         <div className="flex flex-1 items-center justify-center px-5 py-12 sm:px-8">
-          <motion.div
-            initial={{ opacity: 0, y: 14 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.7, ease: [0.16, 1, 0.3, 1] }}
-            className="w-full max-w-[420px]"
-          >
+          <div className="animate-rise w-full max-w-[420px]">
             <div className="inline-flex items-center gap-2 rounded-full border border-border bg-surface px-3 py-1.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-secondary">
               <span className="h-1.5 w-1.5 rounded-full bg-primary" aria-hidden />
               {meta.label}
@@ -646,7 +640,6 @@ export default function LoginPage() {
                 <div className="mt-3 space-y-2">
                   <button
                     type="button"
-                    aria-label="Demo workspace"
                     className="group flex w-full items-center gap-3 rounded-xl border border-primary/20 bg-primary/[0.035] p-3 text-left transition-all hover:border-primary/40 hover:bg-primary/[0.06] disabled:opacity-50"
                     disabled={busy || !hydrated}
                     onClick={() => handleDemo("guest")}
@@ -671,7 +664,6 @@ export default function LoginPage() {
 
                   <button
                     type="button"
-                    aria-label="Hackathon demo"
                     className="group flex w-full items-center gap-3 rounded-xl border border-border bg-surface-elevated p-3 text-left transition-all hover:border-foreground/20 disabled:opacity-50"
                     disabled={busy || !hydrated}
                     onClick={() => handleDemo("hackathon")}
@@ -706,14 +698,14 @@ export default function LoginPage() {
                 ) : null}
               </div>
             )}
-          </motion.div>
+          </div>
         </div>
 
         <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border px-5 py-4 font-mono text-[8px] uppercase tracking-[0.2em] text-secondary sm:px-8 lg:px-10">
           <span>Metis — Solution engineering</span>
           <span>Local-first · Auditable · BYOK</span>
         </div>
-      </section>
+      </main>
     </div>
   );
 }

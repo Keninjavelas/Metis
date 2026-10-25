@@ -37,9 +37,9 @@ const nextConfig: NextConfig = {
             value: [
               `default-src 'self' ${apiBaseUrl}`,
               `script-src 'self' 'unsafe-inline' 'unsafe-eval' ${apiBaseUrl} https://assets.lemonsqueezy.com https://app.lemonsqueezy.com`,
-              `style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://assets.lemonsqueezy.com`,
+              `style-src 'self' 'unsafe-inline' https://assets.lemonsqueezy.com`,
               `img-src 'self' data: blob: ${apiBaseUrl} https://assets.lemonsqueezy.com https://app.lemonsqueezy.com`,
-              `font-src 'self' data: https://fonts.gstatic.com https://assets.lemonsqueezy.com`,
+              `font-src 'self' data: https://assets.lemonsqueezy.com`,
               `connect-src 'self' ${apiBaseUrl} ${apiWsOrigin} https://api.lemonsqueezy.com https://app.lemonsqueezy.com`,
               `frame-src https://app.lemonsqueezy.com https://*.lemonsqueezy.com`,
             ].join("; ") + ";",

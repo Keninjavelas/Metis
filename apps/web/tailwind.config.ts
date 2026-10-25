@@ -54,7 +54,7 @@ const config: Config = {
         "card-hover": "0 2px 4px rgb(24 21 18 / 0.04), 0 24px 48px -24px rgb(24 21 18 / 0.24)",
         float: "0 24px 60px -24px rgb(24 21 18 / 0.32)",
         plate: "0 10px 24px -14px rgb(24 21 18 / 0.35)",
-        "plate-accent": "0 10px 24px -14px rgb(220 72 46 / 0.55)",
+        "plate-accent": "0 10px 24px -14px rgb(185 58 34 / 0.55)",
         "plate-soft": "0 8px 20px -16px rgb(24 21 18 / 0.28)",
       },
       animation: {

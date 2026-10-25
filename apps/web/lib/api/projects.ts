@@ -1,4 +1,4 @@
-import { fetchClient } from "./client";
+import { fetchClient, takeBootPrefetch } from "./client";
 
 export interface Project {
   id: string;
@@ -24,6 +24,8 @@ export async function createProject(formData: FormData): Promise<Project> {
 }
 
 export async function getProject(id: string): Promise<Project> {
+  const prefetched = takeBootPrefetch<Project>("project", id);
+  if (prefetched) return prefetched;
   return fetchClient(`/projects/${id}`);
 }
 

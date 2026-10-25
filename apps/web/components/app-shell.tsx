@@ -35,12 +35,22 @@ function TopRail() {
   const pathname = usePathname();
   const [clock, setClock] = useState("--:--:--");
   const [apiState, setApiState] = useState<"waking" | "online" | "offline">("online");
+  const [isDesktop, setIsDesktop] = useState(true);
 
   useEffect(() => {
     return subscribeToApiStatus(setApiState);
   }, []);
 
   useEffect(() => {
+    const query = window.matchMedia("(min-width: 1024px)");
+    const sync = () => setIsDesktop(query.matches);
+    sync();
+    query.addEventListener("change", sync);
+    return () => query.removeEventListener("change", sync);
+  }, []);
+
+  useEffect(() => {
+    if (!isDesktop) return;
     const format = () =>
       new Intl.DateTimeFormat("en-GB", {
         timeZone: "Asia/Singapore",
@@ -52,7 +62,9 @@ function TopRail() {
     setClock(format());
     const timer = window.setInterval(() => setClock(format()), 1000);
     return () => window.clearInterval(timer);
-  }, []);
+  }, [isDesktop]);
+
+  if (!isDesktop) return null;
 
   const sections: [string, string][] = [
     ["/projects/", "Project workspace"],
@@ -98,11 +110,17 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const { user, authLoading } = useTheme();
   const pathname = usePathname();
   const [mounted, setMounted] = useState(false);
+  const [checkoutReturn, setCheckoutReturn] = useState(false);
   const isPresentationMode = useMetisStore((state) => state.isPresentationMode);
   const isPublicPage = pathname?.startsWith("/login") || pathname?.startsWith("/snapshot/");
 
   useEffect(() => {
     setMounted(true);
+  }, []);
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    setCheckoutReturn(params.get("checkout") === "success" || params.get("payment") === "success");
   }, []);
 
   // Keep the free-tier API awake while a signed-in tab is open.
@@ -129,7 +147,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   return (
     <div className="flex h-screen flex-col overflow-hidden bg-background">
       <FreeTierUpgradeBanner />
-      <PostCheckoutSuccessModal />
+      {checkoutReturn ? <PostCheckoutSuccessModal /> : null}
       <div className="flex flex-1 overflow-hidden">
         {!isPresentationMode && <Sidebar />}
         <main className={`relative flex-1 overflow-hidden${!isPresentationMode ? " pt-14 lg:pt-0" : ""}`}>

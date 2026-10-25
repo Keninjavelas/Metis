@@ -70,6 +70,38 @@ function getAccessToken(): string | null {
   return null;
 }
 
+type BootPrefetch = {
+  token?: string;
+  projectId?: string;
+  runId?: string;
+  project?: Promise<unknown> | null;
+  run?: Promise<unknown> | null;
+};
+
+declare global {
+  interface Window {
+    __METIS_BOOT__?: BootPrefetch;
+  }
+}
+
+/** Reuse the workspace request the inline boot script started before hydration. */
+export function takeBootPrefetch<T>(kind: "project" | "run", id: string): Promise<T> | null {
+  if (typeof window === "undefined") return null;
+  const boot = window.__METIS_BOOT__;
+  if (!boot || !boot.token || boot.token !== getAccessToken()) return null;
+  if (kind === "project" && boot.projectId === id && boot.project) {
+    const pending = boot.project as Promise<T>;
+    boot.project = null;
+    return pending;
+  }
+  if (kind === "run" && boot.runId === id && boot.run) {
+    const pending = boot.run as Promise<T>;
+    boot.run = null;
+    return pending;
+  }
+  return null;
+}
+
 /**
  * Wake the API before the first interaction. Render's free tier sleeps after
  * 15 idle minutes, so we start the boot as soon as a visitor lands rather than

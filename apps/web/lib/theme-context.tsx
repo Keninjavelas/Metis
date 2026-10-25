@@ -52,6 +52,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
+    let hasSession = false;
     try {
       const savedTheme = localStorage.getItem(THEME_STORAGE_KEY);
       if (savedTheme === "light" || savedTheme === "dark") {
@@ -63,14 +64,15 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
       const savedAuth = localStorage.getItem(AUTH_STORAGE_KEY);
       if (savedAuth) {
         setAuth(JSON.parse(savedAuth));
+        hasSession = true;
       }
     } catch {
       localStorage.removeItem(AUTH_STORAGE_KEY);
     }
     setLoading(false);
-    // Start the free-tier API boot while the visitor reads the page, so the
-    // first sign-in or demo click does not have to wait for a cold start.
-    void warmupApi();
+    // A signed-in tab issues authenticated requests straight away, so the
+    // health probe is only useful for visitors who have not signed in yet.
+    if (!hasSession) void warmupApi();
   }, []);
 
   const toggleTheme = useCallback(() => {

@@ -1,4 +1,4 @@
-import { fetchClient } from "./client";
+import { fetchClient, takeBootPrefetch } from "./client";
 
 export interface AgentOutput {
   id: string;
@@ -93,6 +93,8 @@ export async function startWorkflow(projectId: string, stages?: string[]): Promi
 }
 
 export async function getWorkflowRun(runId: string): Promise<WorkflowRun> {
+  const prefetched = takeBootPrefetch<WorkflowRun>("run", runId);
+  if (prefetched) return prefetched;
   return fetchClient(`/workflow-runs/${runId}`);
 }
 

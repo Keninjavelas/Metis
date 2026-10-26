@@ -72,10 +72,15 @@ Production uses the Neon free project `metis-prod-sg`
 the Render service; the blueprint declares it as `sync: false`, so there is no
 Render database to provision or expire. Neon's free plan does not expire.
 
-Render's free Postgres (`metis-db`, created 2026-10-25) expires on
-**2026-11-24**. The API stopped using it on 2026-10-25; leave it in place until
-the Neon cutover has been stable for a few days, then delete it from the Render
-dashboard.
+Render's free Postgres is deleted 30 days after creation, so it never backs
+production. The temporary `metis-db` instance created during the migration was
+removed on 2026-10-25 once the API was confirmed to be reading from Neon; there
+is no expiring database resource left to rotate.
+
+Ad-hoc row maintenance that has no API endpoint (for example removing test
+organizations from the account ledger) is preceded by a copy-on-write Neon
+backup branch, which freezes the pre-change state as the recovery point while
+the maintenance itself runs on the production branch.
 
 To recreate this setup elsewhere:
 
@@ -143,10 +148,16 @@ LEMONSQUEEZY_WEBHOOK_SECRET=<webhook signing secret>
 ```
 
 The API key and signing secret are secrets: set them in the Render dashboard
-(they stay `sync: false` in `render.yaml`) and never commit them. The store is
-in test mode until Lemon Squeezy approves activation and identity verification;
-test-mode checkouts render real hosted pages but do not move money. Switch the
-API key and variant IDs to their live-mode counterparts after approval.
+(they stay `sync: false` in `render.yaml`) and never commit them.
+
+> **Status as of 2026-10-26: not yet activated.** Store `506135` is still in
+> **Test mode**. Test-mode checkouts render real hosted pages and fire real
+> webhooks, but they do not move money, so nothing on the pricing page can be
+> charged today. Activation itself is a store-owner action (identity
+> verification, then flipping the store live) and cannot be done from the repo.
+> After it completes: copy the Pro and Team products into live mode, replace
+> `LEMONSQUEEZY_API_KEY` and the variant IDs with their live counterparts, and
+> register a separate live webhook and signing secret.
 
 The backend must be publicly reachable for webhook deliveries. Point the
 Lemon Squeezy webhook at `https://<api-host>/api/webhooks/lemonsqueezy` and
@@ -197,3 +208,13 @@ If `WORKFLOW_EXECUTION_MODE=celery`, add a second service that runs
 4. Open **Settings → Guardian**, save a schedule, and confirm it survives a
    reload.
 5. Confirm `SEED_DEMO_DATA` matches the intended demo posture.
+6. Sign in as an address in `PLATFORM_ADMIN_EMAILS` and open `/admin/analytics`;
+   the ledger must list the organization you just created. Sign in as anybody
+   else and confirm the entry and `GET /admin/accounts` are both absent/403.
+7. Open **Settings → Account** and change the password, then sign in again with
+   the new one.
+8. Start a checkout from `/pricing` and expect a **test-mode** page; live billing
+   is not enabled yet.
+
+See [launch-checklist.md](./launch-checklist.md#open-items) for the work that is
+still outstanding and owned outside this repository.

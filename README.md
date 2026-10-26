@@ -9,7 +9,7 @@
 [![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-blue.svg)](https://www.python.org/downloads/)
 [![Next.js 15](https://img.shields.io/badge/Next.js-15-black.svg)](https://nextjs.org/)
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.100%2B-009688.svg)](https://fastapi.tiangolo.com/)
-[![Tests](https://img.shields.io/badge/7--Gate%20Tests-Passing-brightgreen.svg)](#development--testing)
+[![Tests](https://img.shields.io/badge/backend%20tests-177%20passed-brightgreen.svg)](docs/launch-checklist.md#verified-locally)
 [![Docker](https://img.shields.io/badge/Docker-Ready-2496ed.svg)](docker-compose.yml)
 
 </div>
@@ -216,6 +216,10 @@ Metis is committed to open-source software. The core deterministic engine is fre
 
 Learn more on the `/pricing` page in the web dashboard.
 
+> Checkout currently runs against a Lemon Squeezy store that is still in **test
+> mode and not yet activated**, so these prices are published but not yet
+> chargeable. See [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md#billing-lemon-squeezy).
+
 ---
 
 ## 👥 Community & Contributing
@@ -224,8 +228,9 @@ We welcome contributions from solution architects, DevOps engineers, and AI deve
 
 - 📖 **Documentation**: Explore `docs/architecture/overview.md` and `docs/pattern_library.md`.
 - 🛠️ **Contributing Guide**: Read [`CONTRIBUTING.md`](CONTRIBUTING.md) for environment setup and code guidelines.
-- 🧪 **7-Gate Test Suite**: Review [`GATE_REPORT.md`](GATE_REPORT.md) and run `pytest` in `apps/api`.
+- 🧪 **Gate Suite**: [`GATE_REPORT.md`](GATE_REPORT.md) is a snapshot from 2026-06-08 and reports a *partial* pass. For the current state, run `pytest tests` in `apps/api` — `177 passed` as of 2026-10-26.
 - 🎭 **End-to-End Suite**: Run `npm run test:e2e` to exercise auth, demo login, hackathon replay, deploy simulation, and every top-level route in a real browser.
+- 📋 **What's Left**: See [`docs/launch-checklist.md`](docs/launch-checklist.md#open-items) for outstanding items, most of which are account or store-owner actions (payment-store activation, CI runners, marketplace publishing).
 - ⭐ **Support the Project**: Star us on GitHub to support open-source AI engineering infrastructure!
 
 ---

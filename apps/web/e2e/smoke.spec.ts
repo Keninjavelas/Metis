@@ -10,6 +10,7 @@ const PAGES = [
   '/organizations',
   '/organizations/knowledge',
   '/settings',
+  '/settings/account',
   '/settings/providers',
   '/settings/team',
   '/settings/users',

@@ -16,12 +16,6 @@ import { PageHeader, SectionHeading } from "@/components/editorial";
 import { fetchClient } from "@/lib/api/client";
 import { cn } from "@/lib/utils";
 
-interface DashboardMetrics {
-  signups: number;
-  demo_launches: number;
-  workflow_runs: number;
-}
-
 interface AccountCreator {
   id: string;
   email: string;
@@ -107,11 +101,6 @@ export default function AdminAnalyticsPage() {
     },
   });
 
-  const metricsQuery = useQuery({
-    queryKey: ["telemetry-dashboard"],
-    queryFn: () => fetchClient("/telemetry/dashboard"),
-  });
-
   const feedbackQuery = useQuery({
     queryKey: ["admin-feedback"],
     queryFn: () => fetchClient("/feedback"),
@@ -119,11 +108,10 @@ export default function AdminAnalyticsPage() {
 
   const directory = directoryQuery.data;
   const summary = directory?.summary;
-  const metrics: DashboardMetrics | undefined = metricsQuery.data?.metrics;
   const feedback: FeedbackItem[] = Array.isArray(feedbackQuery.data) ? feedbackQuery.data : [];
-  const gateError = directoryQuery.error ?? metricsQuery.error ?? feedbackQuery.error;
+  const gateError = directoryQuery.error ?? feedbackQuery.error;
   const forbidden = gateError instanceof Error && /platform administrator/i.test(gateError.message);
-  const loading = directoryQuery.isPending || metricsQuery.isLoading || feedbackQuery.isLoading;
+  const loading = directoryQuery.isPending || feedbackQuery.isLoading;
 
   const totalPages = directory ? Math.max(1, Math.ceil(directory.total / directory.page_size)) : 1;
 
@@ -357,12 +345,6 @@ export default function AdminAnalyticsPage() {
               ) : null}
             </section>
 
-            <section className="grid gap-4 sm:grid-cols-3">
-              <MetricCard icon={Users} label="Tracked signups" value={metrics?.signups ?? 0} index="01" />
-              <MetricCard icon={Presentation} label="Demo launches" value={metrics?.demo_launches ?? 0} index="02" />
-              <MetricCard icon={Settings} label="Workflow runs" value={metrics?.workflow_runs ?? 0} index="03" />
-            </section>
-
             <section className="space-y-5">
               <SectionHeading
                 index="03"
@@ -452,31 +434,6 @@ function StatCard({
       </div>
       <p className="stat-value mt-5 text-5xl text-foreground">{value}</p>
       <p className="mt-3 text-[11px] font-medium uppercase tracking-[0.12em] text-secondary/50">{note}</p>
-    </div>
-  );
-}
-
-function MetricCard({
-  icon: Icon,
-  label,
-  value,
-  index,
-}: {
-  icon: typeof Users;
-  label: string;
-  value: number;
-  index: string;
-}) {
-  return (
-    <div className="rounded-2xl border border-border bg-surface p-5 shadow-card">
-      <div className="flex items-center justify-between gap-3">
-        <span className="text-[11px] font-medium uppercase tracking-[0.14em] text-secondary">{label}</span>
-        <span className="flex h-8 w-8 items-center justify-center rounded-full bg-primary/[0.07]">
-          <Icon className="h-4 w-4 text-primary/70" />
-        </span>
-      </div>
-      <p className="stat-value mt-5 text-5xl text-foreground">{value}</p>
-      <p className="mt-3 text-[11px] font-medium uppercase tracking-[0.12em] text-secondary/50">{index} / Recorded</p>
     </div>
   );
 }

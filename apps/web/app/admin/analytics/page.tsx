@@ -31,6 +31,7 @@ interface AccountRow {
   organization_id: string;
   organization_name: string;
   subscription_tier: string;
+  is_seeded: boolean;
   created_at: string;
   members: number;
   projects: number;
@@ -40,6 +41,7 @@ interface AccountRow {
 
 interface DirectorySummary {
   organizations: number;
+  seeded_organizations: number;
   users: number;
   tiers: Record<string, number>;
   unverified_users: number;
@@ -79,6 +81,7 @@ function formatDate(value: string | null | undefined) {
 export default function AdminAnalyticsPage() {
   const [tier, setTier] = useState<string>("");
   const [page, setPage] = useState(1);
+  const [hideSeed, setHideSeed] = useState(false);
   const [searchInput, setSearchInput] = useState("");
   const [search, setSearch] = useState("");
 
@@ -89,14 +92,15 @@ export default function AdminAnalyticsPage() {
 
   useEffect(() => {
     setPage(1);
-  }, [tier, search]);
+  }, [tier, search, hideSeed]);
 
   const directoryQuery = useQuery<Directory>({
-    queryKey: ["admin-accounts", tier, search, page],
+    queryKey: ["admin-accounts", tier, search, page, hideSeed],
     queryFn: () => {
       const params = new URLSearchParams({ page: String(page), page_size: String(PAGE_SIZE) });
       if (tier) params.set("tier", tier);
       if (search) params.set("q", search);
+      if (hideSeed) params.set("include_seeded", "false");
       return fetchClient(`/admin/accounts?${params.toString()}`);
     },
   });
@@ -153,8 +157,26 @@ export default function AdminAnalyticsPage() {
                 meta={summary ? `${summary.organizations} orgs / ${summary.users} accounts` : undefined}
               />
               <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                <StatCard icon={Users} label="Organizations" value={summary?.organizations ?? 0} note="Every signup creates one" />
-                <StatCard icon={Settings} label="Paid or above" value={summary?.pro_or_above ?? 0} note="Pro, Team, Enterprise" />
+                <StatCard
+                  icon={Users}
+                  label="Organizations"
+                  value={summary?.organizations ?? 0}
+                  note={
+                    summary?.seeded_organizations
+                      ? `incl. ${summary.seeded_organizations} from the demo seed`
+                      : "Every signup creates one"
+                  }
+                />
+                <StatCard
+                  icon={Settings}
+                  label="Paid or above"
+                  value={summary?.pro_or_above ?? 0}
+                  note={
+                    summary?.seeded_organizations
+                      ? "Pro, Team, Enterprise · seed excluded"
+                      : "Pro, Team, Enterprise"
+                  }
+                />
                 <StatCard
                   icon={Presentation}
                   label="New this week"
@@ -192,6 +214,19 @@ export default function AdminAnalyticsPage() {
                     </span>
                   </button>
                 ))}
+                {summary?.seeded_organizations ? (
+                  <button
+                    type="button"
+                    onClick={() => setHideSeed((value) => !value)}
+                    aria-pressed={hideSeed}
+                    className={cn(
+                      "tag ml-auto transition-colors",
+                      hideSeed ? "tag-accent border-primary text-primary" : "hover:border-foreground/40",
+                    )}
+                  >
+                    {hideSeed ? "seed data hidden" : "hide seed data"}
+                  </button>
+                ) : null}
               </div>
             </section>
 
@@ -228,6 +263,11 @@ export default function AdminAnalyticsPage() {
                               {account.creator?.email ?? account.organization_name}
                             </p>
                             <p className="mt-0.5 truncate text-[11px] text-secondary">{account.organization_name}</p>
+                            {account.is_seeded ? (
+                              <div className="mt-2">
+                                <SeededTag />
+                              </div>
+                            ) : null}
                           </div>
                           <TierTag tier={account.subscription_tier} />
                         </div>
@@ -284,7 +324,12 @@ export default function AdminAnalyticsPage() {
                                 ) : null}
                               </p>
                             </td>
-                            <td className="px-5 py-4 text-[13px] text-foreground">{account.organization_name}</td>
+                            <td className="px-5 py-4">
+                              <div className="flex flex-wrap items-center gap-2">
+                                <span className="text-[13px] text-foreground">{account.organization_name}</span>
+                                {account.is_seeded ? <SeededTag /> : null}
+                              </div>
+                            </td>
                             <td className="px-5 py-4">
                               <TierTag tier={account.subscription_tier} />
                             </td>
@@ -391,6 +436,14 @@ export default function AdminAnalyticsPage() {
 
 function TierTag({ tier }: { tier: string }) {
   return <span className={cn("tag", PAID_TIERS.has(tier) ? "tag-accent" : "")}>{tier}</span>;
+}
+
+function SeededTag() {
+  return (
+    <span className="tag border-dashed text-secondary/70" title="Created by the demo seed, not a signup.">
+      seed data
+    </span>
+  );
 }
 
 function EmptyRow() {

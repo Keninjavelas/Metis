@@ -56,6 +56,14 @@ and shows the "Account ledger" nav entry from the `is_platform_admin` flag, whic
 `/auth/me` refreshes on every page load, so an already-signed-in owner sees the
 entry as soon as the deploy finishes.
 
+Because `SEED_DEMO_DATA=true` creates a demo tenant in the same table as real
+signups, those rows carry `is_seeded` (backfilled by revision `e1a7c4d90b32`).
+`GET /admin/accounts?include_seeded=false` drops them from the directory. The
+summary keeps its inventory counts (`organizations`, `users`, tier mix) platform-wide
+and reports `seeded_organizations`, while its traction counts — `pro_or_above` and the
+signup windows — never credit the seed, so a seeded ENTERPRISE tenant cannot read as
+paying revenue. The ledger page badges those rows and offers a "hide seed data" toggle.
+
 ### Database (Neon)
 
 Production uses the Neon free project `metis-prod-sg`

@@ -8,7 +8,7 @@ from uuid import uuid4
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import delete
+from sqlalchemy import delete, select
 
 from app.api.deps import get_current_user
 from app.core.config import settings
@@ -28,8 +28,8 @@ def _clean_tenancy(db):
     yield
 
 
-def _seed_org(db, name: str, tier: SubscriptionTier) -> Organization:
-    org = Organization(name=name, subscription_tier=tier)
+def _seed_org(db, name: str, tier: SubscriptionTier, *, seeded: bool = False) -> Organization:
+    org = Organization(name=name, subscription_tier=tier, is_seeded=seeded)
     db.add(org)
     db.commit()
     db.refresh(org)
@@ -216,3 +216,48 @@ def test_serialized_user_admits_the_platform_owner(monkeypatch, db):
     # an account that merely signed up.
     assert UserRead.model_validate(owner).is_platform_admin is True
     assert UserRead.model_validate(tenant_admin).is_platform_admin is False
+
+
+def test_directory_separates_the_demo_seed_from_real_signups(monkeypatch, db):
+    owner = _seed_user(db, _seed_org(db, "Own Org", SubscriptionTier.STARTER), email="owner@metis.local")
+    _allowlist(monkeypatch, owner.email)
+    _seed_org(db, "Acme", SubscriptionTier.PRO)
+    _seed_user(db, _seed_org(db, "Guest Org", SubscriptionTier.ENTERPRISE, seeded=True), email="guest@metis.local")
+
+    client = _client(db, owner)
+    rows = {row["organization_name"]: row for row in client.get("/admin/accounts").json()["accounts"]}
+    assert rows["Guest Org"]["is_seeded"] is True
+    assert rows["Acme"]["is_seeded"] is False
+
+    real_only = client.get("/admin/accounts", params={"include_seeded": "false"}).json()
+    assert {row["organization_name"] for row in real_only["accounts"]} == {"Own Org", "Acme"}
+    assert real_only["total"] == 2
+    # Hiding the seed from the table never rewrites the platform-wide counts; it
+    # only reports how much of them is seed data.
+    assert real_only["summary"]["organizations"] == 3
+    assert real_only["summary"]["seeded_organizations"] == 1
+    # The seeded tenant is ENTERPRISE, but it is not a paying customer.
+    assert real_only["summary"]["pro_or_above"] == 1
+    assert real_only["summary"]["tiers"]["enterprise"] == 1
+    # Its creator arrived with the seed script, not a signup this week.
+    assert real_only["summary"]["users"] == 2
+    assert real_only["summary"]["signups_last_7_days"] == 1
+    app.dependency_overrides.clear()
+
+
+def test_signup_never_marks_an_organization_as_seeded(db):
+    client = _client(db)
+    response = client.post(
+        "/auth/signup",
+        json={"email": f"founder-{uuid4()}@accounts.local", "full_name": "Nia Founder", "password": "originalpass"},
+    )
+    assert response.status_code in (200, 201), response.text
+    organization_id = response.json()["user"]["organization_id"]
+
+    assert db.scalar(
+        select(Organization.id).where(
+            Organization.id == organization_id,
+            Organization.is_seeded.is_(True),
+        )
+    ) is None
+    app.dependency_overrides.clear()

@@ -29,6 +29,7 @@ def list_accounts(
     page_size: int = Query(50, ge=1, le=200),
     tier: str | None = Query(None, description="Filter by subscription tier."),
     q: str | None = Query(None, description="Match organization name or a member email/name."),
+    include_seeded: bool = Query(True, description="Include organizations created by the demo seed."),
 ):
     """One row per organization: who created it, its tier, and how much they use."""
     normalized_tier = tier.strip().lower() if tier else None
@@ -36,6 +37,8 @@ def list_accounts(
         normalized_tier = None
 
     stmt = select(Organization)
+    if not include_seeded:
+        stmt = stmt.where(Organization.is_seeded.is_(False))
     if normalized_tier:
         stmt = stmt.where(Organization.subscription_tier == SubscriptionTier(normalized_tier))
     if q and q.strip():
@@ -105,6 +108,7 @@ def list_accounts(
                 "organization_id": org.id,
                 "organization_name": org.name,
                 "subscription_tier": tier_value,
+                "is_seeded": bool(org.is_seeded),
                 "created_at": org.created_at,
                 "members": members.get(org.id, 0),
                 "projects": projects.get(org.id, 0),
@@ -145,10 +149,17 @@ def _summary(db) -> dict:
         value = raw.value if hasattr(raw, "value") else str(raw)
         tiers[value] = tiers.get(value, 0) + count
 
+    # Inventory counts (organizations, users, tier mix) stay platform-wide.
+    # Traction counts (paying tiers, signup velocity) never credit the demo seed.
     def signups_since(days: int) -> int:
         cutoff = now - timedelta(days=days)
         counted = 0
-        for created_at in db.execute(select(User.created_at)).scalars():
+        statement = (
+            select(User.created_at)
+            .join(Organization, Organization.id == User.organization_id)
+            .where(Organization.is_seeded.is_(False))
+        )
+        for created_at in db.execute(statement).scalars():
             moment = created_at if created_at.tzinfo else created_at.replace(tzinfo=UTC)
             if moment >= cutoff:
                 counted += 1
@@ -156,6 +167,10 @@ def _summary(db) -> dict:
 
     return {
         "organizations": db.scalar(select(func.count()).select_from(Organization)) or 0,
+        "seeded_organizations": db.scalar(
+            select(func.count()).select_from(Organization).where(Organization.is_seeded.is_(True))
+        )
+        or 0,
         "users": db.scalar(select(func.count()).select_from(User)) or 0,
         "tiers": tiers,
         "unverified_users": db.scalar(select(func.count()).select_from(User).where(User.email_verified.is_(False)))
@@ -163,5 +178,16 @@ def _summary(db) -> dict:
         "inactive_users": db.scalar(select(func.count()).select_from(User).where(User.is_active.is_(False))) or 0,
         "signups_last_7_days": signups_since(7),
         "signups_last_30_days": signups_since(30),
-        "pro_or_above": sum(tiers.get(value, 0) for value in ("pro", "team", "enterprise")),
+        # A seeded demo tenant is never a paying customer, so it is excluded here.
+        "pro_or_above": db.scalar(
+            select(func.count())
+            .select_from(Organization)
+            .where(
+                Organization.is_seeded.is_(False),
+                Organization.subscription_tier.in_(
+                    [SubscriptionTier.PRO, SubscriptionTier.TEAM, SubscriptionTier.ENTERPRISE]
+                ),
+            )
+        )
+        or 0,
     }

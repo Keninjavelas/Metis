@@ -110,6 +110,8 @@ class Organization(Base):
     subscription_tier: Mapped[SubscriptionTier] = mapped_column(
         SQLEnum(SubscriptionTier), default=SubscriptionTier.STARTER
     )
+    # Set by scripts/seed_guests.py: the ledger must not report a demo tenant as a customer.
+    is_seeded: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")
     # Auth & verification flags
     email_verified: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(UTC))

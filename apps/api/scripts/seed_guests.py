@@ -125,11 +125,17 @@ def seed_guests() -> None:
         for guest in GUESTS:
             org = db.query(Organization).filter(Organization.name == guest["name"]).first()
             if not org:
-                org = Organization(name=guest["name"], subscription_tier=guest["tier"])
+                org = Organization(
+                    name=guest["name"], subscription_tier=guest["tier"], is_seeded=True
+                )
                 db.add(org)
                 db.commit()
                 db.refresh(org)
                 print(f"Created Org: {org.name}")
+            elif not org.is_seeded:
+                org.is_seeded = True
+                db.commit()
+                print(f"Marked seeded Org: {org.name}")
 
             user = db.query(User).filter(User.email == guest["email"]).first()
             if not user:

@@ -17,6 +17,7 @@ import {
   Plug,
   ScrollText,
   ShieldCheck,
+  UserRound,
   Users,
   X,
 } from "lucide-react";
@@ -43,6 +44,7 @@ const TOOL_ITEMS: { label: string; href: string; icon: LucideIcon }[] = [
 ];
 
 const ORG_ITEMS: { label: string; href: string; icon: LucideIcon }[] = [
+  { label: "Account", href: "/settings/account", icon: UserRound },
   { label: "Organization", href: "/organizations", icon: Building2 },
   { label: "Team", href: "/settings/team", icon: Users },
   { label: "Billing", href: "/settings/billing", icon: CreditCard },

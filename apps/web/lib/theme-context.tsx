@@ -86,6 +86,27 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(state));
   }, []);
 
+  // A stored session is a cache, not the truth: older blobs predate
+  // is_platform_admin, and the allowlist can change without the user signing out.
+  useEffect(() => {
+    if (!auth?.access_token) return;
+    let stale = false;
+    fetchClient("/auth/me")
+      .then((fresh: AuthUser) => {
+        if (stale || !fresh?.id) return;
+        setAuth((current) => {
+          if (!current) return current;
+          const next = { ...current, user: fresh };
+          localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(next));
+          return next;
+        });
+      })
+      .catch(() => undefined);
+    return () => {
+      stale = true;
+    };
+  }, [auth?.access_token]);
+
   const logout = useCallback(() => {
     const token = auth?.access_token;
     if (token) {

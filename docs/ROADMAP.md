@@ -12,6 +12,10 @@ All five priorities below shipped on 2026-10-25. TypeScript and ESLint are clean
 
 Metis ships a single dark token set in `apps/web/app/globals.css` (`:root`, `color-scheme: dark`). There is no light theme, no `.dark` override block, no `darkMode` Tailwind config, no theme toggle, and no `dark:` variants in the codebase — deliberately, so the two themes cannot drift apart. New surfaces should use the semantic tokens (`background`, `surface`, `surface-elevated`, `foreground`, `secondary`, `border`, `primary`, `accent`); the cream `foreground` fill stays reserved for small inverted devices (brand mark, primary CTA pill, selected chip). Verified 2026-10-25 across 52 route/viewport combinations at 1440px and 375px with zero console errors, and Accessibility 100 / Best Practices 100 on the login page and an authenticated project workspace at 375px and 768px.
 
+### Platform account ledger
+
+Shipped 2026-10-26. `GET /admin/accounts` lists every organization with the account that created it, its `subscription_tier`, member and project counts, verification state, and signup velocity, so the platform owner can see who joined and what they are on. Cross-account reads (`/admin/accounts`, `/telemetry/dashboard`, `GET /feedback`) are gated on the `PLATFORM_ADMIN_EMAILS` allow-list rather than the organization `ADMIN` role — signing up grants that role inside the creator's own organization, so it can never mean platform-wide access. The ledger page lives at `/admin/analytics` and its sidebar entry only renders when the API flags the session as the platform owner. Verified by 171 backend tests (including 8 for the gate, tier mix, filters, and pagination) and browser checks at 1440px and 375px with zero console errors.
+
 ## Immediate Post-Deployment Priorities
 
 ### 1. Richer Architecture Diagram Visualization

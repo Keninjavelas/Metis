@@ -12,6 +12,7 @@ export interface AuthUser {
   role: string;
   organization_id: string;
   created_at: string;
+  is_platform_admin?: boolean;
 }
 
 interface AuthState {

@@ -8,6 +8,7 @@ from slowapi.errors import RateLimitExceeded
 from slowapi.util import get_remote_address
 
 from app.api.routes import (
+    admin,
     artifacts,
     auth,
     badges,
@@ -149,3 +150,4 @@ app.include_router(sessions.router)
 app.include_router(telemetry.router)
 app.include_router(feedback.router)
 app.include_router(sentinel.router)
+app.include_router(admin.router)

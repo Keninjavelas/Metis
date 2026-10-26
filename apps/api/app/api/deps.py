@@ -8,6 +8,7 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
 
+from app.core.config import settings
 from app.db.session import get_db
 from app.models.entities import Organization, Project, User, UserRole, UserSession, WorkflowRun
 from app.services.auth import decode_access_token
@@ -97,6 +98,22 @@ def require_role(allowed_roles: list[UserRole]):
         return current_user
 
     return role_checker
+
+
+def require_platform_admin(
+    current_user: User = Depends(get_current_user),
+) -> User:
+    """Cross-account reads need an explicit allowlist, not an organization role.
+
+    Signup grants ADMIN inside the creator's own organization, so that role says
+    nothing about platform-wide access.
+    """
+    if current_user.email.strip().lower() not in settings.platform_admin_set:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Requires a platform administrator account.",
+        )
+    return current_user
 
 
 # ------------------ Organization-scoped resources ------------------

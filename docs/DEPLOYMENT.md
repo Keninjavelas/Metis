@@ -32,6 +32,7 @@ then starts Uvicorn.
 | `BACKEND_URL` | Public API origin, used for OAuth callback URLs. |
 | `ALLOWED_ORIGINS` | Comma-separated CORS allow-list; must include `FRONTEND_URL`. |
 | `TRUST_PROXY_HEADERS` | `true` behind Render/Railway so rate limits, lockouts, and audit logs see the client IP. |
+| `PLATFORM_ADMIN_EMAILS` | Comma-separated emails allowed to read every account (the ledger at `/admin/analytics`). Signup only makes you an admin of your own organization, so list the owner's address here. Unset means nobody sees it. |
 
 `render.yaml` sets `TRUST_PROXY_HEADERS=true` and provisions managed Redis. Set
 the `sync: false` values in the Render dashboard before the first deploy.
@@ -41,6 +42,18 @@ was created directly in the Render dashboard rather than from this blueprint, so
 blueprint edits do not propagate to it. Keep its Dockerfile path
 (`infrastructure/docker/api.Dockerfile`), health check (`/ready`), and
 environment variables in sync manually.
+
+### Platform account ledger
+
+`GET /admin/accounts` (plus `/telemetry/dashboard` and `GET /feedback`) return
+every organization, its creator, and its `subscription_tier`. They are gated on
+`PLATFORM_ADMIN_EMAILS`, never on the organization `ADMIN` role, because any
+visitor who signs up becomes an admin of their own organization.
+
+Settings are read when the process starts, so changing the allow-list needs a
+Render redeploy. The frontend shows the "Account ledger" nav entry from the
+`is_platform_admin` flag in the login payload, so the owner has to sign out and
+back in once after the deploy for it to appear.
 
 ### Database (Neon)
 

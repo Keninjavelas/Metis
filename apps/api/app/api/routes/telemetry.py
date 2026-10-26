@@ -1,13 +1,13 @@
 import json
 from typing import Any
 
-from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
+from fastapi import APIRouter, BackgroundTasks, Depends
 from pydantic import BaseModel
 from sqlalchemy import func, select
 
-from app.api.deps import get_current_user, get_optional_current_user
+from app.api.deps import get_optional_current_user, require_platform_admin
 from app.db.session import get_db
-from app.models.entities import TelemetryEvent, User, UserRole
+from app.models.entities import TelemetryEvent, User
 
 router = APIRouter(prefix="/telemetry", tags=["telemetry"])
 
@@ -34,33 +34,27 @@ def record_event(
 
 @router.get("/dashboard")
 def get_analytics_dashboard(
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_platform_admin),
     db=Depends(get_db)
 ):
-    if current_user.role != UserRole.ADMIN:
-        raise HTTPException(status_code=403, detail="Admin access required.")
-
-    org_id = current_user.organization_id
-    # Aggregate data scoped to the caller's organization.
+    # Platform-wide: an organization admin sees their own org through the
+    # workspace, this dashboard shows every organization.
     total_signups = db.scalar(
         select(func.count(TelemetryEvent.id)).where(
             TelemetryEvent.event_name == "signup",
-            TelemetryEvent.organization_id == org_id,
         )
     )
     total_demos = db.scalar(
         select(func.count(TelemetryEvent.id)).where(
             TelemetryEvent.event_name == "demo_launch",
-            TelemetryEvent.organization_id == org_id,
         )
     )
     total_workflows = db.scalar(
         select(func.count(TelemetryEvent.id)).where(
             TelemetryEvent.event_name == "workflow_run",
-            TelemetryEvent.organization_id == org_id,
         )
     )
-    
+
     return {
         "metrics": {
             "signups": total_signups or 0,

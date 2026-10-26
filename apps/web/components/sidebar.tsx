@@ -15,6 +15,7 @@ import {
   LayoutDashboard,
   LogOut,
   Plug,
+  ScrollText,
   ShieldCheck,
   Users,
   X,
@@ -45,6 +46,10 @@ const ORG_ITEMS: { label: string; href: string; icon: LucideIcon }[] = [
   { label: "Organization", href: "/organizations", icon: Building2 },
   { label: "Team", href: "/settings/team", icon: Users },
   { label: "Billing", href: "/settings/billing", icon: CreditCard },
+];
+
+const PLATFORM_ITEMS: { label: string; href: string; icon: LucideIcon }[] = [
+  { label: "Account ledger", href: "/admin/analytics", icon: ScrollText },
 ];
 
 function Brand({ onNavigate }: { onNavigate?: () => void }) {
@@ -173,6 +178,7 @@ function UserInfo() {
 export function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
   const pathname = usePathname();
   const [isToolsOpen, setIsToolsOpen] = useState(pathname !== "/" && pathname !== "/projects");
+  const { user } = useTheme();
 
   const { data: projects = [] } = useQuery({
     queryKey: ["projects"],
@@ -218,6 +224,21 @@ export function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
               onNavigate={onNavigate}
             />
           ))}
+          {user?.is_platform_admin ? (
+            <>
+              <p className="px-3 pb-1 pt-3 text-[9px] font-semibold uppercase tracking-[0.14em] text-secondary/50">
+                Platform
+              </p>
+              {PLATFORM_ITEMS.map((item) => (
+                <NavItem
+                  key={item.label}
+                  {...item}
+                  active={isActive(item.href)}
+                  onNavigate={onNavigate}
+                />
+              ))}
+            </>
+          ) : null}
         </div>
       </nav>
 

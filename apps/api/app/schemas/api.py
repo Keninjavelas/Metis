@@ -3,6 +3,8 @@ from enum import Enum
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from app.core.config import settings
+
 
 class SubscriptionTier(str, Enum):
     STARTER = "starter"
@@ -27,6 +29,14 @@ class UserRead(BaseModel):
     role: UserRole
     organization_id: str
     created_at: datetime
+    is_platform_admin: bool = False
+
+    @model_validator(mode="after")
+    def resolve_platform_admin(self) -> "UserRead":
+        # An organization ADMIN role is earned by signing up; platform ownership
+        # is only ever granted by the allowlist.
+        self.is_platform_admin = self.email.strip().lower() in settings.platform_admin_set
+        return self
 
 
 class OrganizationRead(BaseModel):

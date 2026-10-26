@@ -4,6 +4,7 @@ from uuid import uuid4
 from fastapi.testclient import TestClient
 
 from app.api.deps import get_current_user
+from app.core.config import settings
 from app.db.session import get_db
 from app.main import app
 from app.models.entities import (
@@ -129,7 +130,8 @@ def test_ws_ticket_cannot_be_used_as_access_token(db):
     app.dependency_overrides.clear()
 
 
-def test_feedback_list_is_org_scoped(db):
+def test_feedback_list_is_platform_wide_and_allowlist_only(db, monkeypatch):
+    owner = _seed_user(db)
     admin_a = _seed_user(db)
     admin_b = _seed_user(db)
     reporter_a = _seed_user(db, role=UserRole.VIEWER, org=db.get(Organization, admin_a.organization_id))
@@ -139,15 +141,19 @@ def test_feedback_list_is_org_scoped(db):
     db.add(UserFeedback(user_id=None, type="general", description="anonymous feedback"))
     db.commit()
 
+    # An ADMIN of one organization is not an administrator of the platform.
     client = _client(db, admin_a)
-    response = client.get("/feedback")
-    assert response.status_code == 200
-    descriptions = [item["description"] for item in response.json()]
-    assert descriptions == ["org A feedback"]
+    assert client.get("/feedback").status_code == 403
+    app.dependency_overrides.clear()
+
+    monkeypatch.setattr(settings, "platform_admin_emails", [owner.email])
+    descriptions = [item["description"] for item in _client(db, owner).get("/feedback").json()]
+    assert set(descriptions) == {"org A feedback", "org B feedback", "anonymous feedback"}
     app.dependency_overrides.clear()
 
 
-def test_telemetry_dashboard_is_org_scoped_and_admin_only(db):
+def test_telemetry_dashboard_is_platform_wide_and_allowlist_only(db, monkeypatch):
+    owner = _seed_user(db)
     admin_a = _seed_user(db)
     admin_b = _seed_user(db)
     viewer = _seed_user(db, role=UserRole.VIEWER, org=db.get(Organization, admin_a.organization_id))
@@ -162,11 +168,14 @@ def test_telemetry_dashboard_is_org_scoped_and_admin_only(db):
     db.commit()
 
     client = _client(db, admin_a)
-    response = client.get("/telemetry/dashboard")
-    assert response.status_code == 200
-    assert response.json()["metrics"]["workflow_runs"] == 2
+    assert client.get("/telemetry/dashboard").status_code == 403
     app.dependency_overrides.clear()
 
     client = _client(db, viewer)
     assert client.get("/telemetry/dashboard").status_code == 403
+    app.dependency_overrides.clear()
+
+    monkeypatch.setattr(settings, "platform_admin_emails", [owner.email])
+    metrics = _client(db, owner).get("/telemetry/dashboard").json()["metrics"]
+    assert metrics["workflow_runs"] == 4
     app.dependency_overrides.clear()

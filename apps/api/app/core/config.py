@@ -90,6 +90,11 @@ class Settings(BaseSettings):
     max_failed_login_attempts: int = 5
     account_lockout_minutes: int = 15
 
+    # ---- Platform ownership ----
+    # Signup makes every creator an ADMIN of their own organization, so the org
+    # role can never gate cross-account reads. Only these emails may.
+    platform_admin_emails: Annotated[list[str], NoDecode] = Field(default_factory=list)
+
     # ---- Transactional email (verification / password reset) ----
     smtp_host: str | None = None
     smtp_port: int = 587
@@ -165,11 +170,16 @@ class Settings(BaseSettings):
         "allowed_origins",
         "allowed_upload_extensions",
         "jira_allowed_hosts",
+        "platform_admin_emails",
         mode="before",
     )
     @classmethod
     def split_list_values(cls, value: str | list[str]) -> list[str]:
         return _parse_list(value)
+
+    @property
+    def platform_admin_set(self) -> set[str]:
+        return {email.strip().lower() for email in self.platform_admin_emails if email.strip()}
 
 
 settings = Settings()

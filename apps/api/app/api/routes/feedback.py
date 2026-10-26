@@ -3,9 +3,9 @@ from fastapi import APIRouter, Depends
 from pydantic import BaseModel
 from sqlalchemy import select
 
-from app.api.deps import get_current_user, get_optional_current_user
+from app.api.deps import get_optional_current_user, require_platform_admin
 from app.db.session import get_db
-from app.models.entities import User, UserFeedback, UserRole
+from app.models.entities import User, UserFeedback
 
 router = APIRouter(prefix="/feedback", tags=["feedback"])
 
@@ -37,16 +37,11 @@ def submit_feedback(
 
 @router.get("", response_model=list[FeedbackResponse])
 def list_feedback(
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_platform_admin),
     db=Depends(get_db)
 ):
-    if current_user.role != UserRole.ADMIN:
-        return []
-
     results = db.scalars(
         select(UserFeedback)
-        .join(User, UserFeedback.user_id == User.id)
-        .where(User.organization_id == current_user.organization_id)
         .order_by(UserFeedback.created_at.desc())
     ).all()
     return results

@@ -45,15 +45,16 @@ environment variables in sync manually.
 
 ### Platform account ledger
 
-`GET /admin/accounts` (plus `/telemetry/dashboard` and `GET /feedback`) return
+`GET /admin/accounts` (plus `GET /feedback`) return
 every organization, its creator, and its `subscription_tier`. They are gated on
 `PLATFORM_ADMIN_EMAILS`, never on the organization `ADMIN` role, because any
 visitor who signs up becomes an admin of their own organization.
 
 Settings are read when the process starts, so changing the allow-list needs a
-Render redeploy. The frontend shows the "Account ledger" nav entry from the
-`is_platform_admin` flag in the login payload, so the owner has to sign out and
-back in once after the deploy for it to appear.
+Render redeploy. The frontend reads the ledger's counts from `/admin/accounts`
+and shows the "Account ledger" nav entry from the `is_platform_admin` flag, which
+`/auth/me` refreshes on every page load, so an already-signed-in owner sees the
+entry as soon as the deploy finishes.
 
 ### Database (Neon)
 

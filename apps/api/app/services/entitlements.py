@@ -9,10 +9,12 @@ from __future__ import annotations
 
 from datetime import UTC, datetime
 
-from fastapi import HTTPException, status
+from fastapi import Depends, HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.api.deps import get_current_user
+from app.db.session import get_db
 from app.models.entities import (
     TIER_LIMITS,
     Organization,
@@ -413,5 +415,49 @@ def check_project_limit(db_or_org, org_or_count=None) -> None:
         raise EntitlementError(
             "projects", max_projects, current_project_count, org.subscription_tier
         )
+
+
+def check_monte_carlo_limit(db: Session, org: Organization) -> None:
+    limit = int(_limits_for(org).get("max_monte_carlo_runs_per_month", 10))
+    current = int(get_current_usage(db, org.id, "monte_carlo_runs"))
+    if limit > 0 and current >= limit:
+        raise EntitlementError("monte_carlo_runs", limit, current, org.subscription_tier)
+
+
+def check_guardian_scan_limit(db: Session, org: Organization) -> None:
+    limit = int(_limits_for(org).get("max_guardian_scans_per_month", 2))
+    current = int(get_current_usage(db, org.id, "guardian_scans"))
+    if limit > 0 and current >= limit:
+        raise EntitlementError("guardian_scans", limit, current, org.subscription_tier)
+
+
+def require_monte_carlo_quota(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> Organization:
+    org = db.get(Organization, current_user.organization_id)
+    if org is not None:
+        check_monte_carlo_limit(db, org)
+    return org
+
+
+def require_guardian_scan_quota(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> Organization:
+    org = db.get(Organization, current_user.organization_id)
+    if org is not None:
+        check_guardian_scan_limit(db, org)
+    return org
+
+
+def require_seat_quota(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> Organization:
+    org = db.get(Organization, current_user.organization_id)
+    if org is not None:
+        check_user_limit(db, org)
+    return org
 
 

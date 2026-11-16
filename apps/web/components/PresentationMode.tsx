@@ -1,51 +1,162 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { DollarSign, Pause, Play, X, Zap } from "lucide-react";
+import { DollarSign, Loader2, Pause, Play, X, Zap } from "lucide-react";
 
-import { ArchitectureCanvas } from "@/components/ArchitectureCanvas";
+import { ArchitectureCanvas, type CanvasEdge, type CanvasNode } from "@/components/ArchitectureCanvas";
+import { ArchitectureCanvasLoader } from "@/components/ArchitectureCanvasLoader";
+import { getOutput } from "@/components/workspace-primitives";
+import { listProjects, type Project } from "@/lib/api/projects";
+import { getWorkflowRun, type WorkflowRun } from "@/lib/api/workflows";
+import type { ProjectRead, WorkflowRunRead } from "@/lib/types";
 
 export interface PresentationModeProps {
   isOpen: boolean;
   onClose: () => void;
-  projectName?: string;
-  metisScore?: number;
-  costMonthly?: number;
+  project?: Project | ProjectRead | null;
+  run?: WorkflowRun | WorkflowRunRead | null;
+}
+
+function deriveCanvasFromOutput(arch: any): { nodes: CanvasNode[]; edges: CanvasEdge[] } {
+  if (!arch || typeof arch !== "object") {
+    return { nodes: [], edges: [] };
+  }
+  const apis = Array.isArray(arch.apis) ? arch.apis : [];
+  const services = Array.isArray(arch.services) ? arch.services : [];
+  const datastores = Array.isArray(arch.datastores) ? arch.datastores : [];
+
+  const nodes: CanvasNode[] = [
+    ...apis.map((api: any, index: number) => ({
+      id: `api-${index}`,
+      label: typeof api === "string" ? api : api.name || `API ${index + 1}`,
+      type: "API",
+      kind: "api" as const,
+      description: typeof api === "string" ? "" : api.description || "",
+      isApi: true,
+    })),
+    ...services.map((svc: any, index: number) => ({
+      id: `svc-${index}`,
+      label: typeof svc === "string" ? svc : svc.name || `Service ${index + 1}`,
+      type: "Service",
+      kind: "service" as const,
+      description: typeof svc === "string" ? "" : svc.responsibility || "",
+    })),
+    ...datastores.map((db: any, index: number) => ({
+      id: `db-${index}`,
+      label: typeof db === "string" ? db : db.name || `Datastore ${index + 1}`,
+      type: "Datastore",
+      kind: "data" as const,
+      description: typeof db === "string" ? "" : db.purpose || "",
+      isDatabase: true,
+    })),
+  ];
+
+  const edges: CanvasEdge[] = [];
+  if (apis.length > 0 && services.length > 0) {
+    edges.push({ id: "e-api-svc", source: "api-0", target: "svc-0", label: "routes" });
+  }
+  if (services.length > 0 && datastores.length > 0) {
+    edges.push({ id: "e-svc-db", source: "svc-0", target: "db-0", label: "persists" });
+  }
+  return { nodes, edges };
 }
 
 export function PresentationMode({
   isOpen,
   onClose,
-  projectName = "FinTech E-Commerce Infrastructure",
-  metisScore = 94,
-  costMonthly = 47.5,
+  project: propProject = null,
+  run: propRun = null,
 }: PresentationModeProps) {
   const [isPlaying, setIsPlaying] = useState(true);
   const [activeStep, setActiveStep] = useState(0);
+  const [loadedProject, setLoadedProject] = useState<Project | ProjectRead | null>(propProject);
+  const [loadedRun, setLoadedRun] = useState<WorkflowRun | WorkflowRunRead | null>(propRun);
+  const [isLoading, setIsLoading] = useState(false);
 
-  const architectureData = useMemo(
-    () => ({
-      nodes: [
-        { id: "gateway", label: "API Gateway", type: "Gateway", description: "Secure ingress for payment traffic", isApi: true },
-        { id: "payments", label: "Payment Service", type: "Service", description: "Authorization and orchestration", isApi: true },
-        { id: "fraud", label: "Fraud Service", type: "Security", description: "Real-time risk scoring", isSecurity: true },
-        { id: "ledger", label: "Aurora Ledger", type: "Database", description: "Transactional ledger store", isDatabase: true },
-      ],
-      edges: [
-        { source: "gateway", target: "payments", label: "HTTPS" },
-        { source: "payments", target: "fraud", label: "risk check" },
-        { source: "payments", target: "ledger", label: "writes" },
-      ],
-    }),
-    []
-  );
+  useEffect(() => {
+    setLoadedProject(propProject);
+  }, [propProject]);
 
-  const presentationLogs = [
-    "Architect Lead: proposed an event-driven payments core for resilience and demo speed.",
-    "Security Lead: approved PCI isolation boundaries and zero-trust ingress controls.",
-    "FinOps Lead: projected a lightweight starting cost with room to scale under load.",
-    "Delivery Lead: converted the design into implementation-ready milestones for judges.",
-  ];
+  useEffect(() => {
+    setLoadedRun(propRun);
+  }, [propRun]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    let cancelled = false;
+
+    async function resolveLatestData() {
+      if (propRun && propProject) return;
+      setIsLoading(true);
+      try {
+        let targetProject = propProject;
+        if (!targetProject) {
+          const allProjects = await listProjects();
+          targetProject =
+            allProjects.find((p) => (p.workflow_runs || []).some((r: any) => r.status === "completed")) ||
+            allProjects[0] ||
+            null;
+          if (!cancelled) setLoadedProject(targetProject);
+        }
+
+        const targetRunId = propRun?.id || targetProject?.workflow_runs?.[0]?.id;
+        if (targetRunId && !propRun) {
+          const fullRun = await getWorkflowRun(targetRunId);
+          if (!cancelled) setLoadedRun(fullRun);
+        }
+      } catch {
+        // Keep available state if API fetch fails
+      } finally {
+        if (!cancelled) setIsLoading(false);
+      }
+    }
+
+    void resolveLatestData();
+    return () => {
+      cancelled = true;
+    };
+  }, [isOpen, propProject, propRun]);
+
+  const activeRun = (loadedRun || propRun) as WorkflowRun | undefined;
+  const activeProject = loadedProject || propProject;
+
+  const architectureOutput = useMemo(() => getOutput(activeRun, "architecture"), [activeRun]);
+  const boardroomOutput = useMemo(() => getOutput(activeRun, "boardroom_debate"), [activeRun]);
+  const costOutput = useMemo(() => getOutput(activeRun, "cost_modeling"), [activeRun]);
+  const remediationOutput = useMemo(() => getOutput(activeRun, "terraform_remediation"), [activeRun]);
+
+  const archArtifact = activeRun?.artifacts?.find((a) => a.file_name === "architecture.json");
+  const fallbackCanvas = useMemo(() => deriveCanvasFromOutput(architectureOutput), [architectureOutput]);
+
+  const metisScore = activeRun?.health_score ?? null;
+  const costMonthly = activeRun?.estimated_monthly_cost ?? costOutput?.estimates?.[0]?.monthly_total ?? null;
+  const monteCarlo = activeRun?.cost_breakdown?.monte_carlo ?? costOutput?.monte_carlo ?? null;
+
+  const presentationLogs = useMemo(() => {
+    const items: string[] = [];
+    if (boardroomOutput && typeof boardroomOutput === "object") {
+      const responses = boardroomOutput.responses || {};
+      if (responses.architect) items.push(`Architect: ${responses.architect}`);
+      if (responses.security) items.push(`Security Lead: ${responses.security}`);
+      if (responses.finops) items.push(`FinOps Lead: ${responses.finops}`);
+      if (boardroomOutput.chairperson_synthesis) {
+        items.push(`Chairperson Synthesis: ${boardroomOutput.chairperson_synthesis}`);
+      }
+    }
+    if (remediationOutput && typeof remediationOutput === "object") {
+      items.push(
+        `Self-Healing Terraform (${remediationOutput.validation_mode || "verified"}): ${
+          remediationOutput.valid ? "Valid" : "Needs review"
+        } after ${remediationOutput.iterations ?? 1} pass(es).`
+      );
+    }
+    if (activeRun?.summary) {
+      items.push(activeRun.summary);
+    }
+    return items.length > 0
+      ? items
+      : ["Run the architecture workflow on a project to populate live boardroom critiques and topology metrics."];
+  }, [boardroomOutput, remediationOutput, activeRun?.summary]);
 
   useEffect(() => {
     if (!isOpen || !isPlaying) return;
@@ -62,20 +173,34 @@ export function PresentationMode({
           <span className="rounded-full border border-[#ff5e46]/40 bg-[#ff5e46]/10 px-3 py-1 font-mono text-[10px] uppercase tracking-[0.14em] text-[#ff8a76]">
             Presentation mode
           </span>
-          <h2 className="font-display text-2xl leading-none tracking-[-0.02em]">{projectName}</h2>
+          <h2 className="font-display text-2xl leading-none tracking-[-0.02em]">
+            {activeProject?.name || "Architecture Workspace"}
+          </h2>
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3">
           <div className="flex items-center gap-2 rounded-full border border-white/10 px-3.5 py-1.5 text-xs text-[#9b9284]">
             <Zap className="h-3.5 w-3.5 text-[#ff8a76]" />
             <span>
-              Score <strong className="text-[#ff8a76]">{metisScore}/100</strong>
+              Score{" "}
+              <strong className="text-[#ff8a76]">
+                {metisScore != null ? `${metisScore}/100` : "Pending"}
+              </strong>
             </span>
           </div>
           <div className="flex items-center gap-2 rounded-full border border-white/10 px-3.5 py-1.5 text-xs text-[#9b9284]">
             <DollarSign className="h-3.5 w-3.5 text-[#8fb8a6]" />
             <span>
-              Cost <strong className="text-[#8fb8a6]">${costMonthly.toFixed(0)}/mo</strong>
+              Cost{" "}
+              <strong className="text-[#8fb8a6]">
+                {costMonthly != null ? `$${Math.round(costMonthly).toLocaleString()}/mo` : "—"}
+              </strong>
+              {monteCarlo?.p50_estimated_usd != null && monteCarlo?.p90_worst_case_usd != null ? (
+                <span className="ml-1.5 text-[11px] text-[#9b9284]">
+                  (P50 ${Math.round(monteCarlo.p50_estimated_usd).toLocaleString()} · P90 $
+                  {Math.round(monteCarlo.p90_worst_case_usd).toLocaleString()})
+                </span>
+              ) : null}
             </span>
           </div>
           <button
@@ -91,7 +216,27 @@ export function PresentationMode({
 
       <main className="flex-1 p-4 lg:p-6">
         <div className="h-full overflow-hidden rounded-2xl border border-white/10 bg-[#12100e]">
-          <ArchitectureCanvas architectureData={architectureData} readOnly />
+          {isLoading ? (
+            <div className="flex h-full items-center justify-center gap-3 text-sm text-[#9b9284]">
+              <Loader2 className="h-5 w-5 animate-spin text-[#ff8a76]" />
+              Loading live architecture topology…
+            </div>
+          ) : archArtifact && activeProject?.id ? (
+            <ArchitectureCanvasLoader
+              artifactId={archArtifact.id}
+              projectId={activeProject.id}
+              readOnly
+            />
+          ) : fallbackCanvas.nodes.length > 0 ? (
+            <ArchitectureCanvas architectureData={fallbackCanvas} readOnly />
+          ) : (
+            <div className="flex h-full flex-col items-center justify-center gap-2 px-6 text-center">
+              <p className="font-display text-2xl text-[#ece5da]">No completed architecture run yet</p>
+              <p className="max-w-md text-sm text-[#9b9284]">
+                Create a project or run the Metis pipeline to present its live service graph, cost distribution, and Chairperson decisions.
+              </p>
+            </div>
+          )}
         </div>
       </main>
 
@@ -105,7 +250,7 @@ export function PresentationMode({
             {isPlaying ? <Pause className="h-5 w-5" /> : <Play className="ml-0.5 h-5 w-5" />}
           </button>
           <span className="text-xs text-[#9b9284]">
-            {isPlaying ? "Replaying presentation highlights" : "Replay paused"}
+            {isPlaying ? "Replaying live boardroom highlights" : "Replay paused"}
           </span>
         </div>
 

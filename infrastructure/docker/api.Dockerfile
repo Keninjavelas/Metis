@@ -5,9 +5,17 @@ WORKDIR /app
 ENV PYTHONDONTWRITEBYTECODE=1
 ENV PYTHONUNBUFFERED=1
 
+ARG TERRAFORM_VERSION=1.9.8
+ARG TARGETARCH
+
 COPY apps/api/requirements.txt /tmp/requirements.txt
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends postgresql-client \
+    && apt-get install -y --no-install-recommends postgresql-client curl unzip ca-certificates \
+    && ARCH="${TARGETARCH:-amd64}" \
+    && curl -fsSL "https://releases.hashicorp.com/terraform/${TERRAFORM_VERSION}/terraform_${TERRAFORM_VERSION}_linux_${ARCH}.zip" -o /tmp/terraform.zip \
+    && unzip -o /tmp/terraform.zip -d /usr/local/bin \
+    && chmod +x /usr/local/bin/terraform \
+    && rm -f /tmp/terraform.zip \
     && rm -rf /var/lib/apt/lists/*
 # Optional build-only secret for networks that TLS-intercept package downloads.
 # It is mounted for this step only and never written into an image layer.

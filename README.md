@@ -9,7 +9,7 @@
 [![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-blue.svg)](https://www.python.org/downloads/)
 [![Next.js 15](https://img.shields.io/badge/Next.js-15-black.svg)](https://nextjs.org/)
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.100%2B-009688.svg)](https://fastapi.tiangolo.com/)
-[![Tests](https://img.shields.io/badge/backend%20tests-177%20passed-brightgreen.svg)](docs/launch-checklist.md#verified-locally)
+[![Tests](https://img.shields.io/badge/backend%20tests-192%20passed-brightgreen.svg)](GATE_REPORT.md)
 [![Docker](https://img.shields.io/badge/Docker-Ready-2496ed.svg)](docker-compose.yml)
 
 </div>
@@ -39,17 +39,17 @@ Metis combines high-impact visual spectacle with deep, enterprise-grade validati
 | Feature | Explanation | Value Proposition |
 | :--- | :--- | :--- |
 | **📟 Live Streaming Terminal** | Streams multi-agent orchestrator reasoning token-by-token via Server-Sent Events. | Provides 100% auditability into why every component was chosen. |
-| **🏛️ Virtual Boardroom Debate** | Dedicated AI personas (Architect, Security, FinOps) debate choices in real time. | Balances cost, security, and scalability before code generation. |
-| **🎨 Interactive Canvas** | Renders dynamic React Flow architecture diagrams with cost and risk overlays. | Transforms abstract code into intuitive, clickable system blueprints. |
-| **🎙️ Voice-to-Architecture** | Web Speech API integration translates spoken commands into canvas modifications. | Enables hands-free architecture editing and cost queries during design reviews. |
+| **🏛️ Virtual Boardroom Debate** | Dedicated AI personas (Architect, Security, FinOps) critique the requirements and Chairperson synthesis persists constraints into `architecture`, `adrs`, and `delivery`. | Balances cost, security, and scalability with causal constraint lineage before code generation. |
+| **🎨 Interactive Canvas** | Bidirectional React Flow topology editor with node add/remove, WebSocket mutation sync, cost/risk overlays, and live backend recalculation + Terraform validation. | Turns abstract code into a collaborative, verifiable system blueprint. |
+| **🩹 Live Tool-Use Audit Trail** | Persists iterative `terraform validate -json` diagnostics, HCL patches, unified diffs, and Chairperson constraints per `WorkflowRun`. | Gives teams an auditable record of autonomous tool execution and remediation passes. |
 | **👥 Live Collab Mode** | Real-time WebSocket synchronization with collaborator presence and avatars. | Allows multi-user Figma-style editing of live architecture graphs. |
 
 ### 🛡️ The Enterprise Core
 | Feature | Explanation | Value Proposition |
 | :--- | :--- | :--- |
 | **🧮 Constraint Engine** | Dynamically selects patterns based on strict technical, business, and regulatory rules. | Eliminates LLM hallucinations through deterministic rule satisfaction. |
-| **🩹 Self-Healing Terraform** | Automated remediation agent dry-runs and fixes syntax and policy errors. | Guarantees syntactically valid, deployable HCL code on first pass. |
-| **📊 Monte Carlo Costing** | Simulates 10,000 traffic scenario iterations to calculate true monthly cost variance. | Prevents unexpected cloud bill surprises under peak traffic spikes. |
+| **🩹 Self-Healing Terraform** | Runs a 3-iteration `validate -> diagnose -> patch -> re-validate` loop across **AWS, Azure, and GCP** backed by `terraform validate -json` and deterministic/LLM autofixers. | Produces syntactically valid, policy-hardened multi-cloud HCL before artifact bundling. |
+| **📊 Monte Carlo Costing** | Simulates 10,000 traffic and egress scenarios weighted by cloud SKU unit pricing (`aws`, `azure`, `gcp`) across elastic compute vs. base storage (`p50`, `p90`, `p99`). | Prevents unexpected cloud bill surprises under peak traffic spikes. |
 | **🛡️ Guardian Drift Detection** | Headless orchestrator continuously scans cloud baselines against git topology. | Detects unapproved manual cloud modifications and opens remediation PRs. |
 | **🔒 Sentinel VPC Deployment** | Operates air-gapped within private VPCs with optional local Ollama LLM execution. | Ensures enterprise data and security specs never leave your network boundary. |
 
@@ -78,7 +78,7 @@ Metis is architected on four foundational pillars designed to govern the full li
 
 ```mermaid
 flowchart TD
-    User([User Brief / CLI / Voice]) --> Core[Metis Orchestration Core]
+    User([User Brief / CLI / UI]) --> Core[Metis Orchestration Core]
     
     subgraph Pillar1 [Pillar 1: Validation Engine]
         NS[Network Topology Simulator]
@@ -103,7 +103,7 @@ flowchart TD
 
     subgraph Pillar4 [Pillar 4: Interactive UX]
         WSC[WebSocket Live Collab Hub]
-        V2A[Voice-to-Architecture]
+        PMD[Live Presentation Mode]
         GDE[Metis Guide RAG Chat]
         SLK[Slack Approval Webhooks]
     end
@@ -120,7 +120,7 @@ flowchart TD
 - **Pillar 1: Validation** — Ensures network topology soundness, simulates 10,000 cost scenarios, scores security against PCI-DSS/SOC2/PSD2, and dry-runs HCL code.
 - **Pillar 2: Integration** — Maintains unified state lineage, correlates cloud incidents, and generates reverse PRs for drift remediation.
 - **Pillar 3: Portability** — Enables local CLI execution (`metis build`), VS Code extension integration, automated rollback scripts, and offline air-gapped LLM routing.
-- **Pillar 4: UX** — Features live WebSocket multi-user editing, voice controls, interactive guide chat with clickable citations, and Slack approval workflows.
+- **Pillar 4: UX** — Features live WebSocket multi-user editing, live project presentation mode, interactive guide chat with clickable citations, and Slack approval workflows.
 
 ---
 
@@ -205,20 +205,16 @@ Metis is engineered from the ground up for security-conscious enterprise environ
 
 Metis is committed to open-source software. The core deterministic engine is free forever.
 
-| Tier | Price | Highlights |
+| Tier | Price (USD / EUR / INR) | Highlights |
 | :--- | :--- | :--- |
-| **Free (Community)** | **₹0 / month** | 10 Monte Carlo runs, manual Guardian drift check, local CLI, 1 seat. |
-| **Pro** | **₹665 / month** | Unlimited Monte Carlo, Daily Guardian, BYOK LLMs, 5 team seats. |
-| **Team** | **₹2,375 / month** | Realtime Hourly Guardian, Slack approval webhooks, 15 team seats. |
+| **Free (Community)** | **\$0 / €0 / ₹0** | 10 Monte Carlo runs, 5 manual Guardian scans, local CLI, 1 seat. |
+| **Pro** | **\$9 / €8 / ₹665 / mo** | 100 Monte Carlo runs, Daily Guardian, BYOK LLMs, 5 team seats. |
+| **Team** | **\$29 / €27 / ₹2,375 / mo** | Unlimited Monte Carlo & Hourly Guardian, Slack approval webhooks, 15 team seats. |
 | **Enterprise** | **Custom** | Sentinel VPC Agent, SSO / SAML, continuous Guardian, custom SLA, unlimited seats. |
 
-> *"Stop paying for AI tokens. Pay for intelligence that prevents cloud disasters. From **₹665/month**, with no hidden usage fees."*
+> *"Stop paying for AI tokens. Pay for intelligence that prevents cloud disasters. From **\$9 / €8 / ₹665 per month**, with no hidden usage fees."*
 
 Learn more on the `/pricing` page in the web dashboard.
-
-> Checkout currently runs against a Lemon Squeezy store that is still in **test
-> mode and not yet activated**, so these prices are published but not yet
-> chargeable. See [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md#billing-lemon-squeezy).
 
 ---
 
@@ -228,9 +224,8 @@ We welcome contributions from solution architects, DevOps engineers, and AI deve
 
 - 📖 **Documentation**: Explore `docs/architecture/overview.md` and `docs/pattern_library.md`.
 - 🛠️ **Contributing Guide**: Read [`CONTRIBUTING.md`](CONTRIBUTING.md) for environment setup and code guidelines.
-- 🧪 **Gate Suite**: [`GATE_REPORT.md`](GATE_REPORT.md) is a snapshot from 2026-06-08 and reports a *partial* pass. For the current state, run `pytest tests` in `apps/api` — `177 passed` as of 2026-10-26.
+- 🧪 **Gate Suite & Verification**: See [`GATE_REPORT.md`](GATE_REPORT.md) for the current verification matrix (`192 passed` in `apps/api`) and [`packages/schemas/`](packages/schemas) for canonical JSON contracts.
 - 🎭 **End-to-End Suite**: Run `npm run test:e2e` to exercise auth, demo login, hackathon replay, deploy simulation, and every top-level route in a real browser.
-- 📋 **What's Left**: See [`docs/launch-checklist.md`](docs/launch-checklist.md#open-items) for outstanding items, most of which are account or store-owner actions (payment-store activation, CI runners, marketplace publishing).
 - ⭐ **Support the Project**: Star us on GitHub to support open-source AI engineering infrastructure!
 
 ---

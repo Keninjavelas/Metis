@@ -2,6 +2,7 @@ import asyncio
 import json
 import time
 from datetime import UTC, datetime
+from typing import Any
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
@@ -12,6 +13,7 @@ from app.schemas.domain import (
     AlternativesOutput,
     ArchitectureOutput,
     ArchitectureReviewOutput,
+    BoardroomDebateOutput,
     ComplianceOutput,
     CostModelingOutput,
     DeliveryPlanOutput,
@@ -21,10 +23,17 @@ from app.schemas.domain import (
     ThreatModelOutput,
 )
 from app.services.artifacts import ArtifactService, build_payload
-from app.services.llm import generate_or_fallback
+from app.services.baseline_service import BaselineService
+from app.services.cloud_pricing_catalog import build_prompt_pricing_reference, estimate_architecture_cost
+from app.services.llm import generate_or_fallback, stream_completion
 from app.services.monte_carlo_cost import MonteCarloCostSimulator
 from app.services.network_simulator import NetworkTopologySimulator
+from app.services.pattern_engine import engine as pattern_engine
+from app.services.personas import AGENT_PERSONAS
 from app.services.streaming_orchestrator import summarize_stage
+from app.services.terraform_generator import detect_cloud_provider
+from app.services.terraform_generator import generator as terraform_generator
+from app.services.terraform_remediation import remediation_engine
 
 PROMPT_VERSION = "1.0.0"
 PATTERN_LIBRARY_VERSION = "1.0.0"
@@ -35,6 +44,119 @@ COST_RATES = {
     "gemini": {"input": 0.075 / 1_000_000, "output": 0.30 / 1_000_000},
     "anthropic": {"input": 3.00 / 1_000_000, "output": 15.00 / 1_000_000},
 }
+
+
+def _extract_base_monthly_cost(cost_model: CostModelingOutput) -> float:
+    """Extract positive monthly base cost from CostModelingOutput, falling back to component sum."""
+    if cost_model.estimates:
+        primary = float(cost_model.estimates[0].monthly_total or 0.0)
+        if primary > 0:
+            return primary
+        component_sum = sum(
+            float(est.breakdown.compute)
+            + float(est.breakdown.storage)
+            + float(est.breakdown.networking)
+            + float(est.breakdown.managed_services)
+            for est in cost_model.estimates
+        )
+        if component_sum > 0:
+            return component_sum
+    return 150.0
+
+
+def _extract_boardroom_constraints(synthesis_text: str, debate_responses: dict[str, str]) -> list[str]:
+    candidates = [part.strip() for part in synthesis_text.replace("\n", " ").split(".") if part.strip()]
+    if not candidates:
+        candidates = [resp.strip() for resp in debate_responses.values() if resp.strip()]
+    return candidates[:5]
+
+
+async def _run_boardroom_debate(
+    *,
+    db: Session,
+    project: Project,
+    organization_id: str | None,
+    api_key: str | None,
+    provider_name: str | None,
+    architecture_context: dict,
+    stream_queue: asyncio.Queue | None,
+) -> tuple[BoardroomDebateOutput, int]:
+    debate_start = time.time()
+    if stream_queue is not None:
+        await stream_queue.put({"type": "stage", "content": "[DEBATE ROUND] Assembling the virtual boardroom..."})
+        await asyncio.sleep(0.5)
+
+    debate_responses: dict[str, str] = {}
+    for agent_key, persona in AGENT_PERSONAS.items():
+        if stream_queue is not None:
+            await stream_queue.put({"type": "thought", "content": f"{persona['name']} is speaking..."})
+        prompt = (
+            f"Project Brief: {project.source_text}\n"
+            f"Context: {json.dumps(architecture_context)}\n"
+            f"As {persona['name']}, give your architectural recommendation based on this context."
+        )
+        full_response = ""
+        async for token in stream_completion(
+            db=db,
+            prompt=prompt,
+            system=persona["system_prompt"],
+            is_demo=project.is_demo,
+            organization_id=organization_id,
+            api_key=api_key,
+            provider_name=provider_name,
+            simulate_delay=stream_queue is not None,
+        ):
+            full_response += token
+            if stream_queue is not None:
+                await stream_queue.put({"type": "token", "content": f"[{persona['name']}] {token}"})
+
+        debate_responses[agent_key] = full_response.strip()
+        if stream_queue is not None:
+            await stream_queue.put({"type": "token", "content": "\n\n"})
+            await asyncio.sleep(0.2)
+
+    if stream_queue is not None:
+        await stream_queue.put({"type": "thought", "content": "Chairperson is synthesizing the debate..."})
+
+    synthesis_prompt = (
+        "You are a neutral Chairperson.\n"
+        f"The Architect said: {debate_responses.get('architect', '')}\n"
+        f"The Security Officer said: {debate_responses.get('security', '')}\n"
+        f"The FinOps Analyst said: {debate_responses.get('finops', '')}\n"
+        "Synthesize a final compromise architecture with concrete design constraints."
+    )
+    chairperson_synthesis = ""
+    async for token in stream_completion(
+        db=db,
+        prompt=synthesis_prompt,
+        system="You are the neutral Chairperson. Provide a concise summary of the compromise.",
+        is_demo=project.is_demo,
+        organization_id=organization_id,
+        api_key=api_key,
+        provider_name=provider_name,
+        simulate_delay=stream_queue is not None,
+    ):
+        chairperson_synthesis += token
+        if stream_queue is not None:
+            await stream_queue.put({"type": "token", "content": f"[Chairperson] {token}"})
+
+    if stream_queue is not None:
+        await stream_queue.put({"type": "thought", "content": "Formalizing the architecture output..."})
+
+    critiques = [
+        f"{AGENT_PERSONAS[key]['name']}: {resp}"
+        for key, resp in debate_responses.items()
+        if resp
+    ]
+    constraints = _extract_boardroom_constraints(chairperson_synthesis.strip(), debate_responses)
+    debate_output = BoardroomDebateOutput(
+        transcript=debate_responses,
+        chairperson_synthesis=chairperson_synthesis.strip(),
+        constraints=constraints,
+        critiques=critiques,
+    )
+    duration_ms = int((time.time() - debate_start) * 1000)
+    return debate_output, duration_ms
 
 
 async def execute_workflow(
@@ -71,6 +193,12 @@ async def execute_workflow(
     db.commit()
     db.refresh(workflow_run)
 
+    # Refresh learned constraint weights from DB before executing stages
+    try:
+        pattern_engine.load_persisted_weights(db, organization_id=organization_id)
+    except Exception:
+        pass
+
     stages = [
         ("requirements", RequirementsExtraction, lambda ctx: {}),
         ("pattern_selection", PatternSelectionOutput, lambda ctx: {"requirements": ctx["requirements"].model_dump()}),
@@ -80,6 +208,7 @@ async def execute_workflow(
             lambda ctx: {
                 "requirements": ctx["requirements"].model_dump(),
                 "patterns": ctx["pattern_selection"].model_dump(),
+                "boardroom_debate": ctx["boardroom_debate"].model_dump() if "boardroom_debate" in ctx else {},
             },
         ),
         (
@@ -104,8 +233,12 @@ async def execute_workflow(
             lambda ctx: {
                 "architecture": ctx["architecture"].model_dump(),
                 "patterns": ctx["pattern_selection"].model_dump(),
+                "sku_pricing_reference": build_prompt_pricing_reference(
+                    getattr(ctx["architecture"], "infrastructure_provider", None)
+                ),
             },
         ),
+        ("risks", RiskOutput, lambda ctx: {"patterns": ctx["pattern_selection"].model_dump()}),
         (
             "threat_modeling",
             ThreatModelOutput,
@@ -113,6 +246,7 @@ async def execute_workflow(
                 "architecture": ctx["architecture"].model_dump(),
                 "risks": ctx["risks"].model_dump() if "risks" in ctx else {},
                 "patterns": ctx["pattern_selection"].model_dump(),
+                "boardroom_debate": ctx["boardroom_debate"].model_dump() if "boardroom_debate" in ctx else {},
             },
         ),
         (
@@ -122,15 +256,18 @@ async def execute_workflow(
                 "architecture": ctx["architecture"].model_dump(),
                 "alternatives": ctx["alternatives"].model_dump() if "alternatives" in ctx else {},
                 "patterns": ctx["pattern_selection"].model_dump(),
+                "boardroom_debate": ctx["boardroom_debate"].model_dump() if "boardroom_debate" in ctx else {},
             },
         ),
-        ("risks", RiskOutput, lambda ctx: {"patterns": ctx["pattern_selection"].model_dump()}),
         (
             "compliance",
             ComplianceOutput,
             lambda ctx: {
+                "architecture": ctx["architecture"].model_dump(),
                 "risks": ctx["risks"].model_dump(),
                 "patterns": ctx["pattern_selection"].model_dump(),
+                "frameworks": list(project.frameworks or []),
+                "boardroom_debate": ctx["boardroom_debate"].model_dump() if "boardroom_debate" in ctx else {},
             },
         ),
         (
@@ -139,6 +276,7 @@ async def execute_workflow(
             lambda ctx: {
                 "architecture": ctx["architecture"].model_dump(),
                 "patterns": ctx["pattern_selection"].model_dump(),
+                "boardroom_debate": ctx["boardroom_debate"].model_dump() if "boardroom_debate" in ctx else {},
             },
         ),
     ]
@@ -153,7 +291,13 @@ async def execute_workflow(
     stage_outputs: dict[str, object] = {}
     total_tokens = {"input": 0, "output": 0}
     stage_timings: dict[str, int] = {}
+    execution_modes: dict[str, str] = {}
+    fallback_reasons: dict[str, str] = {}
     existing_outputs = {output.agent_name: output for output in workflow_run.agent_outputs}
+    if "boardroom_debate" in existing_outputs:
+        stage_outputs["boardroom_debate"] = BoardroomDebateOutput.model_validate(
+            existing_outputs["boardroom_debate"].json_output
+        )
 
     try:
         for stage_name, response_model, context_fn in stages:
@@ -163,66 +307,36 @@ async def execute_workflow(
 
             stage_start = time.time()
 
-            if stream_queue and not hackathon_mode:
-                if stage_name == "architecture":
-                    from app.services.llm import stream_completion
-                    from app.services.personas import AGENT_PERSONAS
-
-                    await stream_queue.put({"type": "stage", "content": "[DEBATE ROUND] Assembling the virtual boardroom..."})
-                    await asyncio.sleep(0.5)
-
-                    debate_responses: dict[str, str] = {}
-                    for agent_key, persona in AGENT_PERSONAS.items():
-                        await stream_queue.put({"type": "thought", "content": f"{persona['name']} is speaking..."})
-                        prompt = (
-                            f"Project Brief: {project.source_text}\n"
-                            f"Context: {json.dumps(context_fn(stage_outputs))}\n"
-                            f"As {persona['name']}, give your architectural recommendation based on this context."
-                        )
-                        full_response = ""
-                        async for token in stream_completion(
-                            db=db,
-                            prompt=prompt,
-                            system=persona["system_prompt"],
-                            is_demo=project.is_demo,
-                            organization_id=organization_id,
-                            api_key=api_key,
-                            provider_name=provider_name,
-                        ):
-                            full_response += token
-                            await stream_queue.put({"type": "token", "content": f"[{persona['name']}] {token}"})
-
-                        debate_responses[agent_key] = full_response
-                        await stream_queue.put({"type": "token", "content": "\n\n"})
-                        await asyncio.sleep(0.2)
-
-                    await stream_queue.put({"type": "thought", "content": "Chairperson is synthesizing the debate..."})
-                    synthesis_prompt = (
-                        "You are a neutral Chairperson.\n"
-                        f"The Architect said: {debate_responses.get('architect', '')}\n"
-                        f"The Security Officer said: {debate_responses.get('security', '')}\n"
-                        f"The FinOps Analyst said: {debate_responses.get('finops', '')}\n"
-                        "Synthesize a final compromise architecture."
+            if stage_name == "architecture" and not hackathon_mode and "boardroom_debate" not in stage_outputs:
+                debate_output, debate_ms = await _run_boardroom_debate(
+                    db=db,
+                    project=project,
+                    organization_id=organization_id,
+                    api_key=api_key,
+                    provider_name=provider_name,
+                    architecture_context=context_fn(stage_outputs),
+                    stream_queue=stream_queue,
+                )
+                stage_outputs["boardroom_debate"] = debate_output
+                stage_timings["boardroom_debate"] = debate_ms
+                db.add(
+                    AgentOutput(
+                        workflow_run_id=workflow_run.id,
+                        agent_name="boardroom_debate",
+                        json_output=debate_output.model_dump(),
+                        execution_time_ms={"total": debate_ms},
+                        token_count={"input": 0, "output": 0},
                     )
-                    async for token in stream_completion(
-                        db=db,
-                        prompt=synthesis_prompt,
-                        system="Provide a concise summary of the compromise.",
-                        is_demo=project.is_demo,
-                        organization_id=organization_id,
-                        api_key=api_key,
-                        provider_name=provider_name,
-                    ):
-                        await stream_queue.put({"type": "token", "content": f"[Chairperson] {token}"})
-                    await stream_queue.put({"type": "thought", "content": "Formalizing the architecture output..."})
-                else:
-                    await stream_queue.put({"type": "stage", "content": f"Starting: {stage_name.upper()}", "stage": stage_name})
-                    thoughts = [
-                        f"Analyzing context for {stage_name}...",
-                        f"Retrieving best practices for {stage_name}...",
-                        f"Constructing solution for {stage_name}...",
-                    ]
-                    await stream_queue.put({"type": "thought", "content": thoughts[hash(stage_name) % len(thoughts)]})
+                )
+                db.commit()
+            elif stream_queue and not hackathon_mode:
+                await stream_queue.put({"type": "stage", "content": f"Starting: {stage_name.upper()}", "stage": stage_name})
+                thoughts = [
+                    f"Analyzing context for {stage_name}...",
+                    f"Retrieving best practices for {stage_name}...",
+                    f"Constructing solution for {stage_name}...",
+                ]
+                await stream_queue.put({"type": "thought", "content": thoughts[hash(stage_name) % len(thoughts)]})
 
             result, metadata = await generate_or_fallback(
                 db=db,
@@ -259,13 +373,68 @@ async def execute_workflow(
 
             if not workflow_run.provider_used:
                 workflow_run.provider_used = metadata.get("provider_name")
+            stage_mode = str(metadata.get("execution_mode") or "deterministic")
+            execution_modes[stage_name] = stage_mode
+            if metadata.get("fallback_reason"):
+                fallback_reasons[stage_name] = str(metadata["fallback_reason"])
+                workflow_run.provider_used = f"{metadata.get('attempted_provider', 'llm')}->deterministic_fallback"
+
+            if stage_name == "cost_modeling":
+                arch_out = stage_outputs.get("architecture")
+                sku_est = (
+                    estimate_architecture_cost(
+                        arch_out,
+                        provider=getattr(arch_out, "infrastructure_provider", None),
+                    )
+                    if arch_out is not None
+                    else None
+                )
+                base_monthly_cost = _extract_base_monthly_cost(result)
+                comp_breakdown: dict[str, float] | None = None
+                if getattr(result, "estimates", None):
+                    bd = result.estimates[0].breakdown
+                    comp_breakdown = {
+                        "compute": float(bd.compute),
+                        "storage": float(bd.storage),
+                        "networking": float(bd.networking),
+                        "managed_services": float(bd.managed_services),
+                    }
+                elif sku_est:
+                    comp_breakdown = sku_est["monte_carlo_components"]
+
+                mc_sim = MonteCarloCostSimulator.run_simulation(
+                    base_monthly_cost,
+                    num_simulations=10000,
+                    component_breakdown=comp_breakdown,
+                )
+                result.monte_carlo = mc_sim
+                if stream_queue and not hackathon_mode:
+                    await stream_queue.put(
+                        {
+                            "type": "thought",
+                            "content": (
+                                "Monte Carlo 10k cost sim: "
+                                f"base=${base_monthly_cost:.2f} "
+                                f"P50=${mc_sim['p50_estimated_usd']} "
+                                f"P90=${mc_sim['p90_worst_case_usd']} "
+                                f"P99=${mc_sim['p99_spike_case_usd']}"
+                            ),
+                        }
+                    )
+
+            stage_exec_meta: dict[str, Any] = {
+                "total": duration_ms,
+                "execution_mode": stage_mode,
+            }
+            if metadata.get("fallback_reason"):
+                stage_exec_meta["fallback_reason"] = metadata["fallback_reason"]
 
             db.add(
                 AgentOutput(
                     workflow_run_id=workflow_run.id,
                     agent_name=stage_name,
                     json_output=result.model_dump(),
-                    execution_time_ms={"total": duration_ms},
+                    execution_time_ms=stage_exec_meta,
                     token_count=tokens,
                 )
             )
@@ -281,20 +450,6 @@ async def execute_workflow(
                             "Network topology simulation: "
                             f"P99 latency {net_sim['estimated_p99_latency_ms']}ms "
                             f"(SLA passed: {net_sim['latency_sla_passed']})"
-                        ),
-                    }
-                )
-
-            if stage_name == "cost_modeling" and stream_queue and not hackathon_mode:
-                mc_sim = MonteCarloCostSimulator.run_simulation(150.0, num_simulations=10000)
-                await stream_queue.put(
-                    {
-                        "type": "thought",
-                        "content": (
-                            "Monte Carlo 10k cost sim: "
-                            f"P50=${mc_sim['p50_estimated_usd']} "
-                            f"P90=${mc_sim['p90_worst_case_usd']} "
-                            f"P99=${mc_sim['p99_spike_case_usd']}"
                         ),
                     }
                 )
@@ -315,7 +470,12 @@ async def execute_workflow(
             if cost_model.estimates:
                 workflow_run.estimated_monthly_cost = cost_model.estimates[0].monthly_total
                 workflow_run.estimated_annual_cost = cost_model.estimates[0].annual_total
-                workflow_run.cost_breakdown = {estimate.provider: estimate.model_dump() for estimate in cost_model.estimates}
+                breakdown = {estimate.provider: estimate.model_dump() for estimate in cost_model.estimates}
+                if cost_model.monte_carlo:
+                    breakdown["monte_carlo"] = cost_model.monte_carlo
+                workflow_run.cost_breakdown = breakdown
+            elif cost_model.monte_carlo:
+                workflow_run.cost_breakdown = {"monte_carlo": cost_model.monte_carlo}
 
         if "threat_modeling" in stage_outputs:
             workflow_run.threat_model = stage_outputs["threat_modeling"].model_dump()
@@ -333,15 +493,86 @@ async def execute_workflow(
         delivery = stage_outputs["delivery"]
 
         if not workflow_run.artifacts:
-            payload = build_payload(requirements, architecture, risks, compliance, delivery)
+            infra_provider = detect_cloud_provider(architecture, requirements, project.source_text)
+            if getattr(architecture, "infrastructure_provider", "").strip().lower() != infra_provider:
+                architecture.infrastructure_provider = infra_provider
+
+            raw_hcl = terraform_generator.generate(
+                architecture=architecture,
+                requirements=requirements,
+                provider=infra_provider,
+            )
+            remediation_start = time.time()
+            remediation_result = await remediation_engine.apply_remediation(
+                raw_hcl,
+                db=db,
+                organization_id=organization_id,
+                api_key=api_key,
+                provider_name=provider_name,
+                is_demo=project.is_demo,
+                stream_queue=None if hackathon_mode else stream_queue,
+                max_iterations=3,
+            )
+            stage_timings["terraform_remediation"] = int((time.time() - remediation_start) * 1000)
+            remediation_metadata = {
+                "valid": remediation_result.get("valid", False),
+                "clean": remediation_result.get("clean", False),
+                "applied": remediation_result.get("applied", False),
+                "iterations": remediation_result.get("iterations", 0),
+                "remediation_trace": remediation_result.get("remediation_trace", []),
+                "final_validation": remediation_result.get("final_validation", {}),
+            }
+            db.add(
+                AgentOutput(
+                    workflow_run_id=workflow_run.id,
+                    agent_name="terraform_remediation",
+                    json_output=remediation_metadata,
+                    execution_time_ms={"total": stage_timings["terraform_remediation"]},
+                    token_count={"input": 0, "output": 0},
+                )
+            )
+
+            payload = build_payload(
+                requirements,
+                architecture,
+                risks,
+                compliance,
+                delivery,
+                cost_modeling=stage_outputs.get("cost_modeling"),
+                boardroom_debate=stage_outputs.get("boardroom_debate"),
+                terraform_remediation=remediation_metadata,
+            )
             artifact_service = ArtifactService(db)
             artifact_start = time.time()
             artifact_service.generate_all(
                 workflow_run=workflow_run,
                 project_name=project.name,
                 payload=payload,
+                terraform_code_override=remediation_result.get("modified_code"),
+                remediation_report=remediation_result,
             )
             stage_timings["artifacts"] = int((time.time() - artifact_start) * 1000)
+
+            baseline_snapshot = {
+                "provider": infra_provider,
+                "workflow_run_id": workflow_run.id,
+                "resources": {
+                    "services": {
+                        (svc.get("name") if isinstance(svc, dict) else getattr(svc, "name", f"svc-{idx}")): (
+                            svc if isinstance(svc, dict) else svc.model_dump()
+                        )
+                        for idx, svc in enumerate(architecture.services or [])
+                    },
+                    "datastores": {
+                        (ds.get("name") if isinstance(ds, dict) else str(ds)): (
+                            ds if isinstance(ds, dict) else {"name": str(ds)}
+                        )
+                        for ds in (architecture.datastores or [])
+                    },
+                    "vpc": {"main": {"cidr_block": "10.0.0.0/16"}},
+                },
+            }
+            BaselineService(db).save_snapshot(project.id, infra_provider, baseline_snapshot)
 
         workflow_run.status = "completed"
         workflow_run.completed_at = datetime.now(UTC)
@@ -351,9 +582,16 @@ async def execute_workflow(
         rates = COST_RATES.get(provider, {"input": 0, "output": 0})
         cost = (total_tokens["input"] * rates["input"]) + (total_tokens["output"] * rates["output"])
         workflow_run.estimated_cost_usd = {"total": cost, "currency": "USD"}
+        run_exec_mode = (
+            "deterministic_fallback"
+            if fallback_reasons
+            else ("live" if "live" in execution_modes.values() else "deterministic")
+        )
         workflow_run.execution_time_ms = {
             "total": int((time.time() - start_time_total) * 1000),
             "stages": stage_timings,
+            "execution_mode": run_exec_mode,
+            **({"fallback_reasons": fallback_reasons} if fallback_reasons else {}),
         }
         workflow_run.summary = (
             f"Generated {len(architecture.services)} services, {len(risks.risks)} risks, "

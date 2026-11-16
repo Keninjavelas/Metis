@@ -43,14 +43,49 @@ from app.api.routes import (
     workflow_runs,
 )
 from app.core.config import settings
-from app.db.session import init_db
+from app.db.session import SessionLocal, init_db
 
 limiter = Limiter(key_func=get_remote_address, default_limits=["100/minute"])
+
+
+def _run_scheduled_guardian_tick() -> None:
+    from app.services.guardian_orchestrator import GuardianOrchestrator
+
+    db = SessionLocal()
+    try:
+        GuardianOrchestrator(db).run_all_projects()
+    finally:
+        db.close()
+
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     init_db()
-    yield
+    scheduler = None
+    if getattr(settings, "enable_guardian_scheduler", True) and settings.app_env != "test":
+        from app.services.guardian_orchestrator import GuardianOrchestrator
+
+        db = SessionLocal()
+        try:
+            scheduler = GuardianOrchestrator(db)
+            scheduler.scheduler.add_job(
+                _run_scheduled_guardian_tick,
+                "interval",
+                hours=settings.guardian_interval_hours or 24,
+                id="guardian_daily_scan",
+                replace_existing=True,
+            )
+            scheduler.scheduler.start()
+        except Exception:
+            scheduler = None
+        finally:
+            db.close()
+
+    try:
+        yield
+    finally:
+        if scheduler is not None:
+            scheduler.shutdown()
 
 app = FastAPI(
     title="Metis API",
@@ -105,9 +140,13 @@ class TrustedProxyMiddleware:
 
 app.add_middleware(SecurityHeadersMiddleware)
 
+cors_origins = settings.allowed_origins
+if settings.app_env == "production" and cors_origins == ["*"]:
+    cors_origins = [settings.frontend_url.rstrip("/")]
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=settings.allowed_origins,
+    allow_origins=cors_origins,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],

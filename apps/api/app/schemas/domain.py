@@ -131,6 +131,20 @@ class CloudCostEstimate(BaseModel):
 class CostModelingOutput(BaseModel):
     estimates: list[CloudCostEstimate] = Field(default_factory=list)
     growth_projections: dict = Field(default_factory=dict)
+    monte_carlo: dict[str, Any] = Field(default_factory=dict)
+
+
+class BoardroomDebateOutput(BaseModel):
+    transcript: dict[str, str] = Field(default_factory=dict)
+    chairperson_synthesis: str = ""
+    constraints: list[str] = Field(default_factory=list)
+    critiques: list[str] = Field(default_factory=list)
+
+
+class TerraformPatchOutput(BaseModel):
+    patched_hcl: str
+    explanation: str = ""
+    fixes_applied: list[str] = Field(default_factory=list)
 
 
 # Feature 4: Threat Modeling

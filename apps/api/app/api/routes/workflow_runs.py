@@ -33,7 +33,7 @@ class WorkflowRunRequest(BaseModel):
     label: str | None = None
     stages: list[str] | None = None
     api_key: str | None = None
-    provider: str | None = "openai"
+    provider: str | None = None
 
 
 def _next_version(db, project_id: str) -> int:

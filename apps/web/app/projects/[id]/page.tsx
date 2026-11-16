@@ -358,7 +358,20 @@ export default function ProjectWorkspace() {
               format={(value) => `$${Math.round(value).toLocaleString()}`}
             />
             <div className="col-span-2 rounded-xl border border-border bg-surface px-4 py-3 shadow-xs sm:col-span-1">
-              <p className="text-[10px] font-medium text-secondary">Provider</p>
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-[10px] font-medium text-secondary">Provider</p>
+                {run?.execution_time_ms?.execution_mode === "deterministic_fallback" && (
+                  <span
+                    title={
+                      Object.values(run.execution_time_ms.fallback_reasons || {}).join("; ") ||
+                      "Fell back to deterministic rule engine after live provider failure"
+                    }
+                    className="rounded border border-amber-500/35 bg-amber-500/10 px-1.5 py-0.5 font-mono text-[8px] uppercase text-amber-400"
+                  >
+                    Fallback
+                  </span>
+                )}
+              </div>
               <p className="mt-1.5 truncate text-[15px] font-medium capitalize text-foreground">
                 {run?.provider_used ?? "—"}
               </p>
@@ -636,9 +649,11 @@ function OverviewTab({
   const counts = [
     { label: "Requirements", value: getOutput(run, "requirements") },
     { label: "Patterns", value: getOutput(run, "pattern_selection") },
+    { label: "Boardroom Debate", value: getOutput(run, "boardroom_debate") },
     { label: "Architecture", value: getOutput(run, "architecture") },
     { label: "Risks", value: getOutput(run, "risks") },
     { label: "Compliance", value: getOutput(run, "compliance") },
+    { label: "Terraform Remediation", value: getOutput(run, "terraform_remediation") },
     { label: "Delivery", value: getOutput(run, "delivery") },
   ];
 

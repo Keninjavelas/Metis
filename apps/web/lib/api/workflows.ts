@@ -6,7 +6,9 @@ export interface AgentOutput {
   json_output: any;
   execution_time_ms?: {
     total: number;
-    [key: string]: number;
+    execution_mode?: "live" | "deterministic" | "deterministic_fallback";
+    fallback_reason?: string;
+    [key: string]: unknown;
   };
   token_count?: {
     input: number;
@@ -55,6 +57,9 @@ export interface WorkflowRun {
   provider_used?: string;
   execution_time_ms?: {
     total: number;
+    execution_mode?: "live" | "deterministic" | "deterministic_fallback";
+    fallback_reasons?: Record<string, string>;
+    stages?: Record<string, number>;
   };
   total_tokens?: {
     input: number;
@@ -69,13 +74,28 @@ export interface WorkflowRun {
   artifacts: Artifact[];
 }
 
+export function normalizeProviderName(name?: string | null): string | undefined {
+  const normalized = name?.trim().toLowerCase();
+  if (!normalized) return undefined;
+  if (normalized === "generic" || normalized === "openai-compatible") {
+    return "openai-compatible";
+  }
+  return normalized;
+}
+
 export async function startWorkflow(projectId: string, stages?: string[]): Promise<WorkflowRun> {
-  let userKey = null;
-  let provider = 'openai';
-  
-  if (typeof window !== 'undefined') {
-    userKey = localStorage.getItem('metis_api_key');
-    provider = localStorage.getItem('metis_provider') || 'openai';
+  let userKey: string | undefined;
+  let provider: string | undefined;
+
+  if (typeof window !== "undefined") {
+    const rawKey = localStorage.getItem("metis_api_key")?.trim();
+    const rawProvider = localStorage.getItem("metis_provider");
+    if (rawKey) {
+      userKey = rawKey;
+      provider = normalizeProviderName(rawProvider);
+    } else if (rawProvider) {
+      provider = normalizeProviderName(rawProvider);
+    }
   }
 
   return fetchClient("/workflow-runs", {
@@ -83,11 +103,11 @@ export async function startWorkflow(projectId: string, stages?: string[]): Promi
     headers: {
       "Content-Type": "application/json",
     },
-    body: JSON.stringify({ 
-      project_id: projectId, 
+    body: JSON.stringify({
+      project_id: projectId,
       stages: stages,
-      api_key: userKey,
-      provider: provider
+      ...(userKey ? { api_key: userKey } : {}),
+      ...(provider ? { provider } : {}),
     }),
   });
 }

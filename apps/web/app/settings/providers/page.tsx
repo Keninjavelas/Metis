@@ -42,6 +42,11 @@ export default function ProvidersSettings() {
   const saveMutation = useMutation({
     mutationFn: saveProvider,
     onSuccess: () => {
+      if (typeof window !== "undefined") {
+        // Clear any stale browser-only overrides so server-side ProviderConfiguration is authoritative.
+        localStorage.removeItem("metis_provider");
+        localStorage.removeItem("metis_api_key");
+      }
       queryClient.invalidateQueries({ queryKey: ["providers"] });
       setActiveForm(null);
       runTest();
@@ -51,20 +56,31 @@ export default function ProvidersSettings() {
   const deleteMutation = useMutation({
     mutationFn: deleteProvider,
     onSuccess: () => {
+      if (typeof window !== "undefined") {
+        localStorage.removeItem("metis_provider");
+        localStorage.removeItem("metis_api_key");
+      }
       queryClient.invalidateQueries({ queryKey: ["providers"] });
       runTest();
     }
   });
 
   const handleSave = (providerName: string, providerType: string) => {
+    const normalizedName = providerName === "generic" ? "openai-compatible" : providerName;
     saveMutation.mutate({
-      provider_name: providerName,
+      provider_name: normalizedName,
       provider_type: providerType,
       ...formData
     });
   };
 
-  const getProviderConfig = (name: string) => providers.find(p => p.provider_name === name);
+  const getProviderConfig = (name: string) =>
+    providers.find((p) => {
+      if (name === "openai-compatible") {
+        return p.provider_name === "openai-compatible" || p.provider_name === "generic";
+      }
+      return p.provider_name === name;
+    });
 
   const PROVIDER_DEFS = [
     { name: "deterministic", title: "Deterministic Mode", description: "Static, pattern-based output for testing.", isLocal: true, type: "system", index: "01" },

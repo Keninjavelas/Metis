@@ -157,14 +157,62 @@ function PatternsTab({ run, onExplain }: { run: WorkflowRun; onExplain: (topic: 
 
 function ArchitectureTab({ run, onExplain }: { run: WorkflowRun; onExplain: (topic: string, prompt: string) => void }) {
   const architecture = getOutput(run, "architecture");
+  const boardroom = getOutput(run, "boardroom_debate");
   if (!architecture) {
     return <EmptyState title="No architecture output" description="Re-run the pipeline to generate the service topology." />;
   }
 
   const architectureArtifact = run.artifacts?.find((artifact) => artifact.file_name === "architecture.json");
+  const boardroomResponses = (boardroom?.responses && typeof boardroom.responses === "object")
+    ? Object.entries(boardroom.responses as Record<string, string>)
+    : [];
+  const boardroomConstraints = asArray<string>(boardroom?.synthesized_constraints);
 
   return (
     <div className="space-y-5">
+      {boardroom && (
+        <Card
+          title="Virtual Boardroom Debate"
+          description="Multi-persona critiques and Chairperson constraints persisted prior to topology generation."
+          action={
+            <Button size="sm" variant="ghost" onClick={() => onExplain("Boardroom Synthesis", "How did the boardroom constraints shape this topology?")}>
+              Explain
+            </Button>
+          }
+        >
+          <div className="space-y-4">
+            {boardroomResponses.length > 0 && (
+              <div className="grid gap-3 lg:grid-cols-3">
+                {boardroomResponses.map(([persona, statement]) => (
+                  <div key={persona} className="rounded-xl border border-border bg-surface-elevated p-4">
+                    <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-primary">
+                      {persona}
+                    </p>
+                    <p className="mt-2 text-xs leading-relaxed text-secondary">{statement}</p>
+                  </div>
+                ))}
+              </div>
+            )}
+            {boardroom.chairperson_synthesis && (
+              <div className="rounded-xl border-l-2 border-primary bg-primary/[0.06] p-4">
+                <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-primary">
+                  Chairperson synthesis
+                </p>
+                <p className="mt-1.5 text-sm leading-relaxed text-foreground/90">
+                  {boardroom.chairperson_synthesis}
+                </p>
+              </div>
+            )}
+            {boardroomConstraints.length > 0 && (
+              <div>
+                <h3 className="eyebrow mb-2.5">Enforced constraints</h3>
+                <StringList items={boardroomConstraints} />
+              </div>
+            )}
+          </div>
+        </Card>
+      )}
+
       {architectureArtifact && (
         <Card
           title="Service topology"
@@ -296,7 +344,16 @@ function ComplianceTab({
 }
 
 function CostTab({ run, onExplain }: { run: WorkflowRun; onExplain: (topic: string, prompt: string) => void }) {
-  const breakdown = run.cost_breakdown && typeof run.cost_breakdown === "object" ? Object.values(run.cost_breakdown) : [];
+  const costOutput = getOutput(run, "cost_modeling");
+  const breakdownEntries =
+    run.cost_breakdown && typeof run.cost_breakdown === "object"
+      ? Object.entries(run.cost_breakdown).filter(([key, val]) => key !== "monte_carlo" && val && typeof val === "object")
+      : [];
+  const breakdown = breakdownEntries.map(([, val]) => val);
+  const monteCarlo =
+    (run.cost_breakdown && typeof run.cost_breakdown === "object" ? run.cost_breakdown.monte_carlo : null) ||
+    costOutput?.monte_carlo ||
+    null;
   const hasBreakdown = breakdown.length > 0;
 
   return (
@@ -306,6 +363,32 @@ function CostTab({ run, onExplain }: { run: WorkflowRun; onExplain: (topic: stri
         <Fact label="Estimated annual" value={run.estimated_annual_cost != null ? `$${Math.round(run.estimated_annual_cost).toLocaleString()}` : "—"} />
         <Fact label="Providers modelled" value={hasBreakdown ? String(breakdown.length) : "—"} />
       </div>
+
+      {monteCarlo && typeof monteCarlo === "object" && (
+        <Card
+          title="Monte Carlo Cost Simulation"
+          description={`${(monteCarlo.num_simulations ?? 10000).toLocaleString()} stochastic load & egress scenarios`}
+        >
+          <div className="grid gap-3 sm:grid-cols-4">
+            <Fact
+              label="Base monthly"
+              value={monteCarlo.base_monthly_usd != null ? `$${Math.round(monteCarlo.base_monthly_usd).toLocaleString()}` : "—"}
+            />
+            <Fact
+              label="P50 median"
+              value={monteCarlo.p50_estimated_usd != null ? `$${Math.round(monteCarlo.p50_estimated_usd).toLocaleString()}` : "—"}
+            />
+            <Fact
+              label="P90 worst-case"
+              value={monteCarlo.p90_worst_case_usd != null ? `$${Math.round(monteCarlo.p90_worst_case_usd).toLocaleString()}` : "—"}
+            />
+            <Fact
+              label="P99 spike-case"
+              value={monteCarlo.p99_spike_case_usd != null ? `$${Math.round(monteCarlo.p99_spike_case_usd).toLocaleString()}` : "—"}
+            />
+          </div>
+        </Card>
+      )}
 
       {hasBreakdown ? (
         <div className="grid gap-5 lg:grid-cols-2">

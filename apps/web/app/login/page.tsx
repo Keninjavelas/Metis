@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowRight, ArrowUpRight, CheckCircle2, Loader2 } from "lucide-react";
 import { useTheme } from "@/lib/theme-context";
@@ -695,7 +696,15 @@ export default function LoginPage() {
 
         <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border px-5 py-4 font-mono text-[8px] uppercase tracking-[0.2em] text-secondary sm:px-8 lg:px-10">
           <span>Metis — Solution engineering</span>
-          <span>Local-first · Auditable · BYOK</span>
+          <div className="flex items-center gap-4">
+            <Link href="/privacy" className="hover:text-foreground">
+              Privacy
+            </Link>
+            <Link href="/terms" className="hover:text-foreground">
+              Terms
+            </Link>
+            <span>Local-first · Auditable · BYOK</span>
+          </div>
         </div>
       </main>
     </div>

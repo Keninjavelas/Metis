@@ -27,13 +27,16 @@ except Exception:  # pragma: no cover - fallback for test environments without A
 
         def start(self):
             return None
+
+        def shutdown(self, wait: bool = False):
+            return None
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.schemas.domain import GuideResponse
 from app.services import git_integration
 from app.services.baseline_service import BaselineService
-from app.services.cloud_scanner import get_cloud_diff
+from app.services.cloud_scanner import get_cloud_diff, parse_tfstate_or_hcl_topology
 from app.services.llm import generate_or_fallback
 from app.services.structured_logging import log as s_log
 
@@ -102,6 +105,16 @@ def _truncate_diff_for_llm(diff: dict[str, Any]) -> dict[str, Any]:
     return compact
 
 
+VALID_CLOUD_PROVIDERS = {"aws", "azure", "gcp"}
+
+
+def _resolve_cloud_provider(frameworks: list[str] | None) -> str:
+    for candidate in frameworks or []:
+        if isinstance(candidate, str) and candidate.strip().lower() in VALID_CLOUD_PROVIDERS:
+            return candidate.strip().lower()
+    return "aws"
+
+
 class GuardianOrchestrator:
     def __init__(self, db: Session):
         self.db = db
@@ -110,7 +123,7 @@ class GuardianOrchestrator:
 
     def _run_for_project(self, project) -> None:
         project_id = project.id
-        provider = project.frameworks[0] if project.frameworks else "aws"
+        provider = _resolve_cloud_provider(getattr(project, "frameworks", None))
         # Load credentials from project/provider configuration (out of scope)
         credentials = {}
         guardian_run_id = f"guardian-{project_id}-{int(datetime.utcnow().timestamp())}"
@@ -121,6 +134,8 @@ class GuardianOrchestrator:
 
         baseline = self.baseline_service.get_latest_baseline(project_id, provider)
         baseline_snapshot = baseline.state_snapshot if baseline else None
+        if baseline_snapshot is None:
+            baseline_snapshot = self._load_latest_terraform_baseline(project_id, provider)
 
         diff = get_cloud_diff(provider, credentials, project_id=project_id, baseline_snapshot=baseline_snapshot)
 
@@ -245,10 +260,45 @@ class GuardianOrchestrator:
         except Exception:
             s_log("error", "Guardian run failed", project_id=project_id, guardian_run_id=guardian_run_id)
 
-    def schedule_daily(self):
+    def _load_latest_terraform_baseline(self, project_id: str, provider: str) -> dict[str, Any] | None:
+        from pathlib import Path
+
+        from sqlalchemy import select
+
+        from app.models.entities import Artifact, WorkflowRun
+
+        artifact = self.db.scalar(
+            select(Artifact)
+            .join(WorkflowRun, Artifact.workflow_run_id == WorkflowRun.id)
+            .where(
+                WorkflowRun.project_id == project_id,
+                Artifact.artifact_type == "terraform",
+                Artifact.file_name == "main.tf",
+            )
+            .order_by(Artifact.created_at.desc())
+        )
+        if not artifact or not artifact.file_path:
+            return None
+        try:
+            hcl = Path(artifact.file_path).read_text(encoding="utf-8")
+            return parse_tfstate_or_hcl_topology(hcl, provider=provider)
+        except Exception:
+            return None
+
+    def schedule_daily(self, *, run_immediately: bool = True):
         interval = settings.guardian_interval_hours or 24
-        self.scheduler.add_job(self.run_all_projects, "interval", hours=interval, next_run_time=datetime.now())
+        kwargs: dict[str, Any] = {"id": "guardian_daily_scan", "replace_existing": True}
+        if run_immediately:
+            kwargs["next_run_time"] = datetime.now()
+        self.scheduler.add_job(self.run_all_projects, "interval", hours=interval, **kwargs)
         self.scheduler.start()
+
+    def shutdown(self) -> None:
+        if hasattr(self.scheduler, "shutdown"):
+            try:
+                self.scheduler.shutdown(wait=False)
+            except Exception:
+                pass
 
     def run_all_projects(self, organization_id: str | None = None):
         # Lazy import to avoid circular deps at module import time

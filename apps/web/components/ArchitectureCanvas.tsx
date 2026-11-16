@@ -28,12 +28,16 @@ import {
   FileCode2,
   Image as ImageIcon,
   Link2,
+  Loader2,
   Maximize2,
   Minimize2,
+  Plus,
   Printer,
   Radio,
+  RefreshCw,
   Share2,
   Shield,
+  Trash2,
   X,
 } from 'lucide-react';
 
@@ -461,26 +465,61 @@ export function ArchitectureCanvas({
   const [fallbackFullscreen, setFallbackFullscreen] = useState(false);
   const [isNativeFullscreen, setIsNativeFullscreen] = useState(false);
   const [zoom, setZoom] = useState(1);
+  const [recalculating, setRecalculating] = useState(false);
+  const [recalcSummary, setRecalcSummary] = useState<{
+    monthly_cost: number;
+    terraform_valid: boolean;
+    validation_mode: string;
+    provider: string;
+  } | null>(null);
   const [activeUsers, setActiveUsers] = useState<Array<{ id: string; name: string; color: string }>>([
     { id: 'local', name: 'You', color: palette.accent },
   ]);
   const wsRef = useRef<WebSocket | null>(null);
 
+  const sendCollabMessage = useCallback((payload: Record<string, unknown>) => {
+    if (wsRef.current?.readyState === WebSocket.OPEN) {
+      wsRef.current.send(JSON.stringify(payload));
+    }
+  }, []);
+
+  const makeEdgeStyle = useCallback(
+    (inferred = false) => ({
+      style: {
+        stroke: palette.edge,
+        strokeWidth: 1.35,
+        strokeDasharray: inferred ? '5 5' : undefined,
+      },
+      markerEnd: { type: MarkerType.ArrowClosed, width: 14, height: 14, color: palette.edge },
+    }),
+    [palette.edge],
+  );
+
   const onConnect = useCallback(
     (params: Connection) => {
-      if (readOnly) return;
-      setEdges((current) =>
-        addEdge(
-          {
-            ...params,
-            style: { stroke: palette.edge, strokeWidth: 1.35 },
-            markerEnd: { type: MarkerType.ArrowClosed, width: 14, height: 14, color: palette.edge },
-          },
-          current,
-        ),
-      );
+      if (readOnly || !params.source || !params.target) return;
+      const edgeId = `e-${params.source}-${params.target}-${Date.now()}`;
+      const newEdge: Edge = {
+        id: edgeId,
+        source: params.source,
+        target: params.target,
+        sourceHandle: params.sourceHandle,
+        targetHandle: params.targetHandle,
+        ...makeEdgeStyle(false),
+        data: { inferred: false },
+      };
+      setEdges((current) => addEdge(newEdge, current));
+      sendCollabMessage({
+        type: 'edge_update',
+        action: 'add',
+        edge: {
+          id: edgeId,
+          source: params.source,
+          target: params.target,
+        },
+      });
     },
-    [palette.edge, readOnly, setEdges],
+    [makeEdgeStyle, readOnly, sendCollabMessage, setEdges],
   );
 
   useEffect(() => {
@@ -555,6 +594,37 @@ export function ArchitectureCanvas({
                   node.id === msg.node.id ? { ...node, position: msg.node.position } : node,
                 ),
               );
+            } else if (msg.type === 'edge_update' && msg.edge) {
+              if (msg.action === 'remove' && msg.edge.id) {
+                setEdges((current) => current.filter((edge) => edge.id !== msg.edge.id));
+              } else if (msg.edge.source && msg.edge.target) {
+                setEdges((current) =>
+                  addEdge(
+                    {
+                      id: msg.edge.id || `e-${msg.edge.source}-${msg.edge.target}`,
+                      source: msg.edge.source,
+                      target: msg.edge.target,
+                      ...makeEdgeStyle(false),
+                      data: { inferred: false },
+                    },
+                    current,
+                  ),
+                );
+              }
+            } else if (msg.type === 'topology_mutation') {
+              if (msg.action === 'add_node' && msg.node) {
+                setNodes((current) =>
+                  current.some((n) => n.id === msg.node.id) ? current : [...current, msg.node],
+                );
+              } else if (msg.action === 'delete_node' && msg.nodeId) {
+                setNodes((current) => current.filter((n) => n.id !== msg.nodeId));
+                setEdges((current) =>
+                  current.filter((e) => e.source !== msg.nodeId && e.target !== msg.nodeId),
+                );
+              } else if (msg.action === 'delete_edges' && Array.isArray(msg.edgeIds)) {
+                const doomed = new Set(msg.edgeIds as string[]);
+                setEdges((current) => current.filter((e) => !doomed.has(e.id)));
+              }
             }
           } catch {
             // ignore malformed events
@@ -575,27 +645,118 @@ export function ArchitectureCanvas({
       socket?.close();
       wsRef.current = null;
     };
-  }, [palette.accent, projectId, readOnly, setNodes]);
+  }, [makeEdgeStyle, palette.accent, projectId, readOnly, setEdges, setNodes]);
 
   const handleNodesChange = useCallback(
     (changes: Parameters<typeof onNodesChange>[0]) => {
       onNodesChange(changes);
       if (readOnly) return;
       changes.forEach((change) => {
-        if (
-          change.type === 'position' &&
-          change.position &&
-          change.id &&
-          wsRef.current?.readyState === WebSocket.OPEN
-        ) {
-          wsRef.current.send(
-            JSON.stringify({ type: 'node_update', node: { id: change.id, position: change.position } }),
-          );
+        if (change.type === 'position' && change.position && change.id) {
+          sendCollabMessage({ type: 'node_update', node: { id: change.id, position: change.position } });
+        } else if (change.type === 'remove' && change.id) {
+          sendCollabMessage({ type: 'topology_mutation', action: 'delete_node', nodeId: change.id });
         }
       });
     },
-    [onNodesChange, readOnly],
+    [onNodesChange, readOnly, sendCollabMessage],
   );
+
+  const handleEdgesChange = useCallback(
+    (changes: Parameters<typeof onEdgesChange>[0]) => {
+      onEdgesChange(changes);
+      if (readOnly) return;
+      const removedIds = changes.filter((c) => c.type === 'remove').map((c) => c.id);
+      if (removedIds.length > 0) {
+        sendCollabMessage({ type: 'topology_mutation', action: 'delete_edges', edgeIds: removedIds });
+      }
+    },
+    [onEdgesChange, readOnly, sendCollabMessage],
+  );
+
+  const providerLabel = provider || architectureData.provider || 'Cloud';
+
+  const handleAddNode = useCallback(() => {
+    if (readOnly) return;
+    const idx = nodes.length + 1;
+    const nodeId = `custom-svc-${Date.now()}`;
+    const newNode: Node = {
+      id: nodeId,
+      type: 'metis',
+      position: {
+        x: COLUMN_GAP + ((idx % 3) - 1) * 60,
+        y: 120 + (idx % 4) * 70,
+      },
+      data: {
+        id: nodeId,
+        label: `Custom Service ${idx}`,
+        type: 'microservice',
+        kind: 'service',
+        provider: providerLabel,
+        description: 'Added interactively on canvas',
+      } satisfies CanvasNode,
+      sourcePosition: Position.Right,
+      targetPosition: Position.Left,
+    };
+    setNodes((current) => [...current, newNode]);
+    setSelectedId(nodeId);
+    sendCollabMessage({ type: 'topology_mutation', action: 'add_node', node: newNode });
+  }, [nodes.length, providerLabel, readOnly, sendCollabMessage, setNodes]);
+
+  const handleDeleteSelected = useCallback(() => {
+    if (readOnly || !selectedId) return;
+    setNodes((current) => current.filter((n) => n.id !== selectedId));
+    setEdges((current) => current.filter((e) => e.source !== selectedId && e.target !== selectedId));
+    sendCollabMessage({ type: 'topology_mutation', action: 'delete_node', nodeId: selectedId });
+    setSelectedId(null);
+  }, [readOnly, selectedId, sendCollabMessage, setEdges, setNodes]);
+
+  const handleRecalculateTopology = useCallback(async () => {
+    if (readOnly || !projectId || recalculating) return;
+    setRecalculating(true);
+    try {
+      const result = await fetchClient(`/projects/${projectId}/topology/recalculate`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          provider: (provider || architectureData.provider || '').toLowerCase() || undefined,
+          nodes: nodes.map((n) => {
+            const data = n.data as CanvasNode;
+            return {
+              id: n.id,
+              label: data.label,
+              type: data.type,
+              kind: data.kind,
+              provider: data.provider,
+              description: data.description,
+              isDatabase: data.isDatabase,
+              isApi: data.isApi,
+              isSecurity: data.isSecurity,
+            };
+          }),
+          edges: edges.map((e) => ({
+            id: e.id,
+            source: e.source,
+            target: e.target,
+            label: typeof e.label === 'string' ? e.label : undefined,
+          })),
+        }),
+      });
+      setRecalcSummary({
+        monthly_cost: result.monthly_cost,
+        terraform_valid: Boolean(result.terraform_valid),
+        validation_mode: result.validation_mode || 'static',
+        provider: result.provider || providerLabel,
+      });
+      setExportNotice(
+        `Recalculated (${result.provider?.toUpperCase() || providerLabel}): $${result.monthly_cost}/mo · Terraform ${result.terraform_valid ? 'valid' : 'needs review'} (${result.validation_mode})`,
+      );
+    } catch {
+      setExportNotice('Could not recalculate topology — check API connection.');
+    } finally {
+      setRecalculating(false);
+    }
+  }, [architectureData.provider, edges, nodes, projectId, provider, providerLabel, readOnly, recalculating]);
 
   const handleShare = useCallback(async () => {
     if (!projectId) return;
@@ -744,8 +905,6 @@ export function ArchitectureCanvas({
     setExportNotice('Print dialog opened — choose Save as PDF.');
   }, [baseName, edges, nodes, palette]);
 
-  const providerLabel = provider || architectureData.provider || 'Cloud';
-
   if (architectureData.nodes.length === 0) {
     return (
       <div className="flex h-full min-h-[320px] w-full items-center justify-center rounded-xl border border-dashed border-border bg-surface">
@@ -775,7 +934,7 @@ export function ArchitectureCanvas({
           }}
           onMove={(_, viewport) => setZoom(viewport.zoom)}
           onNodesChange={handleNodesChange}
-          onEdgesChange={onEdgesChange}
+          onEdgesChange={handleEdgesChange}
           onConnect={onConnect}
           onNodeClick={(_, node) => {
             setSelectedId(node.id);
@@ -831,18 +990,60 @@ export function ArchitectureCanvas({
                   Snapshot
                 </span>
               ) : (
-                showShareButton &&
-                projectId && (
+                <>
                   <Button
                     size="sm"
                     variant="ghost"
-                    className="h-7 gap-1.5 px-2 font-mono text-[9px] uppercase tracking-[0.12em]"
-                    onClick={handleShare}
+                    className="h-7 gap-1 px-2 font-mono text-[9px] uppercase tracking-[0.1em]"
+                    onClick={handleAddNode}
                   >
-                    <Share2 className="h-3 w-3" />
-                    Share
+                    <Plus className="h-3 w-3" />
+                    Add node
                   </Button>
-                )
+                  {selectedId && (
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      className="h-7 gap-1 px-2 font-mono text-[9px] uppercase tracking-[0.1em] text-primary"
+                      onClick={handleDeleteSelected}
+                    >
+                      <Trash2 className="h-3 w-3" />
+                      Remove
+                    </Button>
+                  )}
+                  {projectId && projectId !== 'default-project' && (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      disabled={recalculating}
+                      className="h-7 gap-1.5 px-2.5 font-mono text-[9px] uppercase tracking-[0.1em]"
+                      onClick={() => void handleRecalculateTopology()}
+                    >
+                      {recalculating ? (
+                        <Loader2 className="h-3 w-3 animate-spin" />
+                      ) : (
+                        <RefreshCw className="h-3 w-3" />
+                      )}
+                      Recalculate & Re-Validate
+                    </Button>
+                  )}
+                  {recalcSummary && (
+                    <span className="hidden rounded border border-accent/30 bg-accent/10 px-1.5 py-0.5 font-mono text-[8.5px] text-accent xl:inline">
+                      ${recalcSummary.monthly_cost}/mo · TF {recalcSummary.terraform_valid ? 'Valid' : 'Issues'}
+                    </span>
+                  )}
+                  {showShareButton && projectId && (
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      className="h-7 gap-1.5 px-2 font-mono text-[9px] uppercase tracking-[0.12em]"
+                      onClick={handleShare}
+                    >
+                      <Share2 className="h-3 w-3" />
+                      Share
+                    </Button>
+                  )}
+                </>
               )}
             </div>
           </Panel>

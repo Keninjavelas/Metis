@@ -18,6 +18,8 @@ const PAGES = [
   '/settings/guardian',
   '/plugins',
   '/pricing',
+  '/privacy',
+  '/terms',
   '/docs',
   '/faq',
   '/cost-analysis',

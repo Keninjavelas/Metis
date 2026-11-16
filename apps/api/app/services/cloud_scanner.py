@@ -202,10 +202,87 @@ def _summarize_changes(before: Mapping[str, Any], after: Mapping[str, Any]) -> d
     return changed_fields
 
 
+def parse_tfstate_or_hcl_topology(
+    raw_text: str,
+    *,
+    provider: str | None = None,
+) -> dict[str, Any]:
+    """Parse Terraform `.tfstate` JSON or `.tf` HCL into a normalized scanner snapshot."""
+    text = (raw_text or "").strip()
+    resources: dict[str, dict[str, Any]] = {}
+    detected_provider = _normalize_provider(provider) if provider else "aws"
+
+    if not text:
+        return {"provider": detected_provider, "resources": resources}
+
+    if text.startswith("{"):
+        try:
+            state = json.loads(text)
+            for item in state.get("resources") or []:
+                if not isinstance(item, Mapping):
+                    continue
+                rtype = str(item.get("type") or "unknown")
+                rname = str(item.get("name") or "resource")
+                bucket = resources.setdefault(rtype, {})
+                instances = item.get("instances") or [{}]
+                for idx, inst in enumerate(instances):
+                    attrs = dict((inst or {}).get("attributes") or {})
+                    inst_id = str(attrs.get("id") or f"{rtype}.{rname}" + (f"[{idx}]" if len(instances) > 1 else ""))
+                    attrs.setdefault("tf_name", rname)
+                    bucket[inst_id] = _sanitize_value(attrs) or {"tf_name": rname}
+            return {"provider": detected_provider, "resources": resources, "source_format": "tfstate"}
+        except Exception:
+            pass
+
+    # Fallback HCL block parser: resource "<type>" "<name>" { ... }
+    import re
+
+    for match in re.finditer(r'resource\s+"([^"]+)"\s+"([^"]+)"\s*\{', text):
+        rtype = match.group(1)
+        rname = match.group(2)
+        if rtype.startswith("azurerm_"):
+            detected_provider = "azure"
+        elif rtype.startswith("google_"):
+            detected_provider = "gcp"
+        elif rtype.startswith("aws_"):
+            detected_provider = "aws"
+
+        start = match.end()
+        depth = 1
+        pos = start
+        while pos < len(text) and depth > 0:
+            if text[pos] == "{":
+                depth += 1
+            elif text[pos] == "}":
+                depth -= 1
+            pos += 1
+        body = text[start : pos - 1]
+        attrs: dict[str, Any] = {"tf_name": rname}
+        for attr_match in re.finditer(r'^\s*([a-zA-Z0-9_]+)\s*=\s*(.+)$', body, flags=re.MULTILINE):
+            key = attr_match.group(1)
+            val = attr_match.group(2).strip().strip('"')
+            if not val.endswith("{") and not val.startswith("{"):
+                attrs[key] = val
+        bucket = resources.setdefault(rtype, {})
+        bucket[f"{rtype}.{rname}"] = _sanitize_value(attrs) or {"tf_name": rname}
+
+    return {"provider": detected_provider, "resources": resources, "source_format": "hcl"}
+
+
 def compute_state_delta(
     current_snapshot: Mapping[str, Any],
     baseline_snapshot: Mapping[str, Any] | None,
 ) -> dict[str, dict[str, list[dict[str, Any]]]]:
+    if baseline_snapshot and "resources" not in baseline_snapshot:
+        if isinstance(baseline_snapshot.get("tfstate"), str):
+            baseline_snapshot = parse_tfstate_or_hcl_topology(
+                baseline_snapshot["tfstate"], provider=baseline_snapshot.get("provider")
+            )
+        elif isinstance(baseline_snapshot.get("hcl"), str):
+            baseline_snapshot = parse_tfstate_or_hcl_topology(
+                baseline_snapshot["hcl"], provider=baseline_snapshot.get("provider")
+            )
+
     current_snapshot = _sanitize_snapshot(current_snapshot) or {}
     baseline_snapshot = _sanitize_snapshot(baseline_snapshot) or {}
     current_flat = _flatten_snapshot(current_snapshot)
@@ -578,4 +655,5 @@ __all__ = [
     "GCPScanner",
     "compute_state_delta",
     "get_cloud_diff",
+    "parse_tfstate_or_hcl_topology",
 ]

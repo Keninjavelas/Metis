@@ -8,13 +8,19 @@ simple keyword matching.
 Includes a feedback loop for learning from successful architectures.
 """
 
+import json
 from dataclasses import dataclass
 from typing import Any
 
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
 from app.schemas.domain import (
+    ComplianceFrameworkOutput,
     DomainPattern,
     PatternSelectionOutput,
     RequirementsExtraction,
+    ThreatItem,
 )
 
 
@@ -54,6 +60,16 @@ class ConstraintSatisfactionEngine:
                 "Tokenization Gateway",
             ],
             anti_patterns=["Public Cloud Storage", "Shared Database"],
+        ),
+        "psd2_compliance": ArchitectureConstraint(
+            name="PSD2 Open Banking & SCA Compliance",
+            weight=0.95,
+            required_patterns=[
+                "PSD2 Open Banking & SCA",
+                "Zero-Trust Network Access",
+                "Event-Driven Ledger",
+            ],
+            anti_patterns=["Public Cloud Storage", "Synchronous Only"],
         ),
         "hipaa_compliance": ArchitectureConstraint(
             name="HIPAA Compliance",
@@ -271,6 +287,17 @@ class ConstraintSatisfactionEngine:
                 "Health Checker",
             ],
         ),
+        "PSD2 Open Banking & SCA": DomainPattern(
+            name="PSD2 Open Banking & SCA",
+            description="Strong Customer Authentication (SCA), FAPI/OAuth2 dynamic linking, and consent auditing",
+            required_components=[
+                "OAuth2 FAPI Gateway",
+                "SCA MFA Verifier",
+                "Consent Ledger",
+                "Audit Logger",
+                "WAF",
+            ],
+        ),
     }
 
     def _extract_constraints(self, requirements: RequirementsExtraction) -> list[str]:
@@ -289,6 +316,13 @@ class ConstraintSatisfactionEngine:
             for keyword in ["pci", "payment", "cardholder", "credit card", "fintech"]
         ):
             active_constraints.append("pci_compliance")
+
+        # PSD2 Open Banking detection
+        if any(
+            keyword in text
+            for keyword in ["psd2", "open banking", "sca", "strong customer authentication", "sepa"]
+        ):
+            active_constraints.append("psd2_compliance")
 
         # HIPAA detection
         if any(
@@ -515,6 +549,291 @@ class ConstraintSatisfactionEngine:
     def get_constraint_weights(self) -> dict[str, float]:
         """Get current constraint weights (useful for debugging and monitoring)."""
         return {name: constraint.weight for name, constraint in self.CONSTRAINTS.items()}
+
+    def persist_weights(
+        self,
+        db: Session,
+        weights: dict[str, float] | None = None,
+        *,
+        organization_id: str | None = None,
+    ) -> dict[str, float]:
+        """Persist constraint weights to UserFeedback table for durability across restarts."""
+        from app.models.entities import UserFeedback
+
+        payload = dict(weights or self.get_constraint_weights())
+        record_type = f"pattern_weights:{organization_id}" if organization_id else "pattern_weights:global"
+        existing = db.scalar(
+            select(UserFeedback).where(UserFeedback.type == record_type)
+        )
+        serialized = json.dumps(payload, sort_keys=True)
+        if existing:
+            existing.description = serialized
+            existing.status = "active"
+        else:
+            db.add(
+                UserFeedback(
+                    user_id=None,
+                    type=record_type,
+                    description=serialized,
+                    status="active",
+                )
+            )
+        db.commit()
+        return payload
+
+    def load_persisted_weights(
+        self,
+        db: Session,
+        *,
+        organization_id: str | None = None,
+    ) -> dict[str, float]:
+        """Load persisted global (and optionally tenant-specific) constraint weights."""
+        from app.models.entities import UserFeedback
+
+        merged = self.get_constraint_weights()
+        types_to_check = ["pattern_weights:global"]
+        if organization_id:
+            types_to_check.append(f"pattern_weights:{organization_id}")
+
+        for record_type in types_to_check:
+            row = db.scalar(select(UserFeedback).where(UserFeedback.type == record_type))
+            if not row:
+                continue
+            try:
+                stored = json.loads(row.description or "{}")
+            except Exception:
+                continue
+            if isinstance(stored, dict):
+                for key, val in stored.items():
+                    if key in self.CONSTRAINTS and isinstance(val, (int, float)):
+                        clamped = max(0.5, min(1.0, float(val)))
+                        merged[key] = clamped
+                        if record_type == "pattern_weights:global":
+                            self.CONSTRAINTS[key].weight = clamped
+        return merged
+
+
+def _arch_inventory(architecture: dict[str, Any] | Any) -> dict[str, Any]:
+    arch_dict = (
+        architecture
+        if isinstance(architecture, dict)
+        else (architecture.model_dump() if hasattr(architecture, "model_dump") else {})
+    )
+    service_names: list[str] = []
+    service_descs: list[str] = []
+    for item in arch_dict.get("services") or []:
+        if isinstance(item, dict):
+            service_names.append(str(item.get("name", "")))
+            service_descs.append(str(item.get("responsibility", "")))
+        else:
+            service_names.append(str(getattr(item, "name", item)))
+            service_descs.append(str(getattr(item, "responsibility", "")))
+
+    datastores = [
+        str(d.get("name", d) if isinstance(d, dict) else d)
+        for d in (arch_dict.get("datastores") or [])
+    ]
+    apis = [
+        str(a.get("name", a) if isinstance(a, dict) else a)
+        for a in (arch_dict.get("apis") or [])
+    ]
+    connections = list(arch_dict.get("connections") or [])
+    deployment_model = str(arch_dict.get("deployment_model") or "")
+    corpus = " ".join(service_names + service_descs + datastores + apis + [deployment_model]).lower()
+    return {
+        "services": [s for s in service_names if s],
+        "datastores": [d for d in datastores if d],
+        "apis": [a for a in apis if a],
+        "connections": connections,
+        "deployment_model": deployment_model,
+        "corpus": corpus,
+    }
+
+
+def generate_stride_threats(
+    architecture: dict[str, Any] | Any,
+    *,
+    brief: str = "",
+    boardroom_constraints: list[str] | None = None,
+) -> list[ThreatItem]:
+    """Generate component-grounded STRIDE threats from the generated architecture graph."""
+    inv = _arch_inventory(architecture)
+    api_target = inv["apis"][0] if inv["apis"] else "Public API Gateway"
+    service_target = inv["services"][0] if inv["services"] else "Core Application Service"
+    secondary_service = inv["services"][1] if len(inv["services"]) > 1 else service_target
+    datastore_target = inv["datastores"][0] if inv["datastores"] else "Primary Datastore"
+    audit_target = next(
+        (s for s in inv["services"] if "audit" in s.lower() or "ledger" in s.lower()),
+        service_target,
+    )
+    corpus = inv["corpus"] + " " + " ".join(boardroom_constraints or []).lower() + " " + brief.lower()
+    has_waf = "waf" in corpus
+    has_mfa = any(tok in corpus for tok in ("mfa", "sca", "sso", "idp", "oauth", "auth"))
+
+    threats: list[ThreatItem] = [
+        ThreatItem(
+            title=f"Token & Identity Spoofing on {api_target}",
+            description=f"Forged or replayed bearer tokens targeting {api_target} before reaching {service_target}.",
+            likelihood="Medium" if not has_mfa else "Low",
+            impact="Critical",
+            severity="High" if not has_mfa else "Medium",
+            detection_strategy=f"Monitor abnormal JWT failures and anomalous IP velocity on {api_target}.",
+            mitigation_strategy=f"Enforce short-lived mTLS/OIDC tokens, MFA/SCA verification, and schema validation at {api_target}.",
+            ownership="Application Security",
+            mapping=["STRIDE: Spoofing", "OWASP API2:2023"],
+        ),
+        ThreatItem(
+            title=f"Payload & Ledger Tampering in {service_target}",
+            description=f"Unauthorized request mutation between {api_target} and {service_target} or direct writes bypassing validation.",
+            likelihood="Medium",
+            impact="High",
+            severity="High",
+            detection_strategy=f"Enable HMAC request signing verification and integrity checks on {service_target}.",
+            mitigation_strategy=f"Sign inter-service payloads, enforce strict IAM service roles, and validate invariants in {service_target}.",
+            ownership="Platform Engineering",
+            mapping=["STRIDE: Tampering", "OWASP A08:2021"],
+        ),
+        ThreatItem(
+            title=f"Audit Trail Repudiation on {audit_target}",
+            description=f"Disputed state-changing operations if {audit_target} lacks tamper-evident immutable logging.",
+            likelihood="Low",
+            impact="High",
+            severity="Medium",
+            detection_strategy=f"Alert on log sink drops or clock-skew gaps on {audit_target}.",
+            mitigation_strategy=f"Stream signed write-once audit events from {audit_target} into append-only storage.",
+            ownership="Security Operations",
+            mapping=["STRIDE: Repudiation", "SOC2 CC7.2"],
+        ),
+        ThreatItem(
+            title=f"Sensitive Data Exfiltration from {datastore_target}",
+            description=f"Exposure of sensitive records at rest or via misconfigured backups/queries in {datastore_target}.",
+            likelihood="Low",
+            impact="Critical",
+            severity="High",
+            detection_strategy=f"Enable query anomaly detection and KMS decrypt alerts on {datastore_target}.",
+            mitigation_strategy=f"Enforce KMS customer-managed encryption, TLS-only connections, and private subnet isolation for {datastore_target}.",
+            ownership="Data Security",
+            mapping=["STRIDE: Information Disclosure", "OWASP A02:2021"],
+        ),
+        ThreatItem(
+            title=f"Volumetric & Layer-7 DoS against {api_target}",
+            description=f"Burst traffic exhausting compute/connections between {api_target} and {datastore_target}.",
+            likelihood="High" if not has_waf else "Medium",
+            impact="High",
+            severity="High" if not has_waf else "Medium",
+            detection_strategy=f"Track 5xx saturation, P99 latency spikes, and DB pool exhaustion on {service_target}.",
+            mitigation_strategy=f"Deploy WAF rate limiting on {api_target}, circuit breakers in {service_target}, and connection pooling to {datastore_target}.",
+            ownership="Site Reliability Engineering",
+            mapping=["STRIDE: Denial of Service", "OWASP API4:2023"],
+        ),
+        ThreatItem(
+            title=f"Lateral Privilege Escalation across {secondary_service}",
+            description=f"Over-permissive runtime IAM roles allowing {secondary_service} to access unrelated tenants or datastores.",
+            likelihood="Low",
+            impact="Critical",
+            severity="High",
+            detection_strategy=f"Run continuous IAM permission analyzer and anomaly alerts on {secondary_service}.",
+            mitigation_strategy=f"Apply least-privilege scoped roles, zero-trust network policies, and tenant-level isolation on {secondary_service}.",
+            ownership="Cloud Security",
+            mapping=["STRIDE: Elevation of Privilege", "OWASP API5:2023"],
+        ),
+    ]
+    return threats
+
+
+def evaluate_architecture_compliance(
+    architecture: dict[str, Any] | Any,
+    *,
+    frameworks_hint: list[str] | None = None,
+    brief: str = "",
+    boardroom_constraints: list[str] | None = None,
+) -> list[ComplianceFrameworkOutput]:
+    """Evaluate compliance frameworks dynamically against architectural controls present."""
+    inv = _arch_inventory(architecture)
+    corpus = inv["corpus"] + " " + " ".join(boardroom_constraints or []).lower()
+
+    has_waf = "waf" in corpus or "armor" in corpus
+    has_kms_enc = any(tok in corpus for tok in ("encrypt", "kms", "vault", "tokenization", "tls"))
+    has_private_net = any(tok in corpus for tok in ("vpc", "private", "subnet", "segmentation", "multi-az", "boundary"))
+    has_audit = any(tok in corpus for tok in ("audit", "ledger", "log", "monitoring"))
+    has_auth_mfa = any(tok in corpus for tok in ("mfa", "sca", "sso", "idp", "oauth", "fapi", "rbac", "policy", "access control"))
+    has_tokenization = "tokenization" in corpus or "vault" in corpus
+
+    primary_svc = inv["services"][0] if inv["services"] else "Core Service"
+    primary_db = inv["datastores"][0] if inv["datastores"] else "Primary Datastore"
+    primary_api = inv["apis"][0] if inv["apis"] else "API Ingress"
+
+    framework_specs: dict[str, tuple[str, list[tuple[str, bool, str, str]]]] = {
+        "psd2": (
+            "PSD2",
+            [
+                (f"Strong Customer Authentication (SCA) & FAPI OAuth2 at {primary_api}", has_auth_mfa, "Add SCA/MFA verifier and FAPI dynamic linking gateway", "Enforce 2-factor dynamic linking per payment authorization"),
+                (f"Edge WAF & anti-tampering API protection on {primary_api}", has_waf, "Deploy WAF in blocking mode ahead of Open Banking APIs", "Configure OWASP Core Rule Set + mutual TLS (QWAC)"),
+                (f"Signed immutable consent & transaction ledger in {primary_db}", has_audit and has_kms_enc, "Add immutable consent audit trail with KMS encryption", "Retain PSD2 non-repudiation consent logs for statutory period"),
+            ],
+        ),
+        "pci": (
+            "PCI-DSS v4.0",
+            [
+                (f"Network segmentation & private subnet isolation around {primary_db}", has_private_net, "Isolate cardholder workloads in private VPC subnets", "Restrict egress and block direct public ingress to DB tier"),
+                (f"Cardholder tokenization & KMS encryption at rest ({primary_db})", has_kms_enc and has_tokenization, "Add tokenization gateway and KMS CMK encryption", "Rotate encryption keys annually per PCI-DSS Req 3.6"),
+                (f"WAF protection & audit logging across {primary_api} -> {primary_svc}", has_waf and has_audit, "Enable WAF + centralized immutable security audit logs", "Stream logs to SIEM with 1-year retention (Req 10)"),
+            ],
+        ),
+        "hipaa": (
+            "HIPAA",
+            [
+                (f"Encrypted PHI boundary & secrets vaulting for {primary_db}", has_kms_enc, "Enforce FIPS 140-2/KMS encryption on all PHI stores", "Execute BAA with cloud provider and rotate KMS keys"),
+                (f"Role-based access control & SSO/MFA before {primary_svc}", has_auth_mfa, "Mandate SAML SSO + MFA + least-privilege RBAC", "Enforce automatic session timeout and unique user IDs"),
+                (f"Tamper-evident PHI access audit trail across {primary_svc}", has_audit, "Deploy centralized Audit Logger for all PHI reads/writes", "Review access logs weekly for anomalous exports"),
+            ],
+        ),
+        "gdpr": (
+            "GDPR",
+            [
+                (f"Data minimization, KMS encryption & pseudonymization on {primary_db}", has_kms_enc, "Encrypt PII columns with KMS and support crypto-shredding", "Implement automated DSR erasure/export workflows"),
+                (f"Access governance & tenant isolation across {primary_svc}", has_auth_mfa and has_private_net, "Enforce row-level tenant isolation and RBAC policies", "Document processing boundaries & EU regional pinning"),
+                (f"Breach detection audit trail & monitoring on {primary_api}", has_audit, "Enable 72-hour breach detection telemetry & audit logs", "Alert security officer automatically on bulk PII reads"),
+            ],
+        ),
+        "soc2": (
+            "SOC2 Type II",
+            [
+                (f"Change & access control boundaries around {primary_svc}", has_auth_mfa or has_private_net, "Enforce RBAC, SSO, and private network segmentation", "Require peer review and automated CI policy checks"),
+                (f"Encryption in transit & at rest across {primary_db}", has_kms_enc, "Mandate TLS 1.2+ and KMS encryption at rest", "Track certificate expiry and key rotation in CMDB"),
+                (f"Continuous security monitoring & audit logging on {primary_api}", has_audit, "Add centralized audit logging and anomaly alerting", "Capture quarterly access reviews and evidence snapshots"),
+            ],
+        ),
+    }
+
+    combined_hints = " ".join(frameworks_hint or []).lower() + " " + brief.lower()
+    selected_keys: list[str] = []
+    if any(k in combined_hints for k in ("psd2", "open banking", "sca", "sepa")):
+        selected_keys.append("psd2")
+    if any(k in combined_hints for k in ("pci", "payment", "cardholder", "fintech")):
+        selected_keys.append("pci")
+    if any(k in combined_hints for k in ("hipaa", "phi", "health", "patient", "medical")):
+        selected_keys.append("hipaa")
+    if any(k in combined_hints for k in ("gdpr", "eu ", "europe", "privacy", "global")):
+        selected_keys.append("gdpr")
+    if any(k in combined_hints for k in ("soc2", "saas", "enterprise")) or not selected_keys:
+        selected_keys.append("soc2")
+
+    results: list[ComplianceFrameworkOutput] = []
+    for key in selected_keys:
+        fw_name, checks = framework_specs[key]
+        controls = [desc for desc, present, _, _ in checks if present]
+        gaps = [gap for _, present, gap, _ in checks if not present]
+        recommendations = [rec for _, _, _, rec in checks]
+        results.append(
+            ComplianceFrameworkOutput(
+                name=fw_name,
+                controls=controls,
+                gaps=gaps,
+                recommendations=recommendations,
+            )
+        )
+    return results
 
 
 # Singleton instance

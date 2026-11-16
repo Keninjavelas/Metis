@@ -56,14 +56,20 @@ function TopRail() {
 
   useEffect(() => {
     if (!isDesktop) return;
-    const format = () =>
-      new Intl.DateTimeFormat("en-GB", {
-        timeZone: "Asia/Singapore",
+    const format = () => {
+      const now = new Date();
+      const time = new Intl.DateTimeFormat(undefined, {
         hour: "2-digit",
         minute: "2-digit",
         second: "2-digit",
         hour12: false,
-      }).format(new Date());
+      }).format(now);
+      const zonePart =
+        new Intl.DateTimeFormat(undefined, { timeZoneName: "short" })
+          .formatToParts(now)
+          .find((part) => part.type === "timeZoneName")?.value || "LOCAL";
+      return `${time} ${zonePart}`;
+    };
     setClock(format());
     const timer = window.setInterval(() => setClock(format()), 1000);
     return () => window.clearInterval(timer);
@@ -105,7 +111,7 @@ function TopRail() {
           {status.label}
         </span>
         <span className="h-3 w-px bg-border" aria-hidden />
-        <span className="font-mono tabular-nums text-foreground/60">{clock} SGT</span>
+        <span className="font-mono tabular-nums text-foreground/60">{clock}</span>
       </div>
     </div>
   );
@@ -121,7 +127,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     () => typeof window !== "undefined" && window.matchMedia("(min-width: 1024px)").matches
   );
   const isPresentationMode = useMetisStore((state) => state.isPresentationMode);
-  const isPublicPage = pathname?.startsWith("/login") || pathname?.startsWith("/snapshot/");
+  const isPublicPage =
+    pathname?.startsWith("/login") ||
+    pathname?.startsWith("/snapshot/") ||
+    pathname === "/privacy" ||
+    pathname === "/terms";
 
   useEffect(() => {
     setMounted(true);

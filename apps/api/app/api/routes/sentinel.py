@@ -11,11 +11,13 @@ from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from pydantic import BaseModel, Field
+from sqlalchemy import select
 
 from app.api.deps import get_current_user
 from app.db.session import get_db
 from app.models.entities import Project, User
 from app.services import audit
+from app.services.baseline_service import BaselineService
 
 router = APIRouter(prefix="/api/v1/sentinel", tags=["sentinel"])
 
@@ -44,6 +46,12 @@ def ingest_sentinel_diff(
                 status_code=status.HTTP_404_NOT_FOUND,
                 detail="Project not found.",
             )
+    else:
+        project = db.scalar(
+            select(Project)
+            .where(Project.organization_id == current_user.organization_id)
+            .order_by(Project.created_at.desc())
+        )
 
     counts = {
         section: sum(
@@ -54,6 +62,24 @@ def ingest_sentinel_diff(
         for section in ("added", "removed", "modified")
     }
     received_at = datetime.now(UTC)
+
+    baseline_id: str | None = None
+    if project is not None:
+        snapshot_payload = {
+            "provider": payload.provider.lower(),
+            "region": payload.region,
+            "anonymized_account_hash": payload.anonymized_account_hash,
+            "drift_detected": payload.drift_detected,
+            "resources": payload.diff,
+            "counts": counts,
+            "source": "sentinel",
+            "captured_at": received_at.isoformat(),
+        }
+        baseline = BaselineService(db).save_snapshot(
+            project.id, payload.provider.lower(), snapshot_payload
+        )
+        baseline_id = baseline.id
+
     audit.record(
         db,
         organization_id=current_user.organization_id,
@@ -69,6 +95,7 @@ def ingest_sentinel_diff(
             "drift_detected": payload.drift_detected,
             "counts": counts,
             "diff": payload.diff,
+            "baseline_snapshot_id": baseline_id,
             "received_at": received_at.isoformat(),
         },
     )
@@ -79,5 +106,6 @@ def ingest_sentinel_diff(
         "drift_detected": payload.drift_detected,
         "counts": counts,
         "project_id": project.id if project else None,
+        "baseline_snapshot_id": baseline_id,
         "received_at": received_at.isoformat(),
     }

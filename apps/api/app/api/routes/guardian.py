@@ -12,6 +12,7 @@ from sqlalchemy import select
 from app.api.deps import get_current_user
 from app.db.session import get_db
 from app.models.entities import GuardianSettings, User, UserRole
+from app.services import entitlements
 from app.services.guardian_orchestrator import build_orchestrator
 
 logger = logging.getLogger(__name__)
@@ -172,6 +173,7 @@ def test_slack_webhook(
 def trigger_guardian_scan(
     db=Depends(get_db),
     current_user: User = Depends(get_current_user),
+    _quota=Depends(entitlements.require_guardian_scan_quota),
 ):
     """Trigger an immediate Guardian drift scan for the caller's organization."""
     if current_user.role not in (UserRole.ADMIN, UserRole.ARCHITECT):
@@ -180,6 +182,7 @@ def trigger_guardian_scan(
             detail="Only Admins or Architects can run Guardian scans.",
         )
 
+    entitlements.increment_usage(db, organization_id=current_user.organization_id, metric="guardian_scans")
     row = _get_or_create_settings(db, current_user.organization_id)
     scan_failed = False
     try:

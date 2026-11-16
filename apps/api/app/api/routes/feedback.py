@@ -42,6 +42,10 @@ def list_feedback(
 ):
     results = db.scalars(
         select(UserFeedback)
+        .where(
+            UserFeedback.type != "pattern_feedback",
+            ~UserFeedback.type.like("pattern_weights%"),
+        )
         .order_by(UserFeedback.created_at.desc())
     ).all()
     return results

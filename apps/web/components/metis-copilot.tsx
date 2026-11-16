@@ -12,7 +12,12 @@ import {
   X,
 } from "lucide-react";
 
-import { askAboutProject, explainProjectContext, type GuideResponse } from "@/lib/api/guide";
+import {
+  askAboutProject,
+  explainProjectContext,
+  runWhatIfAnalysis,
+  type GuideResponse,
+} from "@/lib/api/guide";
 import { Button, Textarea } from "@/components/ui";
 import { cn } from "@/lib/utils";
 
@@ -30,10 +35,19 @@ export type GuideRequest =
 type Turn = {
   id: string;
   question: string;
+  mode?: "contextual" | "project" | "what-if";
+  recommendation?: string;
+  cached?: boolean;
   response?: GuideResponse;
   error?: string;
   pending: boolean;
 };
+
+const WHAT_IF_EXAMPLES = [
+  "Switch cloud provider from AWS to Azure",
+  "Increase capacity by 2x for peak traffic",
+  "What if we switch primary DB to serverless multi-region?",
+];
 
 const TAB_LABELS: Record<string, string> = {
   overview: "Overview",
@@ -136,6 +150,20 @@ function AssistantTurn({ turn, onAsk }: { turn: Turn; onAsk: (question: string) 
           </div>
         ) : response ? (
           <>
+            {turn.mode === "what-if" && (turn.recommendation || turn.cached !== undefined) && (
+              <div className="mb-2 flex flex-wrap items-center gap-1.5">
+                {turn.recommendation && (
+                  <span className="rounded-full border border-primary/30 bg-primary/[0.08] px-2 py-0.5 font-mono text-[9px] uppercase tracking-[0.08em] text-primary">
+                    {turn.recommendation.replace(/_/g, " ")}
+                  </span>
+                )}
+                {turn.cached !== undefined && (
+                  <span className="rounded-full border border-border bg-background px-2 py-0.5 font-mono text-[9px] uppercase tracking-[0.08em] text-secondary">
+                    {turn.cached ? "Cache hit" : "Fresh perturbation"}
+                  </span>
+                )}
+              </div>
+            )}
             <h3 className="font-display text-[17px] leading-snug tracking-[-0.01em] text-foreground">
               {response.title}
             </h3>
@@ -212,6 +240,7 @@ export function MetisCopilot({
 }) {
   const [turns, setTurns] = useState<Turn[]>([]);
   const [question, setQuestion] = useState("");
+  const [whatIfMode, setWhatIfMode] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const lastNonce = useRef<number>(0);
@@ -225,9 +254,21 @@ export function MetisCopilot({
     }: {
       id: string;
       prompt: string;
-      mode: "contextual" | "project";
+      mode: "contextual" | "project" | "what-if";
       topic?: string;
     }) => {
+      if (mode === "what-if" && runId) {
+        const res = await runWhatIfAnalysis(projectId, {
+          changeDescription: prompt,
+          runId,
+        });
+        return {
+          id,
+          recommendation: res.recommendation,
+          cached: res.cached,
+          data: res.analysis,
+        };
+      }
       if (mode === "contextual") {
         return {
           id,
@@ -248,10 +289,12 @@ export function MetisCopilot({
         }),
       };
     },
-    onSuccess: ({ id, data }) => {
+    onSuccess: ({ id, data, recommendation, cached }) => {
       setTurns((current) =>
         current.map((turn) =>
-          turn.id === id ? { ...turn, pending: false, response: data } : turn,
+          turn.id === id
+            ? { ...turn, pending: false, response: data, recommendation, cached }
+            : turn,
         ),
       );
     },
@@ -275,15 +318,16 @@ export function MetisCopilot({
   const { mutate } = mutation;
 
   const send = useCallback(
-    (prompt: string, mode: "contextual" | "project" = "project", topic?: string) => {
+    (prompt: string, mode: "contextual" | "project" | "what-if" = "project", topic?: string) => {
       const trimmed = prompt.trim();
       if (!trimmed) return;
+      const effectiveMode = mode === "project" && whatIfMode && runId ? "what-if" : mode;
       const id = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
-      setTurns((current) => [...current, { id, question: trimmed, pending: true }]);
+      setTurns((current) => [...current, { id, question: trimmed, mode: effectiveMode, pending: true }]);
       setQuestion("");
-      mutate({ id, prompt: trimmed, mode, topic });
+      mutate({ id, prompt: trimmed, mode: effectiveMode, topic });
     },
-    [mutate],
+    [mutate, runId, whatIfMode],
   );
 
   useEffect(() => {
@@ -394,12 +438,26 @@ export function MetisCopilot({
                   </button>
                 </div>
               </div>
-              <div className="mt-2.5 flex items-center gap-1.5">
+              <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
                 <span className="inline-flex items-center gap-1 rounded-full border border-border bg-background px-2 py-0.5 font-mono text-[9px] uppercase tracking-[0.08em] text-secondary">
                   <MessageSquare className="h-2.5 w-2.5" />
                   Viewing {activeLabel}
                 </span>
-                <span className="text-[10px] text-secondary">Answers use this tab as context</span>
+                {runId && (
+                  <button
+                    type="button"
+                    onClick={() => setWhatIfMode((prev) => !prev)}
+                    aria-pressed={whatIfMode}
+                    className={cn(
+                      "inline-flex items-center gap-1 rounded-full border px-2 py-0.5 font-mono text-[9px] uppercase tracking-[0.08em] transition-colors",
+                      whatIfMode
+                        ? "border-primary/40 bg-primary/10 text-primary"
+                        : "border-border bg-background text-secondary hover:text-foreground",
+                    )}
+                  >
+                    What-If {whatIfMode ? "On" : "Off"}
+                  </button>
+                )}
               </div>
             </header>
 
@@ -433,6 +491,26 @@ export function MetisCopilot({
                       ))}
                     </div>
                   </div>
+                  {runId && (
+                    <div>
+                      <p className="eyebrow mb-2">Instant What-If scenarios</p>
+                      <div className="flex flex-col gap-1.5">
+                        {WHAT_IF_EXAMPLES.map((scenario) => (
+                          <button
+                            key={scenario}
+                            type="button"
+                            onClick={() => send(scenario, "what-if")}
+                            className="flex items-center justify-between gap-3 rounded-lg border border-border bg-surface px-3 py-2 text-left text-[11.5px] text-foreground/85 transition-colors hover:border-primary/40 hover:text-primary"
+                          >
+                            {scenario}
+                            <span className="font-mono text-[9px] uppercase tracking-[0.08em] text-primary">
+                              What-If
+                            </span>
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
                 </div>
               ) : (
                 <div className="space-y-4" aria-live="polite">

@@ -219,6 +219,8 @@ export function ArtifactCenter({ run, presentationMode = false }: ArtifactCenter
           </div>
         </section>
 
+        <TerraformVerificationCard run={run} />
+
         <DeployPanel projectId={run.project_id} />
       </div>
 
@@ -331,6 +333,47 @@ function ArtifactPreview({ artifact, onOpen }: { artifact: Artifact; onOpen: () 
         Open in browser
       </Button>
     </div>
+  );
+}
+
+function TerraformVerificationCard({ run }: { run: WorkflowRun }) {
+  const remediation = run.agent_outputs?.find((o) => o.agent_name === "terraform_remediation")?.json_output;
+  if (!remediation || typeof remediation !== "object") return null;
+
+  const trace = Array.isArray(remediation.remediation_trace) ? remediation.remediation_trace : [];
+  const allFixes = trace.flatMap((step: any) => (Array.isArray(step?.fixes_applied) ? step.fixes_applied : []));
+  const isValid = Boolean(remediation.valid);
+
+  return (
+    <section className="rounded-2xl border border-border bg-surface p-5 shadow-card">
+      <div className="mb-3 flex items-center justify-between gap-2">
+        <h4 className="text-sm font-semibold text-foreground">Self-Healing Terraform</h4>
+        <span
+          className={cn(
+            "rounded-full border px-2 py-0.5 font-mono text-[10px] font-semibold uppercase",
+            isValid
+              ? "border-accent/30 bg-accent/10 text-accent"
+              : "border-primary/30 bg-primary/10 text-primary"
+          )}
+        >
+          {isValid ? "Valid" : "Needs review"}
+        </span>
+      </div>
+      <div className="space-y-2.5">
+        <MetaItem label="Mode" value={String(remediation.validation_mode || "full")} />
+        <MetaItem label="Passes" value={String(remediation.iterations ?? trace.length ?? 1)} />
+        <MetaItem label="Patches" value={String(allFixes.length)} />
+      </div>
+      {allFixes.length > 0 && (
+        <ul className="mt-3 space-y-1.5 border-t border-border pt-3 text-[11.5px] text-secondary">
+          {allFixes.slice(0, 5).map((fix: string, index: number) => (
+            <li key={`${index}-${fix.slice(0, 20)}`} className="leading-snug">
+              • {fix}
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
   );
 }
 

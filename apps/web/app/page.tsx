@@ -76,17 +76,10 @@ export default function Home() {
 
   useEffect(() => {
     const now = new Date();
-    const hour = Number(
-      new Intl.DateTimeFormat("en-GB", {
-        timeZone: "Asia/Singapore",
-        hour: "2-digit",
-        hour12: false,
-      }).format(now)
-    );
+    const hour = now.getHours();
     setGreeting(hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening");
     setDateLabel(
-      new Intl.DateTimeFormat("en-GB", {
-        timeZone: "Asia/Singapore",
+      new Intl.DateTimeFormat(undefined, {
         weekday: "short",
         day: "2-digit",
         month: "short",
@@ -435,7 +428,11 @@ export default function Home() {
       {guideScenario && <ScenarioGuide scenario={guideScenario} onClose={() => setGuideScenario(null)} />}
 
       {isPresentationOpen && (
-        <PresentationMode isOpen onClose={() => setIsPresentationOpen(false)} />
+        <PresentationMode
+          isOpen
+          onClose={() => setIsPresentationOpen(false)}
+          project={projects[0] || null}
+        />
       )}
       <EmbedBadgeModal isOpen={isEmbedBadgeOpen} onClose={() => setIsEmbedBadgeOpen(false)} />
     </div>

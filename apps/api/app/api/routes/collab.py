@@ -88,8 +88,14 @@ async def websocket_collab_endpoint(
                 }
                 await collab_hub_instance.broadcast(project_id, presence_msg, sender=None)
 
-            elif msg_type == "node_update" or msg_type == "canvas_sync" or msg_type == "cursor_move":
-                # Broadcast LWW change to all peers
+            elif msg_type in {
+                "node_update",
+                "edge_update",
+                "topology_mutation",
+                "canvas_sync",
+                "cursor_move",
+            }:
+                # Broadcast LWW change & structural topology mutations to all peers
                 await collab_hub_instance.broadcast(project_id, message, sender=websocket)
 
     except WebSocketDisconnect:

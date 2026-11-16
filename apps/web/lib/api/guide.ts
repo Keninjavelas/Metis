@@ -16,7 +16,16 @@ export interface GuideResponse {
   key_points: string[];
   suggested_questions: string[];
   citations: string[];
-  evidence: GuideEvidence;
+  evidence?: GuideEvidence;
+}
+
+export interface WhatIfResponse {
+  proposed_change: string;
+  analysis: GuideResponse;
+  affected_artifacts: string[];
+  current_run_id: string;
+  recommendation: string;
+  cached: boolean;
 }
 
 export async function explainProjectContext(
@@ -52,4 +61,21 @@ export async function askAboutProject(
       workspace_view: payload.workspaceView,
     }),
   }) as Promise<GuideResponse>;
+}
+
+export async function runWhatIfAnalysis(
+  projectId: string,
+  payload: { changeDescription: string; runId: string; affectedArtifacts?: string[] },
+) {
+  return fetchClient(`/projects/${projectId}/guide/what-if`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      change_description: payload.changeDescription,
+      run_id: payload.runId,
+      affected_artifacts: payload.affectedArtifacts ?? ["architecture", "cost_modeling", "adrs"],
+    }),
+  }) as Promise<WhatIfResponse>;
 }

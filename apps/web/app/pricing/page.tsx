@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { Check, CheckCircle2, Loader2, Minus } from "lucide-react";
 import Script from "next/script";
 
@@ -11,6 +12,14 @@ import { useTheme } from "@/lib/theme-context";
 
 const BILLING_ENABLED = process.env.NEXT_PUBLIC_ENABLE_BILLING === "true";
 const SALES_EMAIL = "sales@metis.ai";
+
+type CurrencyCode = "USD" | "EUR" | "INR";
+
+const CURRENCY_PRICES: Record<CurrencyCode, Record<"starter" | "pro" | "team" | "enterprise", string>> = {
+  USD: { starter: "$0", pro: "$9", team: "$29", enterprise: "Custom" },
+  EUR: { starter: "€0", pro: "€8", team: "€27", enterprise: "Custom" },
+  INR: { starter: "₹0", pro: "₹665", team: "₹2,375", enterprise: "Custom" },
+};
 
 type Plan = {
   name: string;
@@ -211,6 +220,7 @@ export default function PricingPage() {
   const { user } = useTheme();
   const [loadingTier, setLoadingTier] = useState<string | null>(null);
   const [checkoutError, setCheckoutError] = useState<string | null>(null);
+  const [currency, setCurrency] = useState<CurrencyCode>("USD");
 
   const handleSelect = async (plan: Plan) => {
     setCheckoutError(null);
@@ -263,8 +273,30 @@ export default function PricingPage() {
             </>
           }
           description="Start free, then upgrade when your team needs more projects, runs, or governance. Provider usage is billed by your provider; Metis charges for the workspace."
-          meta="INR · MONTHLY"
+          meta={`${currency} · MONTHLY`}
         />
+
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <p className="text-xs text-secondary">
+            Global checkout via Lemon Squeezy with automatic regional currency &amp; VAT/GST handling.
+          </p>
+          <div className="inline-flex rounded-full border border-border bg-surface p-1" role="group" aria-label="Display currency">
+            {(["USD", "EUR", "INR"] as CurrencyCode[]).map((code) => (
+              <button
+                key={code}
+                type="button"
+                onClick={() => setCurrency(code)}
+                className={`rounded-full px-3 py-1 font-mono text-[11px] font-semibold transition-colors ${
+                  currency === code
+                    ? "bg-primary text-primary-foreground"
+                    : "text-secondary hover:text-foreground"
+                }`}
+              >
+                {code}
+              </button>
+            ))}
+          </div>
+        </div>
 
         {!BILLING_ENABLED && (
           <div className="rounded-xl border border-amber-500/25 bg-amber-500/[0.06] px-4 py-3 text-[13px] leading-relaxed text-amber-400">
@@ -308,7 +340,7 @@ export default function PricingPage() {
 
                 <div className="mt-5 flex items-baseline gap-1.5">
                   <span className="font-display text-[2.6rem] leading-none tracking-[-0.04em] text-foreground">
-                    {plan.price}
+                    {CURRENCY_PRICES[currency][plan.tier]}
                   </span>
                   {plan.period && (
                     <span className="text-[11px] font-medium text-secondary">{plan.period}</span>
@@ -417,18 +449,27 @@ export default function PricingPage() {
               </div>
               <div className="space-y-3 text-[13px] leading-relaxed text-secondary">
                 <p>
-                  Paid plans are billed monthly in INR through Lemon Squeezy. You can cancel from the billing portal, and
-                  the workspace returns to the Starter limits at the end of the billing period.
+                  Paid plans renew monthly in your local currency through Lemon Squeezy (Merchant of Record), which
+                  calculates VAT, GST, and sales tax automatically at checkout. You can cancel from the billing portal,
+                  and the workspace returns to Starter limits at the end of the billing period.
                 </p>
                 <p>
                   LLM usage is not included. With BYOK, requests go to your provider account at their published rates. The
                   deterministic provider needs no key and incurs no model cost.
                 </p>
                 <p>
-                  Questions about an invoice or an Enterprise deployment?{" "}
+                  Questions about an invoice, GDPR data export, or Enterprise SLA?{" "}
                   <a href={`mailto:${SALES_EMAIL}`} className="link-underline font-medium text-primary">
                     Contact sales
                   </a>
+                  {" · "}
+                  <Link href="/privacy" className="link-underline font-medium text-foreground">
+                    Privacy Policy
+                  </Link>
+                  {" · "}
+                  <Link href="/terms" className="link-underline font-medium text-foreground">
+                    Terms of Service
+                  </Link>
                   .
                 </p>
               </div>

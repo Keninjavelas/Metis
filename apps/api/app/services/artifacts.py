@@ -17,12 +17,15 @@ from app.core.config import settings
 from app.models.entities import Artifact, WorkflowRun
 from app.schemas.domain import (
     ArchitectureOutput,
+    BoardroomDebateOutput,
     ComplianceOutput,
+    CostModelingOutput,
     DeliveryPlanOutput,
     RequirementsExtraction,
     RiskOutput,
 )
 from app.services.storage import StorageService
+from app.services.terraform_generator import detect_cloud_provider
 from app.services.terraform_generator import generator as terraform_generator
 
 
@@ -37,6 +40,8 @@ class ArtifactService:
         workflow_run: WorkflowRun,
         project_name: str,
         payload: dict[str, Any],
+        terraform_code_override: str | None = None,
+        remediation_report: dict[str, Any] | None = None,
     ) -> list[Artifact]:
         run_dir = settings.artifact_directory / workflow_run.id
         run_dir.mkdir(parents=True, exist_ok=True)
@@ -47,7 +52,16 @@ class ArtifactService:
         artifacts.append(self._write_pptx(run_dir, workflow_run, project_name, payload))
         artifacts.append(self._write_pdf(run_dir, workflow_run, project_name, payload))
         artifacts.extend(self._write_diagrams(run_dir, workflow_run, payload))
-        artifacts.append(self._write_terraform(run_dir, workflow_run, project_name, payload))
+        artifacts.append(
+            self._write_terraform(
+                run_dir,
+                workflow_run,
+                project_name,
+                payload,
+                terraform_code_override=terraform_code_override,
+                remediation_report=remediation_report,
+            )
+        )
         
         # Save artifacts to DB so we can reference them in the bundle
         self.db.add_all(artifacts)
@@ -250,7 +264,16 @@ class ArtifactService:
             self._register(workflow_run, "diagram", mermaid_path, "text/plain"),
         ]
 
-    def _write_terraform(self, run_dir: Path, workflow_run: WorkflowRun, project_name: str, payload: dict[str, Any]) -> Artifact:
+    def _write_terraform(
+        self,
+        run_dir: Path,
+        workflow_run: WorkflowRun,
+        project_name: str,
+        payload: dict[str, Any],
+        *,
+        terraform_code_override: str | None = None,
+        remediation_report: dict[str, Any] | None = None,
+    ) -> Artifact:
         """Generate executable Terraform code from architecture."""
         architecture_dict = payload.get("architecture", {})
         requirements_dict = payload.get("requirements", {})
@@ -258,25 +281,40 @@ class ArtifactService:
         # Convert dicts to Pydantic models
         architecture = ArchitectureOutput(**architecture_dict)
         requirements = RequirementsExtraction(**requirements_dict)
-        
-        # Generate Terraform code
-        terraform_code = terraform_generator.generate(
-            architecture=architecture,
-            requirements=requirements,
-            provider="aws",  # Default to AWS, can be made configurable
-        )
-        
+        target_provider = detect_cloud_provider(architecture, requirements)
+
+        # Use remediated HCL if provided, otherwise generate HCL for target provider
+        if terraform_code_override is not None:
+            terraform_code = terraform_code_override
+        else:
+            terraform_code = terraform_generator.generate(
+                architecture=architecture,
+                requirements=requirements,
+                provider=target_provider,
+            )
+
         # Write main.tf
         main_tf_path = run_dir / "main.tf"
         main_tf_path.write_text(terraform_code, encoding="utf-8")
+
+        # Write AWS variables.tf only for AWS configs that don't declare aws_region inline
+        if target_provider == "aws" and 'variable "aws_region"' not in terraform_code:
+            variables_tf = self._generate_terraform_variables(project_name)
+            variables_tf_path = run_dir / "variables.tf"
+            variables_tf_path.write_text(variables_tf, encoding="utf-8")
         
-        # Write variables.tf
-        variables_tf = self._generate_terraform_variables(project_name)
-        variables_tf_path = run_dir / "variables.tf"
-        variables_tf_path.write_text(variables_tf, encoding="utf-8")
-        
+        validation_warnings: str | None = None
+        if remediation_report:
+            final_val = remediation_report.get("final_validation") or {}
+            warn_items = list(final_val.get("security_warnings") or [])
+            if warn_items:
+                validation_warnings = "\n".join(f"- {item}" for item in warn_items)
+
         # Write README for Terraform
-        readme_tf = self._generate_terraform_readme(project_name)
+        readme_tf = self._generate_terraform_readme(
+            project_name,
+            validation_warnings=validation_warnings,
+        )
         readme_tf_path = run_dir / "TERRAFORM_README.md"
         readme_tf_path.write_text(readme_tf, encoding="utf-8")
         
@@ -421,11 +459,21 @@ def build_payload(
     risks: RiskOutput,
     compliance: ComplianceOutput,
     delivery: DeliveryPlanOutput,
+    cost_modeling: CostModelingOutput | None = None,
+    boardroom_debate: BoardroomDebateOutput | None = None,
+    terraform_remediation: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
-    return {
+    payload: dict[str, Any] = {
         "requirements": requirements.model_dump(),
         "architecture": architecture.model_dump(),
         "risks": risks.model_dump(),
         "compliance": compliance.model_dump(),
         "delivery": delivery.model_dump(),
     }
+    if cost_modeling is not None:
+        payload["cost_modeling"] = cost_modeling.model_dump()
+    if boardroom_debate is not None:
+        payload["boardroom_debate"] = boardroom_debate.model_dump()
+    if terraform_remediation is not None:
+        payload["terraform_remediation"] = terraform_remediation
+    return payload

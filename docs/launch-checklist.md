@@ -1,14 +1,25 @@
 # Metis Launch Checklist
 
-Last verified: October 26, 2026
+Last verified: November 15, 2026
 
 ## Verified locally
 
 - The migration chain covers the ORM: `tests/test_migration_schema.py` passes
   inside the suite below. Production applies migrations on boot via the image
   entrypoint (`alembic upgrade head`), so a schema gap fails loudly there.
-- Backend test suite passes: `177 passed` in about 2 minutes 20 seconds
-  (`python -m pytest tests -q` in `apps/api`, 2026-10-26).
+- Backend lint passes: `python -m ruff check app` reports 0 errors.
+- Backend test suite passes (`192 passed` in `apps/api`, including causal
+  boardroom synthesis, multi-cloud `aws`/`azure`/`gcp` HCL + `terraform
+  validate -json` remediation via warm provider cache, SKU-weighted Monte Carlo
+  costing, graph-grounded STRIDE & PSD2 checks, LLM retry/fallback auditability,
+  `.tfstate`/HCL drift parsing, quota enforcement, `packages/schemas/*.schema.json`
+  contracts, and GDPR/webhook commercial checks).
+- Frontend checks pass: `npx tsc --noEmit`, `npm run lint`, and `npm run build`
+  build all 33 routes cleanly, including `/privacy`, `/terms`, multi-currency
+  `/pricing` (USD/EUR/INR), bidirectional `ArchitectureCanvas`, What-If Copilot
+  mode, and `Deterministic Fallback` run badges.
+- Guardian APScheduler lifespan wired in `apps/api/app/main.py` (`enable_guardian_scheduler` flag, disabled automatically when `app_env == "test"`).
+- CI workflow updated (`.github/workflows/ci.yml`): Python 3.12, `hashicorp/setup-terraform@v3`, full `pytest tests -q`, and `npx --workspace web tsc --noEmit`.
 - End-to-end smoke suite passes: `2 passed` in about 4.2 minutes
   (`npm run test:e2e`, 2026-10-26). It loads 22 top-level routes in Chromium
   as the demo user and asserts no HTTP >= 400, no React error boundary, and no

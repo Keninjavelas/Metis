@@ -2,26 +2,60 @@ from __future__ import annotations
 
 import asyncio
 import json
+import logging
 import re
 from typing import Any
 
 import httpx
-from pydantic import BaseModel
+from pydantic import BaseModel, ValidationError
 from sqlalchemy import select
 from sqlalchemy.orm import Session
+
+logger = logging.getLogger(__name__)
+
+
+class ProviderExecutionError(RuntimeError):
+    """Structured error raised when a live LLM provider fails and fallback is disabled."""
+
+    def __init__(self, provider_name: str, reason: str, *, status_code: int | None = None):
+        self.provider_name = provider_name
+        self.reason = reason
+        self.status_code = status_code
+        super().__init__(f"[{provider_name}] {reason}")
+
+
+def _strip_json_fences(raw: str) -> str:
+    text = (raw or "").strip()
+    if text.startswith("```"):
+        lines = text.splitlines()
+        if lines and lines[0].startswith("```"):
+            lines = lines[1:]
+        if lines and lines[-1].strip() == "```":
+            lines = lines[:-1]
+        text = "\n".join(lines).strip()
+    return text
+
+
+def _is_transient_llm_error(exc: Exception) -> bool:
+    if isinstance(exc, (httpx.TimeoutException, httpx.ConnectError, httpx.RemoteProtocolError)):
+        return True
+    if isinstance(exc, httpx.HTTPStatusError):
+        code = exc.response.status_code if exc.response is not None else 0
+        return code == 429 or 500 <= code < 600
+    msg = str(exc).lower()
+    return any(tok in msg for tok in ("429", "rate limit", "timeout", "502", "503", "504", "500"))
 
 from app.core.config import settings
 from app.models.entities import ProviderConfiguration
 from app.schemas.domain import (
     ADROutput,
     AlternativesOutput,
-    ArchitectureHealthScores,
     ArchitectureConnection,
+    ArchitectureHealthScores,
     ArchitectureOption,
     ArchitectureOutput,
     ArchitectureReviewOutput,
     CloudCostEstimate,
-    ComplianceFrameworkOutput,
     ComplianceOutput,
     CostBreakdown,
     CostModelingOutput,
@@ -32,11 +66,19 @@ from app.schemas.domain import (
     RiskItem,
     RiskOutput,
     ServiceDefinition,
-    ThreatItem,
+    TerraformPatchOutput,
     ThreatModelOutput,
 )
+from app.services.cloud_pricing_catalog import build_prompt_pricing_reference, estimate_architecture_cost
 from app.services.encryption import decrypt
-from app.services.pattern_engine import engine as pattern_engine
+from app.services.pattern_engine import (
+    engine as pattern_engine,
+)
+from app.services.pattern_engine import (
+    evaluate_architecture_compliance,
+    generate_stride_threats,
+)
+from app.services.terraform_generator import detect_cloud_provider
 
 
 def _sentences(text: str) -> list[str]:
@@ -113,13 +155,27 @@ class DeterministicProvider(BaseProvider):
         self._get_scenario(brief)
         # To show pattern adherence, we pull from the pattern required components
         patterns = (context or {}).get("patterns", {}).get("patterns", [])
+        boardroom = (context or {}).get("boardroom_debate") or {}
+        boardroom_constraints = [c for c in boardroom.get("constraints", []) if isinstance(c, str) and c.strip()]
         comps = []
         for p in patterns:
             for req in p.get("required_components", []):
-                comps.append(ServiceDefinition(name=req, responsibility=f"[Trace: REQ-1] Implements {p['name']}"))
+                note = f" (Boardroom constraint: {boardroom_constraints[0][:80]})" if boardroom_constraints else ""
+                comps.append(
+                    ServiceDefinition(
+                        name=req,
+                        responsibility=f"[Trace: REQ-1] Implements {p['name']}{note}",
+                    )
+                )
         
         if not comps:
-            comps.append(ServiceDefinition(name="Generic Service", responsibility="[Trace: REQ-1] Core application processing"))
+            note = f" Enforces {boardroom_constraints[0][:80]}." if boardroom_constraints else ""
+            comps.append(
+                ServiceDefinition(
+                    name="Generic Service",
+                    responsibility=f"[Trace: REQ-1] Core application processing.{note}",
+                )
+            )
 
         datastores = ["PostgreSQL", "Redis"]
         apis = ["REST API", "GraphQL API"]
@@ -135,85 +191,102 @@ class DeterministicProvider(BaseProvider):
             ArchitectureConnection(source=comps[0].name, target="Redis", label="caches")
         )
 
+        infra_provider = detect_cloud_provider(brief=brief)
         return ArchitectureOutput(
             services=comps,
             datastores=datastores,
             apis=apis,
             connections=connections,
             deployment_model="Multi-AZ Cloud",
-            scaling_strategy="Horizontal Auto-scaling"
+            scaling_strategy="Horizontal Auto-scaling",
+            infrastructure_provider=infra_provider,
         )
 
     def _compliance(self, brief: str, context: dict | None) -> ComplianceOutput:
-        scenario = self._get_scenario(brief)
-        patterns = (context or {}).get("patterns", {}).get("patterns", [])
-        pattern_names = [p.get("name", "") for p in patterns]
-
-        if "fintech" in scenario:
-            return ComplianceOutput(
-                frameworks=[
-                    ComplianceFrameworkOutput(name="PCI-DSS v4.0", controls=["Cardholder Data Boundary encryption", "Tokenization API"], gaps=[], recommendations=["Rotate keys quarterly"])
-                ]
-            )
-        elif "healthcare" in scenario:
-            return ComplianceOutput(
-                frameworks=[
-                    ComplianceFrameworkOutput(name="HIPAA", controls=["PHI Vault Encryption", "Access Logging"], gaps=[], recommendations=["Regular BAA reviews"])
-                ]
-            )
-        else:
-            return ComplianceOutput(
-                frameworks=[
-                    ComplianceFrameworkOutput(name="SOC2 Type II", controls=[f"Audit Logging for {name}" for name in pattern_names], gaps=[], recommendations=["Monitor access controls"])
-                ]
-            )
+        ctx = context or {}
+        architecture = ctx.get("architecture") or {}
+        boardroom = ctx.get("boardroom_debate") or {}
+        constraints = [c for c in boardroom.get("constraints", []) if isinstance(c, str)]
+        frameworks_hint = list(ctx.get("frameworks") or [])
+        evaluated = evaluate_architecture_compliance(
+            architecture,
+            frameworks_hint=frameworks_hint,
+            brief=brief,
+            boardroom_constraints=constraints,
+        )
+        return ComplianceOutput(frameworks=evaluated)
 
     def _cost_modeling(self, brief: str, context: dict | None) -> CostModelingOutput:
-        self._get_scenario(brief)
-        patterns = (context or {}).get("patterns", {}).get("patterns", [])
-        drivers = [f"Managed service for {p.get('required_components', [''])[0]}" for p in patterns if p.get("required_components")]
-        
-        return CostModelingOutput(
-            estimates=[
+        ctx = context or {}
+        architecture = ctx.get("architecture") or {}
+        primary_provider = detect_cloud_provider(architecture=architecture, brief=brief)
+        primary_est = estimate_architecture_cost(architecture, provider=primary_provider)
+
+        estimates = [
+            CloudCostEstimate(
+                provider=primary_est["provider"],
+                monthly_total=primary_est["monthly_total"],
+                annual_total=primary_est["annual_total"],
+                breakdown=CostBreakdown(**primary_est["breakdown"]),
+                cost_drivers=primary_est["cost_drivers"],
+                optimization_opportunities=primary_est["optimization_opportunities"],
+            )
+        ]
+        # Provide comparative multi-cloud baseline estimates derived from SKU catalog
+        for alt_provider in ("aws", "azure", "gcp"):
+            if alt_provider == primary_provider:
+                continue
+            alt_est = estimate_architecture_cost(architecture, provider=alt_provider)
+            estimates.append(
                 CloudCostEstimate(
-                    provider="AWS",
-                    monthly_total=15000.0,
-                    annual_total=180000.0,
-                    breakdown=CostBreakdown(compute=8000.0, storage=2000.0, networking=1000.0, managed_services=4000.0),
-                    cost_drivers=drivers or ["Compute Instances"],
-                    optimization_opportunities=["Reserved Instances"]
+                    provider=alt_est["provider"],
+                    monthly_total=alt_est["monthly_total"],
+                    annual_total=alt_est["annual_total"],
+                    breakdown=CostBreakdown(**alt_est["breakdown"]),
+                    cost_drivers=alt_est["cost_drivers"],
+                    optimization_opportunities=alt_est["optimization_opportunities"],
                 )
-            ],
-            growth_projections={"year_2": 25000.0}
+            )
+
+        base = primary_est["monthly_total"]
+        return CostModelingOutput(
+            estimates=estimates,
+            growth_projections={
+                "year_1": primary_est["annual_total"],
+                "year_2": round(base * 12 * 1.45, 2),
+                "year_3": round(base * 12 * 2.1, 2),
+                "pricing_reference": build_prompt_pricing_reference(primary_provider),
+            },
         )
 
     def _threat_modeling(self, brief: str, context: dict | None) -> ThreatModelOutput:
-        return ThreatModelOutput(
-            threat_inventory=[
-                ThreatItem(
-                    title="Data Breach via Exposed API",
-                    description="Unauthorized access to APIs.",
-                    likelihood="Low",
-                    impact="Critical",
-                    severity="High",
-                    detection_strategy="WAF and API Monitoring",
-                    mitigation_strategy="Enforce strict authentication and rate limiting.",
-                    ownership="Security Team",
-                    mapping=["STRIDE: Spoofing"]
-                )
-            ]
+        ctx = context or {}
+        architecture = ctx.get("architecture") or {}
+        boardroom = ctx.get("boardroom_debate") or {}
+        constraints = [c for c in boardroom.get("constraints", []) if isinstance(c, str)]
+        threats = generate_stride_threats(
+            architecture,
+            brief=brief,
+            boardroom_constraints=constraints,
         )
+        return ThreatModelOutput(threat_inventory=threats)
 
     def _adrs(self, brief: str, context: dict | None) -> ADROutput:
+        boardroom = (context or {}).get("boardroom_debate") or {}
+        synthesis = boardroom.get("chairperson_synthesis", "")
+        constraints = [c for c in boardroom.get("constraints", []) if isinstance(c, str) and c.strip()]
+        context_text = "Need highly specific domain architecture."
+        if synthesis:
+            context_text = f"Boardroom synthesis: {synthesis}"
         return ADROutput(
             decision="Adopt Pattern Engine Architecture",
-            context="Need highly specific domain architecture.",
+            context=context_text,
             alternatives_considered=["Generic Cloud Architecture"],
             pros=["Compliance adherence", "Pattern matching"],
             cons=["Complexity"],
             rejected_alternatives=["Generic"],
-            final_recommendation="Use explicit domain patterns.",
-            expected_consequences=["Higher approval rate"]
+            final_recommendation=constraints[0] if constraints else "Use explicit domain patterns.",
+            expected_consequences=constraints or ["Higher approval rate"],
         )
 
     def _review(self, brief: str, context: dict | None) -> ArchitectureReviewOutput:
@@ -238,10 +311,56 @@ class DeterministicProvider(BaseProvider):
         )
 
     def _delivery(self, brief: str, context: dict | None) -> DeliveryPlanOutput:
+        boardroom = (context or {}).get("boardroom_debate") or {}
+        constraints = [c for c in boardroom.get("constraints", []) if isinstance(c, str) and c.strip()]
+        tasks = ["[Trace: REQ-1] Configure Subnets"]
+        for constraint in constraints[:3]:
+            tasks.append(f"[Trace: REQ-1] Implement boardroom constraint: {constraint}")
         return DeliveryPlanOutput(
             epics=["Phase 1: Foundation"],
             stories=["Setup VPC"],
-            tasks=["[Trace: REQ-1] Configure Subnets"]
+            tasks=tasks,
+        )
+
+    def _guardian_remediation(self, brief: str, context: dict | None) -> GuideResponse:
+        remediated_hcl = (
+            'terraform {\n'
+            '  required_version = ">= 1.0"\n'
+            '}\n\n'
+            'variable "encryption_at_rest" {\n'
+            '  type    = bool\n'
+            '  default = true\n'
+            '}\n\n'
+            'resource "aws_vpc" "remediated" {\n'
+            '  cidr_block = "10.0.0.0/16"\n\n'
+            '  tags = {\n'
+            '    Name      = "guardian-remediated"\n'
+            '    ManagedBy = "MetisGuardian"\n'
+            '  }\n'
+            '}\n'
+        )
+        return GuideResponse(
+            title="Guardian Remediation Plan",
+            answer=remediated_hcl,
+            key_points=[
+                "Restores drift to baseline 10.0.0.0/16 CIDR without public 0.0.0.0/0 exposure",
+                "Enforces governance tags and encryption_at_rest guardrails",
+            ],
+            suggested_questions=["Apply this remediation PR to main?"],
+            citations=["Guardian Cloud Scanner", "Baseline Snapshot"],
+        )
+
+    def _terraform_remediation(self, brief: str, context: dict | None) -> TerraformPatchOutput:
+        from app.services.terraform_remediation import remediation_engine
+
+        ctx = context or {}
+        hcl = str(ctx.get("hcl", ""))
+        diagnostics = ctx.get("diagnostics") or {}
+        patched_hcl, fixes = remediation_engine.deterministic_autofix(hcl, diagnostics)
+        return TerraformPatchOutput(
+            patched_hcl=patched_hcl,
+            explanation="Applied deterministic HCL validation and security remediations.",
+            fixes_applied=fixes,
         )
 
     @staticmethod
@@ -291,19 +410,37 @@ class DeterministicProvider(BaseProvider):
             "adrs": self._adrs,
             "guide_contextual": self._guide_contextual,
             "guide_project_query": self._guide_project_query,
+            "guardian_remediation": self._guardian_remediation,
+            "terraform_remediation": self._terraform_remediation,
             "risks": self._risks,
             "compliance": self._compliance,
             "delivery": self._delivery,
         }
-        if task_name in {"architecture", "compliance", "review", "alternatives", "cost_modeling", "threat_modeling", "adrs", "guide_contextual", "guide_project_query", "delivery", "risks"}:
+        if task_name in {
+            "architecture",
+            "compliance",
+            "review",
+            "alternatives",
+            "cost_modeling",
+            "threat_modeling",
+            "adrs",
+            "guide_contextual",
+            "guide_project_query",
+            "guardian_remediation",
+            "terraform_remediation",
+            "delivery",
+            "risks",
+        }:
             value = mapping[task_name](brief, context)
         else:
             value = mapping[task_name](brief)
         
         return response_model.model_validate(value), {
             "provider_name": self.provider_name,
-            "model_name": "metis-deterministic",
+            "model_name": "deterministic-rules-v1",
             "token_count": {"input": 0, "output": 0},
+            "execution_mode": "deterministic",
+            "fallback_reason": None,
         }
 
     async def stream_completion(
@@ -311,10 +448,11 @@ class DeterministicProvider(BaseProvider):
         *,
         prompt: str,
         system: str,
+        simulate_delay: bool = True,
     ) -> Any:
         import asyncio
         import random
-        # Highly realistic deterministic script for demo purposes
+        # Deterministic script for local/demo execution
         chunks = [
             "Based on the requirements, ",
             "I strongly believe ",
@@ -328,11 +466,12 @@ class DeterministicProvider(BaseProvider):
             chunks = ["MICROSERVICES? Are you insane? ", "That increases our attack surface by 300%! ", "We need a monolith with strict network policies ", "and zero-trust boundaries!"]
         elif "FinOps" in system:
             chunks = ["Whoa whoa... ", "do you know how much inter-service communication costs on AWS? ", "Let's use serverless functions ", "to save money and scale to zero."]
-        elif "Chairperson" in system:
+        elif "Chairperson" in system or "compromise" in system.lower():
             chunks = ["After reviewing the arguments, ", "I'm merging the Security Officer's network policies ", "with the Architect's microservices, ", "but FinOps gets to use spot instances and serverless functions to cut costs."]
 
         for chunk in chunks:
-            await asyncio.sleep(random.uniform(0.1, 0.4))
+            if simulate_delay:
+                await asyncio.sleep(random.uniform(0.1, 0.4))
             yield chunk
 
 class JSONHttpProvider(BaseProvider):
@@ -346,6 +485,36 @@ class JSONHttpProvider(BaseProvider):
 
     async def _request(self, body: dict[str, Any], stream_queue: asyncio.Queue | None = None) -> tuple[str, dict[str, Any]]:
         raise NotImplementedError
+
+    retry_backoff_seconds: float = 0.75
+
+    async def _request_with_retries(
+        self,
+        request_body: dict[str, Any],
+        *,
+        stream_queue: asyncio.Queue | None = None,
+        max_retries: int = 2,
+    ) -> tuple[str, dict[str, Any]]:
+        last_exc: Exception | None = None
+        for attempt in range(max_retries + 1):
+            try:
+                return await self._request(request_body, stream_queue=stream_queue)
+            except Exception as exc:
+                last_exc = exc
+                if attempt >= max_retries or not _is_transient_llm_error(exc):
+                    raise
+                delay = self.retry_backoff_seconds * (2**attempt)
+                logger.warning(
+                    "Transient LLM error on %s attempt %s/%s: %s (retrying in %.2fs)",
+                    self.provider_name,
+                    attempt + 1,
+                    max_retries + 1,
+                    exc,
+                    delay,
+                )
+                await asyncio.sleep(delay)
+        assert last_exc is not None
+        raise last_exc
 
     async def generate_structured(
         self,
@@ -369,8 +538,8 @@ class JSONHttpProvider(BaseProvider):
                 "You are Metis, an expert enterprise solution architecture system. "
                 "You MUST strictly adhere to the domain context and architectural patterns provided in the payload. "
                 "Do NOT output generic cloud architectures. "
-                "If PCI-DSS, HIPAA, or multi-tenant patterns are supplied, your components MUST deeply integrate "
-                "those constraints (e.g. tokenization for PCI, PHI vaults for HIPAA, row-level security for SaaS). "
+                "If PCI-DSS, HIPAA, PSD2, or multi-tenant patterns are supplied, your components MUST deeply integrate "
+                "those constraints (e.g. tokenization for PCI, PHI vaults for HIPAA, SCA/FAPI for PSD2, row-level security for SaaS). "
                 "Return only valid JSON matching the requested schema."
             )
         request_body = {
@@ -380,12 +549,36 @@ class JSONHttpProvider(BaseProvider):
             "context": context or {},
             "system_prompt": system_prompt,
         }
-        raw, metadata = await self._request(request_body, stream_queue=stream_queue)
-        parsed = json.loads(raw)
-        return response_model.model_validate(parsed), {
+        raw, metadata = await self._request_with_retries(request_body, stream_queue=stream_queue)
+        total_tokens = dict(metadata.get("token_count") or {"input": 0, "output": 0})
+        try:
+            parsed = json.loads(_strip_json_fences(raw))
+            validated = response_model.model_validate(parsed)
+        except (json.JSONDecodeError, ValidationError, ValueError) as parse_exc:
+            # 1 automatic JSON-repair retry feeding exact schema/parse errors back to the live model
+            repair_body = dict(request_body)
+            repair_body["brief"] = (
+                f"{brief}\n\n"
+                "PREVIOUS OUTPUT FAILED JSON SCHEMA VALIDATION.\n"
+                f"Validation Error: {parse_exc}\n"
+                f"Malformed Output: {raw[:1500]}\n"
+                "Return ONLY repaired valid JSON conforming strictly to the JSON schema."
+            )
+            raw_repaired, repair_meta = await self._request_with_retries(
+                repair_body, stream_queue=None, max_retries=1
+            )
+            rep_tok = repair_meta.get("token_count") or {}
+            total_tokens["input"] = int(total_tokens.get("input", 0)) + int(rep_tok.get("input", 0))
+            total_tokens["output"] = int(total_tokens.get("output", 0)) + int(rep_tok.get("output", 0))
+            parsed_repaired = json.loads(_strip_json_fences(raw_repaired))
+            validated = response_model.model_validate(parsed_repaired)
+
+        return validated, {
             "provider_name": self.provider_name,
             "model_name": self._model_metadata(),
-            "token_count": metadata.get("token_count"),
+            "token_count": total_tokens,
+            "execution_mode": "live",
+            "fallback_reason": None,
         }
 
 
@@ -583,6 +776,38 @@ class AnthropicProvider(JSONHttpProvider):
                 }
             }
 
+    async def stream_completion(self, *, prompt: str, system: str) -> Any:
+        api_key = getattr(self, "runtime_api_key", None)
+        if not api_key:
+            api_key = decrypt(self.config.encrypted_api_key) if self.config else settings.anthropic_api_key
+        headers = {
+            "x-api-key": api_key or "",
+            "anthropic-version": "2023-06-01",
+            "content-type": "application/json",
+        }
+        model_name = self.config.model_name if self.config and self.config.model_name else "claude-3-5-sonnet-latest"
+        payload = {
+            "model": model_name,
+            "max_tokens": 1024,
+            "stream": True,
+            "system": system,
+            "messages": [{"role": "user", "content": prompt}],
+        }
+        async with httpx.AsyncClient(timeout=60) as client:
+            async with client.stream("POST", "https://api.anthropic.com/v1/messages", headers=headers, json=payload) as response:
+                response.raise_for_status()
+                async for line in response.aiter_lines():
+                    if not line.startswith("data: "):
+                        continue
+                    try:
+                        event = json.loads(line[6:])
+                        if event.get("type") == "content_block_delta":
+                            text = (event.get("delta") or {}).get("text", "")
+                            if text:
+                                yield text
+                    except Exception:
+                        pass
+
 
 class GeminiProvider(JSONHttpProvider):
     provider_name = "gemini"
@@ -649,6 +874,37 @@ class GeminiProvider(JSONHttpProvider):
                 }
             }
 
+    async def stream_completion(self, *, prompt: str, system: str) -> Any:
+        api_key = getattr(self, "runtime_api_key", None)
+        if not api_key:
+            api_key = decrypt(self.config.encrypted_api_key) if self.config else settings.gemini_api_key
+        model_name = self.config.model_name if self.config and self.config.model_name else "gemini-1.5-pro"
+        payload = {
+            "contents": [{"parts": [{"text": f"{system}\n\n{prompt}"}]}],
+        }
+        async with httpx.AsyncClient(timeout=60) as client:
+            async with client.stream(
+                "POST",
+                f"https://generativelanguage.googleapis.com/v1beta/models/{model_name}:streamGenerateContent",
+                params={"key": api_key or "", "alt": "sse"},
+                json=payload,
+            ) as response:
+                response.raise_for_status()
+                async for line in response.aiter_lines():
+                    if not line.startswith("data: "):
+                        continue
+                    try:
+                        chunk_data = json.loads(line[6:])
+                        candidates = chunk_data.get("candidates") or []
+                        if candidates:
+                            parts = (candidates[0].get("content") or {}).get("parts") or []
+                            for part in parts:
+                                text = part.get("text", "")
+                                if text:
+                                    yield text
+                    except Exception:
+                        pass
+
 
 class OllamaProvider(JSONHttpProvider):
     provider_name = "ollama"
@@ -697,31 +953,68 @@ class OllamaProvider(JSONHttpProvider):
                 }
             }
 
+    async def stream_completion(self, *, prompt: str, system: str) -> Any:
+        model_name = self.config.model_name if self.config and self.config.model_name else "llama3.1"
+        base_url = (
+            self.config.endpoint_url
+            if self.config and self.config.endpoint_url
+            else getattr(settings, "ollama_base_url", "http://localhost:11434")
+        )
+        payload = {
+            "model": model_name,
+            "stream": True,
+            "messages": [
+                {"role": "system", "content": system},
+                {"role": "user", "content": prompt},
+            ],
+        }
+        async with httpx.AsyncClient(timeout=60) as client:
+            async with client.stream("POST", f"{base_url.rstrip('/')}/api/chat", json=payload) as response:
+                response.raise_for_status()
+                async for line in response.aiter_lines():
+                    if not line.strip():
+                        continue
+                    try:
+                        data = json.loads(line)
+                        chunk = (data.get("message") or {}).get("content", "")
+                        if chunk:
+                            yield chunk
+                    except Exception:
+                        pass
+
 
 class ProviderResolver:
     def __init__(self, db: Session, organization_id: str | None = None):
         self.db = db
         self.organization_id = organization_id
 
+    @staticmethod
+    def _normalize_provider_name(name: str | None) -> str:
+        normalized = (name or "").strip().lower()
+        if normalized in {"generic", "openai-compatible"}:
+            return "openai"
+        return normalized
+
     def resolve(self, is_demo: bool = False, api_key: str | None = None, provider_name: str | None = None) -> BaseProvider:
         if is_demo:
             return DeterministicProvider()
 
-        if provider_name and api_key:
-            config = ProviderConfiguration(provider_name=provider_name, provider_type="byok")
-            if provider_name == "openai":
+        norm_explicit = self._normalize_provider_name(provider_name)
+        if norm_explicit and api_key:
+            config = ProviderConfiguration(provider_name=norm_explicit, provider_type="byok")
+            if norm_explicit == "openai":
                 p = OpenAIProvider(config=config)
                 p.runtime_api_key = api_key
                 return p
-            elif provider_name == "anthropic":
+            elif norm_explicit == "anthropic":
                 p = AnthropicProvider(config=config)
                 p.runtime_api_key = api_key
                 return p
-            elif provider_name == "gemini":
+            elif norm_explicit == "gemini":
                 p = GeminiProvider(config=config)
                 p.runtime_api_key = api_key
                 return p
-            elif provider_name == "ollama":
+            elif norm_explicit == "ollama":
                 return OllamaProvider(config=config)
 
         # Scope configs to the caller's organization. Configs with
@@ -740,14 +1033,26 @@ class ProviderResolver:
         active_config = byok or local or system
 
         if active_config:
-            if active_config.provider_name == "ollama":
+            norm_cfg = self._normalize_provider_name(active_config.provider_name)
+            if norm_cfg == "ollama":
                 return OllamaProvider(config=active_config)
-            elif active_config.provider_name == "openai" or active_config.provider_name == "generic":
+            elif norm_cfg == "openai":
                 return OpenAIProvider(config=active_config)
-            elif active_config.provider_name == "anthropic":
+            elif norm_cfg == "anthropic":
                 return AnthropicProvider(config=active_config)
-            elif active_config.provider_name == "gemini":
+            elif norm_cfg == "gemini":
                 return GeminiProvider(config=active_config)
+
+        # Environment fallback when no explicit key or DB provider row matched
+        env_provider = self._normalize_provider_name(getattr(settings, "llm_provider", "deterministic"))
+        if env_provider == "openai" and getattr(settings, "openai_api_key", None):
+            return OpenAIProvider()
+        if env_provider == "anthropic" and getattr(settings, "anthropic_api_key", None):
+            return AnthropicProvider()
+        if env_provider == "gemini" and getattr(settings, "gemini_api_key", None):
+            return GeminiProvider()
+        if env_provider == "ollama" and getattr(settings, "ollama_base_url", None):
+            return OllamaProvider()
 
         # Fallback to deterministic
         return DeterministicProvider()
@@ -769,25 +1074,47 @@ async def generate_or_fallback(
     resolver = ProviderResolver(db, organization_id=organization_id)
     provider = resolver.resolve(is_demo=is_demo, api_key=api_key, provider_name=provider_name)
     try:
-        return await provider.generate_structured(
+        output, metadata = await provider.generate_structured(
             task_name=task_name,
             brief=brief,
             response_model=response_model,
             context=context,
             stream_queue=stream_queue,
         )
-    except Exception as e:
-        print(f"Provider failed: {e}")
+        metadata.setdefault(
+            "execution_mode",
+            "deterministic" if isinstance(provider, DeterministicProvider) else "live",
+        )
+        metadata.setdefault("fallback_reason", None)
+        return output, metadata
+    except Exception as exc:
+        logger.warning("LLM provider %s failed on task %s: %s", provider.provider_name, task_name, exc)
         if isinstance(provider, DeterministicProvider):
             raise
+        if not getattr(settings, "provider_fallback", True):
+            status_code = (
+                exc.response.status_code
+                if isinstance(exc, httpx.HTTPStatusError) and exc.response is not None
+                else None
+            )
+            raise ProviderExecutionError(
+                provider.provider_name,
+                str(exc) or exc.__class__.__name__,
+                status_code=status_code,
+            ) from exc
+
         fallback = DeterministicProvider()
-        return await fallback.generate_structured(
+        output, fb_meta = await fallback.generate_structured(
             task_name=task_name,
             brief=brief,
             response_model=response_model,
             context=context,
             stream_queue=stream_queue,
         )
+        fb_meta["execution_mode"] = "deterministic_fallback"
+        fb_meta["fallback_reason"] = f"{provider.provider_name}: {exc!s}"
+        fb_meta["attempted_provider"] = provider.provider_name
+        return output, fb_meta
 
 async def stream_completion(
     *,
@@ -798,18 +1125,24 @@ async def stream_completion(
     organization_id: str | None = None,
     api_key: str | None = None,
     provider_name: str | None = None,
+    simulate_delay: bool = True,
 ) -> Any:
     resolver = ProviderResolver(db, organization_id=organization_id)
     provider = resolver.resolve(is_demo=is_demo, api_key=api_key, provider_name=provider_name)
     try:
-        if not hasattr(provider, 'stream_completion'):
-            # Fallback for providers that don't implement stream_completion yet
-            provider = DeterministicProvider()
-            
+        if isinstance(provider, DeterministicProvider):
+            async for chunk in provider.stream_completion(
+                prompt=prompt, system=system, simulate_delay=simulate_delay
+            ):
+                yield chunk
+            return
+
         async for chunk in provider.stream_completion(prompt=prompt, system=system):
             yield chunk
     except Exception as e:
         print(f"Provider stream failed: {e}")
         fallback = DeterministicProvider()
-        async for chunk in fallback.stream_completion(prompt=prompt, system=system):
+        async for chunk in fallback.stream_completion(
+            prompt=prompt, system=system, simulate_delay=simulate_delay
+        ):
             yield chunk

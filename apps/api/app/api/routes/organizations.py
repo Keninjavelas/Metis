@@ -116,6 +116,84 @@ def list_my_audit_events(
     return [AuditEventRead.model_validate(row) for row in rows]
 
 
+@router.get("/me/export")
+def export_my_organization_data(
+    db=Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """GDPR Article 20 / SOC2 data portability export for organization admins."""
+    if current_user.role != UserRole.ADMIN:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Only organization admins can export workspace data.",
+        )
+
+    from datetime import UTC, datetime
+
+    from app.models.entities import AuditEvent, Project, WorkflowRun
+    from app.schemas.api import AuditEventRead, WorkflowRunRead
+
+    org = db.scalar(
+        select(Organization)
+        .options(selectinload(Organization.users))
+        .where(Organization.id == current_user.organization_id)
+    )
+    if not org:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Organization not found.",
+        )
+
+    projects = db.scalars(
+        select(Project).where(Project.organization_id == org.id)
+    ).all()
+    project_ids = [p.id for p in projects]
+    runs = (
+        db.scalars(
+            select(WorkflowRun)
+            .options(selectinload(WorkflowRun.agent_outputs), selectinload(WorkflowRun.artifacts))
+            .where(WorkflowRun.project_id.in_(project_ids))
+            .order_by(WorkflowRun.started_at.desc())
+        ).all()
+        if project_ids
+        else []
+    )
+    audits = db.scalars(
+        select(AuditEvent)
+        .where(AuditEvent.organization_id == org.id)
+        .order_by(AuditEvent.created_at.desc())
+        .limit(1000)
+    ).all()
+
+    audit.record(
+        db,
+        organization_id=org.id,
+        actor=current_user,
+        action="organization.exported",
+        resource_type="organization",
+        resource_id=org.id,
+    )
+    db.commit()
+
+    return {
+        "exported_at": datetime.now(UTC).isoformat(),
+        "organization": OrganizationRead.model_validate(org).model_dump(mode="json"),
+        "projects": [
+            {
+                "id": p.id,
+                "name": p.name,
+                "description": p.description,
+                "frameworks": p.frameworks,
+                "is_demo": p.is_demo,
+                "created_at": p.created_at.isoformat() if p.created_at else None,
+            }
+            for p in projects
+        ],
+        "workflow_runs": [WorkflowRunRead.model_validate(r).model_dump(mode="json") for r in runs],
+        "audit_events": [AuditEventRead.model_validate(a).model_dump(mode="json") for a in audits],
+    }
+
+
 @router.get("", response_model=list[OrganizationRead])
 def list_organizations(
     db=Depends(get_db),

@@ -9,9 +9,9 @@ knowledge chunks, scan baselines, architecture reviews/patterns) and aligns
 constraints that had drifted from the ORM metadata.
 """
 
-from alembic import op
 import sqlalchemy as sa
 
+from alembic import op
 
 revision = "2aabf8119c58"
 down_revision = "f2b7c1d4a8e9"
@@ -277,33 +277,30 @@ def upgrade() -> None:
         unique=False,
     )
 
-    op.add_column(
-        "provider_configurations",
-        sa.Column("is_valid", sa.Boolean(), server_default="1", nullable=False),
-    )
-    op.add_column(
-        "provider_configurations",
-        sa.Column("last_error", sa.Text(), nullable=True),
-    )
-    op.create_foreign_key(
-        "fk_provider_configurations_organization_id_organizations",
-        "provider_configurations",
-        "organizations",
-        ["organization_id"],
-        ["id"],
-    )
+    with op.batch_alter_table("provider_configurations") as batch_op:
+        batch_op.add_column(
+            sa.Column("is_valid", sa.Boolean(), server_default="1", nullable=False),
+        )
+        batch_op.add_column(
+            sa.Column("last_error", sa.Text(), nullable=True),
+        )
+        batch_op.create_foreign_key(
+            "fk_provider_configurations_organization_id_organizations",
+            "organizations",
+            ["organization_id"],
+            ["id"],
+        )
 
-    op.drop_constraint(
-        op.f("ix_usage_org_period_metric"),
-        "usage_records",
-        type_="unique",
-    )
-    op.create_index(
-        "ix_usage_org_period_metric",
-        "usage_records",
-        ["organization_id", "period", "metric"],
-        unique=True,
-    )
+    with op.batch_alter_table("usage_records") as batch_op:
+        batch_op.drop_constraint(
+            op.f("ix_usage_org_period_metric"),
+            type_="unique",
+        )
+        batch_op.create_index(
+            "ix_usage_org_period_metric",
+            ["organization_id", "period", "metric"],
+            unique=True,
+        )
 
     op.drop_index(op.f("ix_users_email"), table_name="users")
     op.create_index(op.f("ix_users_email"), "users", ["email"], unique=True)
@@ -313,20 +310,20 @@ def downgrade() -> None:
     op.drop_index(op.f("ix_users_email"), table_name="users")
     op.create_index(op.f("ix_users_email"), "users", ["email"], unique=False)
 
-    op.drop_index("ix_usage_org_period_metric", table_name="usage_records")
-    op.create_unique_constraint(
-        op.f("ix_usage_org_period_metric"),
-        "usage_records",
-        ["organization_id", "period", "metric"],
-    )
+    with op.batch_alter_table("usage_records") as batch_op:
+        batch_op.drop_index("ix_usage_org_period_metric")
+        batch_op.create_unique_constraint(
+            op.f("ix_usage_org_period_metric"),
+            ["organization_id", "period", "metric"],
+        )
 
-    op.drop_constraint(
-        "fk_provider_configurations_organization_id_organizations",
-        "provider_configurations",
-        type_="foreignkey",
-    )
-    op.drop_column("provider_configurations", "last_error")
-    op.drop_column("provider_configurations", "is_valid")
+    with op.batch_alter_table("provider_configurations") as batch_op:
+        batch_op.drop_constraint(
+            "fk_provider_configurations_organization_id_organizations",
+            type_="foreignkey",
+        )
+        batch_op.drop_column("last_error")
+        batch_op.drop_column("is_valid")
 
     op.drop_index(op.f("ix_review_comments_review_id"), table_name="review_comments")
     op.drop_table("review_comments")

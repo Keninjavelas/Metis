@@ -132,6 +132,7 @@ def test_sandbox_checkout_portal_and_usage_endpoints(db, monkeypatch):
     db.commit()
 
     monkeypatch.setattr(settings, "app_env", "development")
+    monkeypatch.setattr(settings, "upi_vpa", None)
     monkeypatch.setattr(settings, "lemonsqueezy_api_key", None)
     monkeypatch.setattr(settings, "lemonsqueezy_store_id", None)
     monkeypatch.setattr(settings, "lemonsqueezy_pro_variant_id", None)

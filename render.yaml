@@ -9,13 +9,15 @@ services:
     healthCheckPath: /ready
     autoDeployTrigger: commit
     envVars:
+      - key: PYTHON_VERSION
+        value: "3.12.8"
       - key: APP_ENV
         value: production
-      # Free Render Postgres is deleted 30 days after creation. Point this at a
-      # free Neon Postgres project instead (no expiry) and paste the direct
-      # connection string, including ?sslmode=require, in the Render dashboard.
+      # Default to self-contained SQLite so free deployments never fail when a
+      # 30-day Render Postgres instance expires. Override in the dashboard if
+      # attaching an external Postgres instance.
       - key: DATABASE_URL
-        sync: false
+        value: sqlite:///./metis.db
       - key: REDIS_URL
         fromService:
           type: keyvalue

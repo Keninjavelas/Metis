@@ -3,7 +3,7 @@ import os
 from datetime import UTC, datetime
 from pathlib import Path
 
-from app.db.session import SessionLocal
+from app.db.session import SessionLocal, init_db
 from app.models.entities import (
     AgentOutput,
     Organization,
@@ -117,6 +117,7 @@ def seed_guests() -> None:
         return
 
     golden_dir = _golden_outputs_dir()
+    init_db()
     db = SessionLocal()
 
     try:

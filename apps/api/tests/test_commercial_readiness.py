@@ -1,15 +1,16 @@
 import hashlib
 import hmac
 import json
+from pathlib import Path
 
 from fastapi.testclient import TestClient
-
 from sqlalchemy import select
 
 from app.api.deps import get_current_user
 from app.api.routes import pricing as pricing_routes
 from app.api.routes.organizations import export_my_organization_data
 from app.core.config import settings
+from app.db import session as db_session
 from app.db.session import get_db
 from app.main import app
 from app.models.entities import (
@@ -321,3 +322,45 @@ def test_direct_upi_qr_utr_submission_replay_protection_and_platform_admin_appro
             assert all(synthetic_vpa not in json.dumps(ev.metadata_json or {}) for ev in events)
     finally:
         app.dependency_overrides.clear()
+
+
+def test_init_db_falls_back_to_sqlite_on_unreachable_postgres(monkeypatch):
+    original_url = settings.database_url
+    original_db_url = db_session.db_url
+    original_engine = db_session.engine
+
+    try:
+        assert (
+            db_session.normalize_db_url("postgres://u:p@dpg-expired-host/metis")
+            == "postgresql+psycopg://u:p@dpg-expired-host/metis"
+        )
+        assert (
+            db_session.normalize_db_url("postgresql://u:p@dpg-expired-host/metis")
+            == "postgresql+psycopg://u:p@dpg-expired-host/metis"
+        )
+
+        monkeypatch.setattr(
+            settings,
+            "database_url",
+            "postgres://metis:secret@dpg-expired-render-host-invalid.internal:5432/metis",
+        )
+        db_session.init_db()
+
+        assert db_session.db_url == db_session.FALLBACK_SQLITE_URL
+        assert settings.database_url == db_session.FALLBACK_SQLITE_URL
+        assert str(db_session.engine.url) == db_session.FALLBACK_SQLITE_URL
+
+        with db_session.SessionLocal() as fallback_db:
+            org = Organization(name="Fallback Org", subscription_tier=SubscriptionTier.STARTER)
+            fallback_db.add(org)
+            fallback_db.commit()
+            assert fallback_db.get(Organization, org.id) is not None
+    finally:
+        db_session.engine.dispose()
+        monkeypatch.setattr(settings, "database_url", original_url)
+        db_session.db_url = original_db_url
+        db_session.engine = original_engine
+        db_session.SessionLocal.configure(bind=original_engine)
+        fallback_file = Path("./metis_fallback.db")
+        if fallback_file.exists():
+            fallback_file.unlink()

@@ -248,7 +248,7 @@ async def what_if_analysis(
         change_description=payload.change_description,
         affected_artifacts=payload.affected_artifacts or ["architecture", "cost_modeling", "adrs"],
         project_source_text=project.source_text,
-        project_updated_at=project.updated_at,
+        project_updated_at=getattr(project, "updated_at", None) or getattr(project, "created_at", None),
     )
     
     if cached_result:
@@ -293,7 +293,7 @@ Provide specific, actionable insights with citations to the current architecture
 """
     
     # Use the guide to analyze the change
-    response, _ = await generate_or_fallback(
+    response, metadata = await generate_or_fallback(
         db=db,
         task_name="guide_project_query",
         brief=prompt,
@@ -304,11 +304,16 @@ Provide specific, actionable insights with citations to the current architecture
         is_demo=project.is_demo,
         organization_id=current_user.organization_id,
     )
-    
+
+    analysis_dump = response.model_dump()
+    analysis_dump["evidence"] = _build_evidence(
+        context=context, metadata=metadata, workspace_view="what-if"
+    ).model_dump()
+
     # Cache the result for future use
     result_data = {
         "proposed_change": payload.change_description,
-        "analysis": response.model_dump(),
+        "analysis": analysis_dump,
         "affected_artifacts": payload.affected_artifacts or ["architecture", "cost_modeling", "adrs"],
         "current_run_id": payload.run_id,
         "recommendation": _extract_recommendation(response.answer),

@@ -26,6 +26,7 @@ import type { LucideIcon } from "lucide-react";
 import { Input, Textarea } from "@/components/ui";
 import { Reveal } from "@/components/editorial";
 import { fetchDashboard, fetchProjects } from "@/lib/api";
+import { fetchClient } from "@/lib/api/client";
 import { createProject } from "@/lib/api/projects";
 import { startWorkflow } from "@/lib/api/workflows";
 import { createDemoProject, getDemoScenarios, askAboutDemoScenario } from "@/lib/api/demo";
@@ -738,7 +739,33 @@ function IntakeWizard({ onClose }: { onClose: () => void }) {
   const [name, setName] = useState("");
   const [problem, setProblem] = useState("");
   const [frameworks, setFrameworks] = useState("SOC2");
+  const [refining, setRefining] = useState(false);
+  const [refineNote, setRefineNote] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+
+  const handleRefineBrief = async () => {
+    if (!problem.trim()) return;
+    setRefining(true);
+    setRefineNote(null);
+    try {
+      const res = await fetchClient("/projects/refine-brief", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ brief: problem }),
+      });
+      if (res?.refined_summary) setProblem(res.refined_summary);
+      if (Array.isArray(res?.hard_constraints) && res.hard_constraints.length > 0) {
+        setFrameworks(res.hard_constraints.join(", "));
+      }
+      setRefineNote(
+        `Refined (${Math.round((res?.compression_ratio ?? 1) * 100)}% length · ${(res?.hard_constraints || []).length} extracted constraints)`,
+      );
+    } catch {
+      setRefineNote("Could not refine brief — check API connection.");
+    } finally {
+      setRefining(false);
+    }
+  };
 
   const mutation = useMutation({
     mutationFn: async () => {
@@ -816,15 +843,28 @@ function IntakeWizard({ onClose }: { onClose: () => void }) {
           </div>
 
           <div>
-            <label htmlFor="project-problem" className="field-label">
-              Requirements brief
-            </label>
+            <div className="flex items-center justify-between">
+              <label htmlFor="project-problem" className="field-label">
+                Requirements brief
+              </label>
+              <button
+                type="button"
+                disabled={refining || !problem.trim()}
+                onClick={handleRefineBrief}
+                className="text-[11px] font-semibold text-primary hover:underline disabled:opacity-50"
+              >
+                {refining ? "Refining..." : "Refine Brief (Tier-0)"}
+              </button>
+            </div>
+            {refineNote && (
+              <p className="mt-1 text-[11px] font-medium text-accent">{refineNote}</p>
+            )}
             <Textarea
               id="project-problem"
               value={problem}
               onChange={(event) => setProblem(event.target.value)}
               placeholder="Business goals, constraints, scale, and compliance needs."
-              className="min-h-[140px] resize-none text-sm"
+              className="mt-1 min-h-[140px] resize-none text-sm"
             />
           </div>
 

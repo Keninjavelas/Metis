@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 from app.api.deps import get_current_user, get_optional_current_user
 from app.db.session import get_db
 from app.models.entities import Plugin, PluginStatus, User, UserRole
+from app.services.connector_sdk import connector_sdk
 
 router = APIRouter(prefix="/api/plugins", tags=["plugins"])
 
@@ -226,3 +227,35 @@ def install_plugin(plugin_id: str, db: Session = Depends(get_db)):
         "yaml_config": plugin.yaml_config,
         "download_count": plugin.download_count,
     }
+
+
+class PluginExecutePayload(BaseModel):
+    payload: dict = Field(default_factory=dict)
+    dry_run: bool = True
+
+
+@router.post("/{plugin_id}/test")
+def test_plugin_connector(
+    plugin_id: str,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Validate a plugin YAML configuration with NoCodeConnectorSDK."""
+    plugin = db.get(Plugin, plugin_id)
+    if not plugin:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Plugin not found.")
+    return connector_sdk.parse_connector_yaml(plugin.yaml_config)
+
+
+@router.post("/{plugin_id}/execute")
+def execute_plugin_connector(
+    plugin_id: str,
+    body: PluginExecutePayload,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Execute or dry-run a plugin connector via NoCodeConnectorSDK."""
+    plugin = db.get(Plugin, plugin_id)
+    if not plugin or (plugin.status != PluginStatus.APPROVED and plugin.author_id != current_user.id and current_user.role != UserRole.ADMIN):
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Plugin not found.")
+    return connector_sdk.execute_connector(plugin.yaml_config, body.payload, dry_run=body.dry_run)

@@ -32,6 +32,11 @@
         "command": "metis.showCostEstimate",
         "title": "Metis: Show Cost Estimate",
         "icon": "$(graph)"
+      },
+      {
+        "command": "metis.importInfra",
+        "title": "Metis: Import Infrastructure (HCL / Compose / State)",
+        "icon": "$(cloud-upload)"
       }
     ],
     "configuration": {
@@ -104,6 +109,9 @@
         },
         {
           "command": "metis.showCostEstimate"
+        },
+        {
+          "command": "metis.importInfra"
         }
       ]
     }

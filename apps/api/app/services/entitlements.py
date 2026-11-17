@@ -127,6 +127,21 @@ def _count_metric(db: Session, org: Organization, metric: str) -> int:
     return int(get_current_usage(db, org.id, metric))
 
 
+def _effective_limit(db: Session, org: Organization, feature: str) -> int:
+    limits = _limits_for(org)
+    base = int(limits.get(feature, 0))
+    override = db.scalar(
+        select(UsageRecord).where(
+            UsageRecord.organization_id == org.id,
+            UsageRecord.period == "override",
+            UsageRecord.metric == f"limit:{feature}",
+        )
+    )
+    if override is not None:
+        return int(override.value)
+    return base
+
+
 def enforce(
     db: Session,
     *,
@@ -147,7 +162,7 @@ def enforce(
         )
 
     if metric is not None:
-        limit = int(limits[feature])
+        limit = _effective_limit(db, org, feature)
         current = _count_metric(db, org, metric)
         if limit > 0 and current >= limit:
             raise EntitlementError(feature, limit, current, org.subscription_tier)
@@ -191,7 +206,7 @@ def check_workflow_run_limit(db: Session, org: Organization, *, project: Project
 def check_user_limit(db: Session, org: Organization) -> None:
     from sqlalchemy import func
 
-    limit = int(_limits_for(org).get("max_users", 0))
+    limit = _effective_limit(db, org, "max_users")
     current = (
         db.scalar(
             select(func.count(User.id)).where(User.organization_id == org.id)

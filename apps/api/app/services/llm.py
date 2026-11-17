@@ -11,6 +11,9 @@ from pydantic import BaseModel, ValidationError
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.services.circuit_breaker import ProviderState, circuit_breaker_instance
+from app.services.vector_cache import vector_cache
+
 logger = logging.getLogger(__name__)
 
 
@@ -100,7 +103,7 @@ class BaseProvider:
         context: dict[str, Any] | None = None,
         stream_queue: asyncio.Queue | None = None,
     ) -> tuple[BaseModel, dict[str, Any]]:
-        raise NotImplementedError
+        raise RuntimeError(f"{self.__class__.__name__} must implement generate_structured()")
 
     async def stream_completion(
         self,
@@ -109,7 +112,7 @@ class BaseProvider:
         system: str,
     ) -> Any:  # AsyncGenerator[str, None]
         """Stream raw text chunks (not structured JSON)."""
-        raise NotImplementedError
+        raise RuntimeError(f"{self.__class__.__name__} must implement stream_completion()")
 
     async def check_connection(self) -> tuple[bool, str]:
         """Perform a real, minimal request to verify credentials and reachability."""
@@ -484,7 +487,7 @@ class JSONHttpProvider(BaseProvider):
         return self.default_model_name
 
     async def _request(self, body: dict[str, Any], stream_queue: asyncio.Queue | None = None) -> tuple[str, dict[str, Any]]:
-        raise NotImplementedError
+        raise RuntimeError(f"{self.__class__.__name__} must implement _request()")
 
     retry_backoff_seconds: float = 0.75
 
@@ -1073,7 +1076,23 @@ async def generate_or_fallback(
 ) -> tuple[BaseModel, dict[str, Any]]:
     resolver = ProviderResolver(db, organization_id=organization_id)
     provider = resolver.resolve(is_demo=is_demo, api_key=api_key, provider_name=provider_name)
+    is_deterministic = isinstance(provider, DeterministicProvider)
+    cache_key = (
+        f"llm:{provider.provider_name}:{task_name}:{brief}:{json.dumps(context or {}, sort_keys=True, default=str)}"
+        if is_deterministic and stream_queue is None
+        else None
+    )
+    if cache_key:
+        cached_payload = vector_cache.get_cached_response(cache_key)
+        if cached_payload and "output" in cached_payload and "metadata" in cached_payload:
+            try:
+                return response_model.model_validate(cached_payload["output"]), dict(cached_payload["metadata"])
+            except Exception:
+                pass
     try:
+        if not is_deterministic and circuit_breaker_instance.get_state(provider.provider_name) == ProviderState.OPEN:
+            raise RuntimeError(f"Circuit breaker OPEN for provider '{provider.provider_name}'")
+
         output, metadata = await provider.generate_structured(
             task_name=task_name,
             brief=brief,
@@ -1081,16 +1100,21 @@ async def generate_or_fallback(
             context=context,
             stream_queue=stream_queue,
         )
+        if not is_deterministic:
+            circuit_breaker_instance.record_success(provider.provider_name)
         metadata.setdefault(
             "execution_mode",
-            "deterministic" if isinstance(provider, DeterministicProvider) else "live",
+            "deterministic" if is_deterministic else "live",
         )
         metadata.setdefault("fallback_reason", None)
+        if cache_key:
+            vector_cache.set_cached_response(cache_key, {"output": output.model_dump(), "metadata": metadata})
         return output, metadata
     except Exception as exc:
         logger.warning("LLM provider %s failed on task %s: %s", provider.provider_name, task_name, exc)
-        if isinstance(provider, DeterministicProvider):
+        if is_deterministic:
             raise
+        circuit_breaker_instance.record_failure(provider.provider_name)
         if not getattr(settings, "provider_fallback", True):
             status_code = (
                 exc.response.status_code

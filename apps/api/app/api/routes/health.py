@@ -11,13 +11,17 @@ from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.db.session import get_db
+from app.services.circuit_breaker import circuit_breaker_instance
 
 router = APIRouter(prefix="", tags=["health"])
 
 
 @router.get("/health")
 def health() -> dict:
-    return {"status": "ok"}
+    return {
+        "status": "ok",
+        "circuit_breakers": circuit_breaker_instance.snapshot_status(),
+    }
 
 
 @router.get("/live")

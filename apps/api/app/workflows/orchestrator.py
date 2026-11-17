@@ -30,10 +30,12 @@ from app.services.monte_carlo_cost import MonteCarloCostSimulator
 from app.services.network_simulator import NetworkTopologySimulator
 from app.services.pattern_engine import engine as pattern_engine
 from app.services.personas import AGENT_PERSONAS
+from app.services.prompt_refinery import Tier0PromptRefinery
 from app.services.streaming_orchestrator import summarize_stage
 from app.services.terraform_generator import detect_cloud_provider
 from app.services.terraform_generator import generator as terraform_generator
 from app.services.terraform_remediation import remediation_engine
+from app.services.unified_state_graph import UnifiedStateGraph
 
 PROMPT_VERSION = "1.0.0"
 PATTERN_LIBRARY_VERSION = "1.0.0"
@@ -199,8 +201,11 @@ async def execute_workflow(
     except Exception:
         pass
 
+    # Refine brief constraints before running requirements stage
+    refined_plan = Tier0PromptRefinery.refine_brief(project.source_text)
+
     stages = [
-        ("requirements", RequirementsExtraction, lambda ctx: {}),
+        ("requirements", RequirementsExtraction, lambda ctx: {"prompt_refinement": refined_plan}),
         ("pattern_selection", PatternSelectionOutput, lambda ctx: {"requirements": ctx["requirements"].model_dump()}),
         (
             "architecture",
@@ -208,6 +213,7 @@ async def execute_workflow(
             lambda ctx: {
                 "requirements": ctx["requirements"].model_dump(),
                 "patterns": ctx["pattern_selection"].model_dump(),
+                "prompt_refinement": refined_plan,
                 "boardroom_debate": ctx["boardroom_debate"].model_dump() if "boardroom_debate" in ctx else {},
             },
         ),
@@ -298,6 +304,18 @@ async def execute_workflow(
         stage_outputs["boardroom_debate"] = BoardroomDebateOutput.model_validate(
             existing_outputs["boardroom_debate"].json_output
         )
+    stage_outputs["prompt_refinement"] = refined_plan
+    if "prompt_refinement" not in existing_outputs:
+        db.add(
+            AgentOutput(
+                workflow_run_id=workflow_run.id,
+                agent_name="prompt_refinement",
+                json_output=refined_plan,
+                execution_time_ms={"total": 0},
+                token_count={"input": 0, "output": 0},
+            )
+        )
+        db.commit()
 
     try:
         for stage_name, response_model, context_fn in stages:
@@ -440,19 +458,35 @@ async def execute_workflow(
             )
             stage_outputs[stage_name] = result
 
-            if stage_name == "architecture" and stream_queue and not hackathon_mode:
+            if stage_name == "architecture":
                 svc_list = getattr(result, "services", [])
-                net_sim = NetworkTopologySimulator.simulate_topology(svc_list)
-                await stream_queue.put(
-                    {
-                        "type": "thought",
-                        "content": (
-                            "Network topology simulation: "
-                            f"P99 latency {net_sim['estimated_p99_latency_ms']}ms "
-                            f"(SLA passed: {net_sim['latency_sla_passed']})"
-                        ),
-                    }
+                net_sim = NetworkTopologySimulator.simulate_topology(
+                    svc_list,
+                    datastores=getattr(result, "datastores", []),
+                    connections=getattr(result, "connections", []),
                 )
+                stage_outputs["network_simulation"] = net_sim
+                db.add(
+                    AgentOutput(
+                        workflow_run_id=workflow_run.id,
+                        agent_name="network_simulation",
+                        json_output=net_sim,
+                        execution_time_ms={"total": 0},
+                        token_count={"input": 0, "output": 0},
+                    )
+                )
+                if stream_queue and not hackathon_mode:
+                    await stream_queue.put(
+                        {
+                            "type": "thought",
+                            "content": (
+                                "Network topology simulation: "
+                                f"P99 latency {net_sim['estimated_p99_latency_ms']}ms "
+                                f"(SLA {net_sim.get('estimated_availability_sla', '99.95%')}, "
+                                f"SPOFs: {len(net_sim.get('spof_nodes') or [])})"
+                            ),
+                        }
+                    )
 
             db.commit()
 
@@ -573,6 +607,24 @@ async def execute_workflow(
                 },
             }
             BaselineService(db).save_snapshot(project.id, infra_provider, baseline_snapshot)
+
+            usg = UnifiedStateGraph.build_from_run(
+                requirements=requirements.model_dump() if hasattr(requirements, "model_dump") else {},
+                architecture=architecture.model_dump() if hasattr(architecture, "model_dump") else {},
+                risks=risks.model_dump() if hasattr(risks, "model_dump") else {},
+                compliance=compliance.model_dump() if hasattr(compliance, "model_dump") else {},
+                adrs=workflow_run.adrs,
+                terraform_hcl=remediation_result.get("modified_code") or raw_hcl,
+            )
+            db.add(
+                AgentOutput(
+                    workflow_run_id=workflow_run.id,
+                    agent_name="unified_state_graph",
+                    json_output=usg,
+                    execution_time_ms={"total": 0},
+                    token_count={"input": 0, "output": 0},
+                )
+            )
 
         workflow_run.status = "completed"
         workflow_run.completed_at = datetime.now(UTC)

@@ -397,3 +397,21 @@ def _render_markdown_report(report: DemoValidationReport) -> str:
         lines.append("")
 
     return "\n".join(lines)
+
+
+class DemoValidationService:
+    """Validates demo scenarios and captured workflow runs against completeness criteria."""
+
+    @staticmethod
+    def validate_scenario(scenario: DemoScenario, outputs: dict[str, Any] | None = None) -> dict[str, Any]:
+        payload = outputs or {}
+        missing = [k for k in ("requirements", "architecture", "risks", "compliance", "delivery") if k not in payload]
+        has_artifacts = bool(payload.get("artifacts"))
+        return {
+            "scenario_id": scenario.id,
+            "title": scenario.title,
+            "valid": bool(scenario.requirements_text and scenario.tags),
+            "missing_stages": missing,
+            "has_artifacts": has_artifacts,
+            "tags": list(scenario.tags),
+        }

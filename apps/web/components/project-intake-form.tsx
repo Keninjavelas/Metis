@@ -4,6 +4,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { startTransition, useState } from "react";
 
 import { createProject } from "@/lib/api";
+import { fetchClient } from "@/lib/api/client";
 
 import { Badge, Button, Input, Textarea } from "./ui";
 import { useTheme } from "@/lib/theme-context";
@@ -21,6 +22,31 @@ export function ProjectIntakeForm() {
   const [requirements, setRequirements] = useState(defaultRequirements);
   const [frameworks, setFrameworks] = useState("PCI DSS,SOC2");
   const [file, setFile] = useState<File | null>(null);
+  const [refining, setRefining] = useState(false);
+  const [refineNote, setRefineNote] = useState<string | null>(null);
+
+  const handleRefineBrief = async () => {
+    setRefining(true);
+    setRefineNote(null);
+    try {
+      const res = await fetchClient("/projects/refine-brief", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ brief: requirements }),
+      });
+      if (res?.refined_summary) setRequirements(res.refined_summary);
+      if (Array.isArray(res?.hard_constraints) && res.hard_constraints.length > 0) {
+        setFrameworks(res.hard_constraints.join(", "));
+      }
+      setRefineNote(
+        `Refined (${Math.round((res?.compression_ratio ?? 1) * 100)}% length · ${(res?.hard_constraints || []).length} extracted constraints)`,
+      );
+    } catch {
+      setRefineNote("Could not refine brief — check API connection.");
+    } finally {
+      setRefining(false);
+    }
+  };
 
   const mutation = useMutation({
     mutationFn: createProject,
@@ -86,8 +112,16 @@ export function ProjectIntakeForm() {
         <div className="space-y-2">
           <div className="flex items-center justify-between px-1">
             <label className="text-[10px] font-black uppercase tracking-[0.2em] text-secondary">Solution_Requirements</label>
-            <span className="text-[9px] font-bold text-primary/40 italic uppercase">AI-Ready Analysis</span>
+            <button
+              type="button"
+              disabled={refining || !requirements.trim()}
+              onClick={handleRefineBrief}
+              className="text-[10px] font-bold uppercase tracking-[0.12em] text-primary hover:underline disabled:opacity-50"
+            >
+              {refining ? "Refining..." : "Refine Brief (Tier-0)"}
+            </button>
           </div>
+          {refineNote && <p className="px-1 text-xs text-accent">{refineNote}</p>}
           <Textarea 
             value={requirements} 
             onChange={(event) => setRequirements(event.target.value)} 

@@ -4,14 +4,16 @@ import { useState, useRef, useEffect } from 'react';
 import { Rocket, Server, Cloud, Database, Box, Terminal, ExternalLink, ChevronDown, FlaskConical } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui';
-import { authenticatedFetch } from '@/lib/api/client';
+import { authenticatedFetch, fetchClient } from '@/lib/api/client';
+
+const REAL_TERRAFORM_TARGETS = new Set(['aws', 'azure', 'gcp']);
 
 const CLOUD_PROVIDERS = [
   { value: 'aws', label: 'Amazon Web Services (real Terraform)', icon: Cloud },
-  { value: 'azure', label: 'Microsoft Azure (simulated)', icon: Server },
-  { value: 'gcp', label: 'Google Cloud Platform (simulated)', icon: Database },
-  { value: 'kubernetes', label: 'Kubernetes Cluster (simulated)', icon: Box },
-  { value: 'local', label: 'Local Docker Environment (simulated)', icon: Terminal },
+  { value: 'azure', label: 'Microsoft Azure (real Terraform)', icon: Server },
+  { value: 'gcp', label: 'Google Cloud Platform (real Terraform)', icon: Database },
+  { value: 'kubernetes', label: 'Kubernetes Cluster (GitOps & dry-run)', icon: Box },
+  { value: 'local', label: 'Local Docker Compose (verified)', icon: Terminal },
   { value: 'simulation', label: 'Simulation Mode (no cloud calls)', icon: FlaskConical },
 ];
 
@@ -88,6 +90,25 @@ export function DeployPanel({ projectId, tfCode }: { projectId: string; tfCode?:
 
   const hasSuccessUrl = deployLog.find(log => log.url)?.url;
   const wasSimulated = deployLog.some(log => log.simulated);
+  const [rollingBack, setRollingBack] = useState(false);
+
+  const handleGenerateRollback = async () => {
+    setRollingBack(true);
+    try {
+      const plan = await fetchClient(`/projects/${projectId}/rollback`, { method: 'POST' });
+      setDeployLog((prev) => [
+        ...prev,
+        {
+          message: `↩️ Rollback manifest synthesized (state hash ${plan.state_hash}, added to destroy: ${(plan.added_resources || []).length}).`,
+        },
+        { message: String(plan.rollback_sh || '').trim() },
+      ]);
+    } catch (err: any) {
+      setDeployLog((prev) => [...prev, { message: `❌ Rollback generation failed: ${err?.message || err}` }]);
+    } finally {
+      setRollingBack(false);
+    }
+  };
 
   return (
     <div data-testid="deploy-panel" className="space-y-6 rounded-2xl border border-border bg-surface p-5 shadow-card">
@@ -118,42 +139,54 @@ export function DeployPanel({ projectId, tfCode }: { projectId: string; tfCode?:
             </select>
             <ChevronDown className="absolute right-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-secondary/60 pointer-events-none" />
           </div>
-          {targetCloud !== 'aws' && (
+          {targetCloud === 'simulation' && (
             <p className="text-xs leading-relaxed text-amber-400">
-              Only AWS runs real Terraform. This target replays a clearly-labelled simulation and creates no cloud resources.
+              Only AWS, Azure, and GCP run real Terraform. This target replays a clearly-labelled simulation and creates no cloud resources.
             </p>
           )}
         </div>
 
-        {!hasSuccessUrl ? (
-          <Button 
-            data-testid="deploy-button"
-            onClick={handleDeploy}
-            disabled={isDeploying}
-            className="h-12 w-full gap-2"
+        <div className="flex flex-col gap-2">
+          {!hasSuccessUrl ? (
+            <Button 
+              data-testid="deploy-button"
+              onClick={handleDeploy}
+              disabled={isDeploying}
+              className="h-12 w-full gap-2"
+            >
+              {isDeploying ? (
+                <>
+                  <Terminal className="h-4 w-4 animate-pulse" />
+                  Deploying...
+                </>
+              ) : (
+                <>
+                  <Rocket className="h-4 w-4" />
+                  Launch to {CLOUD_PROVIDERS.find(p => p.value === targetCloud)?.label}
+                </>
+              )}
+            </Button>
+          ) : (
+            <Button 
+              data-testid="deploy-result-button"
+              onClick={() => window.open(hasSuccessUrl, '_blank')}
+              className="h-12 w-full gap-2"
+            >
+              <ExternalLink className="h-4 w-4" />
+              {wasSimulated ? 'View Simulation Result' : 'View Deployment Summary'}
+            </Button>
+          )}
+          <Button
+            type="button"
+            variant="secondary"
+            size="sm"
+            disabled={rollingBack}
+            onClick={handleGenerateRollback}
+            className="w-full"
           >
-            {isDeploying ? (
-              <>
-                <Terminal className="h-4 w-4 animate-pulse" />
-                Deploying...
-              </>
-            ) : (
-              <>
-                <Rocket className="h-4 w-4" />
-                Launch to {CLOUD_PROVIDERS.find(p => p.value === targetCloud)?.label}
-              </>
-            )}
+            {rollingBack ? 'Synthesizing Rollback...' : 'Generate / Preview Rollback Script'}
           </Button>
-        ) : (
-          <Button 
-            data-testid="deploy-result-button"
-            onClick={() => window.open(hasSuccessUrl, '_blank')}
-            className="h-12 w-full gap-2"
-          >
-            <ExternalLink className="h-4 w-4" />
-            {wasSimulated ? 'View Simulation Result' : 'View Deployment Summary'}
-          </Button>
-        )}
+        </div>
       </div>
 
       {deployLog.length > 0 && (

@@ -52,6 +52,17 @@ class SmartCircuitBreaker:
             self.provider_states[provider] = ProviderState.OPEN
             logger.warning(f"[CircuitBreaker] Provider '{provider}' tripped to OPEN state (Failures: {failures}).")
 
+    def snapshot_status(self) -> dict[str, dict[str, Any]]:
+        tracked = sorted({"openai", "anthropic", "gemini", "ollama", "aws", "azure", "gcp"} | set(self.provider_states) | set(self.provider_failures))
+        return {
+            name: {
+                "state": self.get_state(name).lower(),
+                "failures": int(self.provider_failures.get(name, 0)),
+                "last_failure_at": self.last_failure_time.get(name),
+            }
+            for name in tracked
+        }
+
     def execute_with_fallback(
         self,
         providers: list[str],

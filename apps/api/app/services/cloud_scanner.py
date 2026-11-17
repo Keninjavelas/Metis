@@ -17,6 +17,7 @@ from datetime import UTC, datetime
 from typing import Any, Protocol
 
 logger = logging.getLogger(__name__)
+from app.services.circuit_breaker import ProviderState, circuit_breaker_instance
 from app.services.structured_logging import log as s_log
 
 DEFAULT_RESOURCE_TYPES = ("ec2", "s3", "rds", "vpc")
@@ -51,6 +52,30 @@ def _normalize_provider(provider: str) -> str:
     if value not in {"aws", "azure", "gcp"}:
         raise ValueError(f"Unsupported provider: {provider}")
     return value
+
+
+_RESOURCE_CATEGORY_KEYWORDS: dict[str, tuple[str, ...]] = {
+    "ec2": ("ec2", "compute", "virtualmachine", "virtual_machine", "containerservice", "kubernetes", "app", "cloud_run", "linux_web_app", "instance"),
+    "s3": ("s3", "storage", "blob", "bucket", "storage_account"),
+    "rds": ("rds", "sql", "postgres", "mysql", "cosmos", "database", "mssql", "redis"),
+    "vpc": ("vpc", "network", "virtualnetwork", "virtual_network", "vnet", "subnet", "subnetwork", "firewall", "security_group"),
+}
+
+
+def _canonical_resource_category(raw_type: str | None) -> str:
+    lowered = (raw_type or "").lower()
+    for bucket, keywords in _RESOURCE_CATEGORY_KEYWORDS.items():
+        if any(kw in lowered for kw in keywords):
+            return bucket
+    return "ec2"
+
+
+def _matches_cloud_bucket(bucket: str, raw_type: str | None) -> bool:
+    lowered = (raw_type or "").lower()
+    if not lowered:
+        return True
+    keywords = _RESOURCE_CATEGORY_KEYWORDS.get(bucket, (bucket,))
+    return any(kw in lowered for kw in keywords)
 
 
 def _normalize_resource_types(resource_types: Iterable[str] | None) -> tuple[str, ...]:
@@ -229,6 +254,7 @@ def parse_tfstate_or_hcl_topology(
                     attrs = dict((inst or {}).get("attributes") or {})
                     inst_id = str(attrs.get("id") or f"{rtype}.{rname}" + (f"[{idx}]" if len(instances) > 1 else ""))
                     attrs.setdefault("tf_name", rname)
+                    attrs.setdefault("resource_category", _canonical_resource_category(rtype))
                     bucket[inst_id] = _sanitize_value(attrs) or {"tf_name": rname}
             return {"provider": detected_provider, "resources": resources, "source_format": "tfstate"}
         except Exception:
@@ -257,7 +283,7 @@ def parse_tfstate_or_hcl_topology(
                 depth -= 1
             pos += 1
         body = text[start : pos - 1]
-        attrs: dict[str, Any] = {"tf_name": rname}
+        attrs: dict[str, Any] = {"tf_name": rname, "resource_category": _canonical_resource_category(rtype)}
         for attr_match in re.finditer(r'^\s*([a-zA-Z0-9_]+)\s*=\s*(.+)$', body, flags=re.MULTILINE):
             key = attr_match.group(1)
             val = attr_match.group(2).strip().strip('"')
@@ -390,22 +416,28 @@ class AWSScanner:
         return boto3.client(service_name, **client_kwargs)
 
     def scan(self, resource_types: Iterable[str] | None = None) -> dict[str, Any]:
+        if circuit_breaker_instance.get_state("aws") == ProviderState.OPEN:
+            raise RuntimeError("Circuit breaker OPEN for aws cloud scanner")
         resource_types_tuple = _normalize_resource_types(resource_types)
         resources: dict[str, dict[str, Any]] = {}
 
-        for resource_type in resource_types_tuple:
-            if resource_type == "ec2":
-                resources[resource_type] = self._scan_ec2()
-            elif resource_type == "s3":
-                resources[resource_type] = self._scan_s3()
-            elif resource_type == "rds":
-                resources[resource_type] = self._scan_rds()
-            elif resource_type == "vpc":
-                resources[resource_type] = self._scan_vpc()
-            else:
-                resources[resource_type] = {}
-
-        return _build_snapshot("aws", resource_types_tuple, resources)
+        try:
+            for resource_type in resource_types_tuple:
+                if resource_type == "ec2":
+                    resources[resource_type] = self._scan_ec2()
+                elif resource_type == "s3":
+                    resources[resource_type] = self._scan_s3()
+                elif resource_type == "rds":
+                    resources[resource_type] = self._scan_rds()
+                elif resource_type == "vpc":
+                    resources[resource_type] = self._scan_vpc()
+                else:
+                    resources[resource_type] = {}
+            circuit_breaker_instance.record_success("aws")
+            return _build_snapshot("aws", resource_types_tuple, resources)
+        except Exception:
+            circuit_breaker_instance.record_failure("aws")
+            raise
 
     def _scan_ec2(self) -> dict[str, Any]:
         client = self._create_client("ec2")
@@ -513,29 +545,41 @@ class AzureScanner:
         return ResourceManagementClient(credential, subscription_id)
 
     def scan(self, resource_types: Iterable[str] | None = None) -> dict[str, Any]:
+        if circuit_breaker_instance.get_state("azure") == ProviderState.OPEN:
+            raise RuntimeError("Circuit breaker OPEN for azure cloud scanner")
         resource_types_tuple = _normalize_resource_types(resource_types)
-        client = self._create_client()
-        resources: dict[str, dict[str, Any]] = {}
+        try:
+            client = self._create_client()
+            resources: dict[str, dict[str, Any]] = {}
 
-        for resource_type in resource_types_tuple:
-            bucket: dict[str, Any] = {}
-            for resource in client.resources.list():
-                if resource_type not in {"ec2", "s3", "rds", "vpc"}:
-                    continue
-                if resource.type and resource_type not in resource.type.lower():
-                    continue
-                sanitized = _sanitize_value(resource.as_dict() if hasattr(resource, "as_dict") else resource)
-                resource_id = _resource_identity(resource_type, sanitized)
-                bucket[resource_id] = {
-                    "id": resource_id,
-                    "name": sanitized.get("name") or sanitized.get("resource_name"),
-                    "location": sanitized.get("location"),
-                    "type": sanitized.get("type"),
-                    "details": sanitized,
-                }
-            resources[resource_type] = bucket
+            for resource_type in resource_types_tuple:
+                bucket: dict[str, Any] = {}
+                for resource in client.resources.list():
+                    if resource_type not in {"ec2", "s3", "rds", "vpc"}:
+                        continue
+                    if getattr(resource, "type", None) and not _matches_cloud_bucket(resource_type, resource.type):
+                        continue
+                    raw_obj = (
+                        resource.as_dict()
+                        if hasattr(resource, "as_dict")
+                        else (dict(resource) if isinstance(resource, Mapping) else vars(resource))
+                    )
+                    sanitized = _sanitize_value(raw_obj)
+                    resource_id = _resource_identity(resource_type, sanitized)
+                    bucket[resource_id] = {
+                        "id": resource_id,
+                        "name": sanitized.get("name") or sanitized.get("resource_name"),
+                        "location": sanitized.get("location"),
+                        "type": sanitized.get("type"),
+                        "details": sanitized,
+                    }
+                resources[resource_type] = bucket
 
-        return _build_snapshot("azure", resource_types_tuple, resources)
+            circuit_breaker_instance.record_success("azure")
+            return _build_snapshot("azure", resource_types_tuple, resources)
+        except Exception:
+            circuit_breaker_instance.record_failure("azure")
+            raise
 
 
 class GCPScanner:
@@ -550,39 +594,74 @@ class GCPScanner:
         try:
             from google.auth import default as google_auth_default
             from google.cloud.resourcemanager_v3 import ProjectsClient
+            from google.oauth2 import service_account
         except ImportError as exc:  # pragma: no cover - exercised when dependency is missing
             raise RuntimeError("google-cloud-resource-manager is required for GCP scanning") from exc
 
-        if self.credentials.get("gcp_credentials"):
-            raise NotImplementedError("Inline GCP credential blobs are not supported in the deterministic scanner")
+        raw_creds = (
+            self.credentials.get("gcp_credentials")
+            or self.credentials.get("google_credentials")
+            or os.getenv("GCP_CREDENTIALS")
+            or os.getenv("GOOGLE_CREDENTIALS")
+        )
+        if raw_creds:
+            if isinstance(raw_creds, str):
+                candidate = raw_creds.strip()
+                if os.path.isfile(candidate):
+                    creds = service_account.Credentials.from_service_account_file(candidate)
+                else:
+                    try:
+                        info = json.loads(candidate)
+                    except json.JSONDecodeError as exc:
+                        raise ValueError("Invalid inline GCP credentials JSON.") from exc
+                    if not isinstance(info, Mapping):
+                        raise ValueError("Inline GCP credentials JSON must decode to an object.")
+                    creds = service_account.Credentials.from_service_account_info(dict(info))
+            elif isinstance(raw_creds, Mapping):
+                creds = service_account.Credentials.from_service_account_info(dict(raw_creds))
+            else:
+                raise ValueError("Unsupported gcp_credentials type; expected dict or JSON string.")
+            return ProjectsClient(credentials=creds)
 
         credentials, _ = google_auth_default()
         return ProjectsClient(credentials=credentials)
 
     def scan(self, resource_types: Iterable[str] | None = None) -> dict[str, Any]:
+        if circuit_breaker_instance.get_state("gcp") == ProviderState.OPEN:
+            raise RuntimeError("Circuit breaker OPEN for gcp cloud scanner")
         resource_types_tuple = _normalize_resource_types(resource_types)
-        client = self._create_client()
-        resources: dict[str, dict[str, Any]] = {}
+        try:
+            client = self._create_client()
+            resources: dict[str, dict[str, Any]] = {}
 
-        for resource_type in resource_types_tuple:
-            bucket: dict[str, Any] = {}
-            if resource_type not in {"ec2", "s3", "rds", "vpc"}:
+            for resource_type in resource_types_tuple:
+                bucket: dict[str, Any] = {}
+                if resource_type not in {"ec2", "s3", "rds", "vpc"}:
+                    resources[resource_type] = bucket
+                    continue
+
+                listed_resources = list(client.search_projects()) if hasattr(client, "search_projects") else []
+                for project in listed_resources:
+                    project_dict = project.to_dict() if hasattr(project, "to_dict") else dict(project)
+                    raw_type = project_dict.get("type") or project_dict.get("resource_type")
+                    if raw_type and not _matches_cloud_bucket(resource_type, str(raw_type)):
+                        continue
+                    sanitized = _sanitize_value(project_dict)
+                    resource_id = _resource_identity(resource_type, sanitized)
+                    bucket[resource_id] = {
+                        "id": resource_id,
+                        "name": sanitized.get("display_name") or sanitized.get("name"),
+                        "state": sanitized.get("state"),
+                        "type": sanitized.get("type") or "gcp.project",
+                        "details": sanitized,
+                    }
                 resources[resource_type] = bucket
-                continue
 
-            for project in client.search_projects():
-                project_dict = project.to_dict() if hasattr(project, "to_dict") else dict(project)
-                sanitized = _sanitize_value(project_dict)
-                resource_id = _resource_identity(resource_type, sanitized)
-                bucket[resource_id] = {
-                    "id": resource_id,
-                    "name": sanitized.get("display_name") or sanitized.get("name"),
-                    "state": sanitized.get("state"),
-                    "details": sanitized,
-                }
-            resources[resource_type] = bucket
-
-        return _build_snapshot("gcp", resource_types_tuple, resources)
+            circuit_breaker_instance.record_success("gcp")
+            return _build_snapshot("gcp", resource_types_tuple, resources)
+        except Exception:
+            circuit_breaker_instance.record_failure("gcp")
+            raise
 
 
 def _extract_tag(tags: Iterable[Mapping[str, Any]], tag_name: str) -> str | None:

@@ -1,16 +1,25 @@
 "use client";
 
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { fetchProjects } from "@/lib/api";
+import { fetchClient } from "@/lib/api/client";
 import { ProjectPresenceCard } from "@/components/project-presence-card";
 import { PageHeader } from "@/components/editorial";
-import { Button } from "@/components/ui";
-import { AlertCircle, Loader2, Plus, RefreshCw, Search } from "lucide-react";
+import { Button, Input, Textarea } from "@/components/ui";
+import { AlertCircle, FileCode2, Loader2, Plus, RefreshCw, Search } from "lucide-react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 
 export default function ProjectsDashboard() {
+  const router = useRouter();
+  const queryClient = useQueryClient();
   const [search, setSearch] = useState("");
+  const [showImport, setShowImport] = useState(false);
+  const [importName, setImportName] = useState("");
+  const [importContent, setImportContent] = useState("");
+  const [importing, setImporting] = useState(false);
+  const [importError, setImportError] = useState<string | null>(null);
   const { data: projects = [], isLoading, isError, error, refetch, isFetching } = useQuery({
     queryKey: ["projects"],
     queryFn: fetchProjects,
@@ -37,14 +46,75 @@ export default function ProjectsDashboard() {
           }
           description="Every workspace carries its runs, findings, and artifacts. Open one to pick up the review where it left off."
           actions={
-            <Button asChild>
-              <Link href="/?new=1">
-                <Plus className="mr-2 h-3.5 w-3.5" />
-                New project
-              </Link>
-            </Button>
+            <div className="flex flex-wrap items-center gap-2.5">
+              <Button variant="secondary" onClick={() => setShowImport((v) => !v)}>
+                <FileCode2 className="mr-2 h-3.5 w-3.5" />
+                Import HCL / State
+              </Button>
+              <Button asChild>
+                <Link href="/?new=1">
+                  <Plus className="mr-2 h-3.5 w-3.5" />
+                  New project
+                </Link>
+              </Button>
+            </div>
           }
         />
+
+        {showImport && (
+          <form
+            className="mt-6 space-y-4 rounded-2xl border border-border bg-surface p-6 shadow-card"
+            onSubmit={async (e) => {
+              e.preventDefault();
+              setImportError(null);
+              setImporting(true);
+              try {
+                const created = await fetchClient("/projects/import-infra", {
+                  method: "POST",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({
+                    name: importName.trim() || "Imported Infrastructure",
+                    raw_content: importContent,
+                  }),
+                });
+                await queryClient.invalidateQueries({ queryKey: ["projects"] });
+                router.push(`/projects/${created.id}`);
+              } catch (err: any) {
+                setImportError(err?.message || "Could not import infrastructure.");
+              } finally {
+                setImporting(false);
+              }
+            }}
+          >
+            <div className="flex items-center justify-between">
+              <div>
+                <h2 className="font-display text-2xl text-foreground">Import Existing Infrastructure</h2>
+                <p className="text-xs text-secondary">Paste Terraform HCL, `.tfstate` JSON, or `docker-compose.yml` to synthesize a full workspace.</p>
+              </div>
+              <Button type="button" variant="ghost" size="sm" onClick={() => setShowImport(false)}>
+                Close
+              </Button>
+            </div>
+            <Input
+              value={importName}
+              onChange={(e) => setImportName(e.target.value)}
+              placeholder="Workspace name (e.g. Production VPC Core)"
+              required
+            />
+            <Textarea
+              value={importContent}
+              onChange={(e) => setImportContent(e.target.value)}
+              placeholder='resource "aws_vpc" "main" { cidr_block = "10.0.0.0/16" }'
+              className="min-h-[140px] font-mono text-xs"
+              required
+            />
+            {importError && <p className="text-xs text-primary">{importError}</p>}
+            <Button type="submit" disabled={importing}>
+              {importing ? <Loader2 className="mr-2 h-3.5 w-3.5 animate-spin" /> : null}
+              {importing ? "Importing..." : "Import & Analyze"}
+            </Button>
+          </form>
+        )}
 
         <div className="mt-7 flex flex-wrap items-center justify-between gap-3">
           <div className="relative w-full max-w-sm">

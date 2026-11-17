@@ -11,6 +11,7 @@ from PIL import Image, ImageDraw, ImageFont
 from pptx import Presentation
 from reportlab.lib.pagesizes import letter
 from reportlab.pdfgen import canvas
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
@@ -24,6 +25,9 @@ from app.schemas.domain import (
     RequirementsExtraction,
     RiskOutput,
 )
+from app.services.export_engine import MetisExportEngine
+from app.services.gitops_generator import GitOpsGenerator
+from app.services.rollback_engine import RollbackEngine
 from app.services.storage import StorageService
 from app.services.terraform_generator import detect_cloud_provider
 from app.services.terraform_generator import generator as terraform_generator
@@ -60,6 +64,21 @@ class ArtifactService:
                 payload,
                 terraform_code_override=terraform_code_override,
                 remediation_report=remediation_report,
+            )
+        )
+        artifacts.extend(
+            self._write_rollback_artifacts(
+                run_dir,
+                workflow_run,
+                target_tf_path=run_dir / "main.tf",
+            )
+        )
+        artifacts.extend(
+            self._write_gitops_artifacts(
+                run_dir,
+                workflow_run,
+                project_name=project_name,
+                payload=payload,
             )
         )
         
@@ -320,6 +339,87 @@ class ArtifactService:
         
         # Register the main Terraform file as the primary artifact
         return self._register(workflow_run, "terraform", main_tf_path, "text/plain")
+
+    def _write_rollback_artifacts(
+        self,
+        run_dir: Path,
+        workflow_run: WorkflowRun,
+        *,
+        target_tf_path: Path,
+    ) -> list[Artifact]:
+        target_hcl = target_tf_path.read_text(encoding="utf-8") if target_tf_path.exists() else ""
+        prior_hcl: str | None = None
+        prior_artifact = self.db.scalar(
+            select(Artifact)
+            .join(WorkflowRun, Artifact.workflow_run_id == WorkflowRun.id)
+            .where(
+                WorkflowRun.project_id == workflow_run.project_id,
+                WorkflowRun.id != workflow_run.id,
+                Artifact.artifact_type == "terraform",
+                Artifact.file_name == "main.tf",
+            )
+            .order_by(Artifact.created_at.desc())
+        )
+        if prior_artifact and prior_artifact.file_path:
+            prior_path = Path(prior_artifact.file_path)
+            if prior_path.exists():
+                prior_hcl = prior_path.read_text(encoding="utf-8")
+
+        plan = RollbackEngine.generate_recovery_plan(target_hcl, previous_tf_code=prior_hcl)
+        rollback_tf_path = run_dir / "rollback.tf"
+        rollback_tf_path.write_text(plan["rollback_tf"], encoding="utf-8")
+        rollback_sh_path = run_dir / "rollback.sh"
+        rollback_sh_path.write_text(plan["rollback_sh"], encoding="utf-8")
+        return [
+            self._register(workflow_run, "rollback_tf", rollback_tf_path, "text/plain"),
+            self._register(workflow_run, "rollback_sh", rollback_sh_path, "text/x-shellscript"),
+        ]
+
+    def _write_gitops_artifacts(
+        self,
+        run_dir: Path,
+        workflow_run: WorkflowRun,
+        *,
+        project_name: str,
+        payload: dict[str, Any],
+    ) -> list[Artifact]:
+        arch = payload.get("architecture") or {}
+        services = arch.get("services") or []
+        datastores = arch.get("datastores") or []
+
+        argocd_yaml = GitOpsGenerator.generate_argocd_app(project_name)
+        k8s_yaml = GitOpsGenerator.generate_k8s_bundle(project_name, services, datastores)
+        compose_yaml = GitOpsGenerator.generate_docker_compose(project_name, services, datastores)
+
+        argocd_path = run_dir / "argocd-app.yaml"
+        k8s_path = run_dir / "k8s-manifests.yaml"
+        compose_path = run_dir / "docker-compose.deploy.yml"
+        manifest_path = run_dir / "metis.manifest.json"
+
+        argocd_path.write_text(argocd_yaml, encoding="utf-8")
+        k8s_path.write_text(k8s_yaml, encoding="utf-8")
+        compose_path.write_text(compose_yaml, encoding="utf-8")
+
+        metis_manifest = MetisExportEngine.generate_metis_manifest(
+            project_id=workflow_run.project_id,
+            project_name=project_name,
+            brief=str((payload.get("requirements") or {}).get("functional_requirements") or ""),
+            artifacts=[
+                {"filename": "main.tf"},
+                {"filename": "rollback.tf"},
+                {"filename": "k8s-manifests.yaml"},
+                {"filename": "argocd-app.yaml"},
+            ],
+            adrs=list((payload.get("adrs") or []) if isinstance(payload.get("adrs"), list) else []),
+        )
+        manifest_path.write_text(json.dumps(metis_manifest, indent=2), encoding="utf-8")
+
+        return [
+            self._register(workflow_run, "gitops_argocd", argocd_path, "application/x-yaml"),
+            self._register(workflow_run, "gitops_k8s", k8s_path, "application/x-yaml"),
+            self._register(workflow_run, "docker_compose", compose_path, "application/x-yaml"),
+            self._register(workflow_run, "metis_manifest", manifest_path, "application/json"),
+        ]
 
     def _generate_terraform_variables(self, project_name: str) -> str:
         return f"""# Terraform Variables for {project_name}

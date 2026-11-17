@@ -182,7 +182,34 @@ export function activate(context: vscode.ExtensionContext) {
     }
   });
 
-  context.subscriptions.push(buildCmd, openCmd, costCmd);
+  // ── Command: Import Infrastructure ──────────────────────────────────────────
+  const importCmd = vscode.commands.registerCommand("metis.importInfra", async () => {
+    const editor = vscode.window.activeTextEditor;
+    const rawContent = editor?.document.getText().trim();
+    if (!rawContent) {
+      vscode.window.showWarningMessage("Metis: Open a main.tf, terraform.tfstate, or docker-compose.yml file first.");
+      return;
+    }
+    const name = await vscode.window.showInputBox({
+      prompt: "Project name for imported infrastructure",
+      value: "Imported Infrastructure",
+    });
+    if (!name) return;
+    try {
+      const created = await apiFetch<Project>("/projects/import-infra", {
+        method: "POST",
+        body: JSON.stringify({ name, raw_content: rawContent }),
+      });
+      const { dashboardUrl } = getConfig();
+      vscode.window.showInformationMessage(`Metis: Imported '${created.name}' successfully.`);
+      vscode.env.openExternal(vscode.Uri.parse(`${dashboardUrl}/projects/${created.id}`));
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : String(err);
+      vscode.window.showErrorMessage(`Metis: Import failed — ${msg}`);
+    }
+  });
+
+  context.subscriptions.push(buildCmd, openCmd, costCmd, importCmd);
 }
 
 export function deactivate() {

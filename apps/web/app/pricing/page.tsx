@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Check, CheckCircle2, Loader2, Minus } from "lucide-react";
 import Script from "next/script";
@@ -222,6 +222,26 @@ export default function PricingPage() {
   const [checkoutError, setCheckoutError] = useState<string | null>(null);
   const [currency, setCurrency] = useState<CurrencyCode>("USD");
 
+  useEffect(() => {
+    try {
+      const saved = window.localStorage.getItem("metis_currency");
+      if (saved === "USD" || saved === "EUR" || saved === "INR") {
+        setCurrency(saved);
+      }
+    } catch {
+      // Ignore storage failures.
+    }
+  }, []);
+
+  const updateCurrency = (code: CurrencyCode) => {
+    setCurrency(code);
+    try {
+      window.localStorage.setItem("metis_currency", code);
+    } catch {
+      // Ignore storage failures.
+    }
+  };
+
   const handleSelect = async (plan: Plan) => {
     setCheckoutError(null);
 
@@ -230,13 +250,18 @@ export default function PricingPage() {
       return;
     }
 
-    if (plan.tier === "starter" || !BILLING_ENABLED) {
+    if (plan.tier === "starter") {
       window.location.href = user ? "/" : "/login";
       return;
     }
 
     if (!user) {
       window.location.href = "/login";
+      return;
+    }
+
+    if (!BILLING_ENABLED) {
+      window.location.href = `/settings/billing?sandbox_checkout=${plan.tier}`;
       return;
     }
 
@@ -285,7 +310,7 @@ export default function PricingPage() {
               <button
                 key={code}
                 type="button"
-                onClick={() => setCurrency(code)}
+                onClick={() => updateCurrency(code)}
                 className={`rounded-full px-3 py-1 font-mono text-[11px] font-semibold transition-colors ${
                   currency === code
                     ? "bg-primary text-primary-foreground"

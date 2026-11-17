@@ -3,6 +3,7 @@ import hmac
 import json
 import logging
 import urllib.request
+from datetime import UTC, datetime, timedelta
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Request, status
 from sqlalchemy import select
@@ -10,7 +11,7 @@ from sqlalchemy import select
 from app.api.deps import get_current_user
 from app.core.config import settings
 from app.db.session import get_db
-from app.models.entities import Organization, SubscriptionTier, User
+from app.models.entities import AuditEvent, Organization, SubscriptionTier, User
 from app.services import audit
 
 logger = logging.getLogger(__name__)
@@ -48,10 +49,17 @@ def create_checkout_session(
     api_key = settings.lemonsqueezy_api_key
     store_id = settings.lemonsqueezy_store_id
     if not (api_key and store_id and variant_id):
-        raise HTTPException(
-            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="Paid checkout is not configured on this deployment.",
-        )
+        if settings.app_env == "production":
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail="Paid checkout is not configured on this deployment.",
+            )
+        return {
+            "checkout_url": f"/settings/billing?sandbox_checkout={normalized_tier}",
+            "tier": normalized_tier,
+            "embed": False,
+            "mode": "sandbox",
+        }
 
     url = "https://api.lemonsqueezy.com/v1/checkouts"
     payload = {
@@ -240,8 +248,13 @@ async def lemonsqueezy_webhook(
             org = db.get(Organization, user.organization_id)
 
     if org:
+        data_obj = payload.get("data", {})
+        subscription_id = (
+            str(data_attr.get("subscription_id") or data_obj.get("id") or "").strip() or None
+        )
+        customer_id = str(data_attr.get("customer_id") or "").strip() or None
         old_tier = org.subscription_tier.value if hasattr(org.subscription_tier, "value") else str(org.subscription_tier)
-        if old_tier != new_tier.value:
+        if old_tier != new_tier.value or subscription_id:
             org.subscription_tier = new_tier
             audit.record(
                 db,
@@ -255,6 +268,8 @@ async def lemonsqueezy_webhook(
                     "new_tier": new_tier.value,
                     "event_name": event_name,
                     "provider": "lemonsqueezy",
+                    **({"subscription_id": subscription_id} if subscription_id else {}),
+                    **({"customer_id": customer_id} if customer_id else {}),
                 },
             )
             db.commit()
@@ -264,6 +279,103 @@ async def lemonsqueezy_webhook(
     return {"status": "ok", "event": event_name}
 
 
+def _find_latest_subscription_id(db, org_id: str) -> str | None:
+    events = db.scalars(
+        select(AuditEvent)
+        .where(
+            AuditEvent.organization_id == org_id,
+            AuditEvent.action == "subscription.updated",
+        )
+        .order_by(AuditEvent.created_at.desc())
+    ).all()
+    for event in events:
+        meta = event.metadata_json or {}
+        if isinstance(meta, dict) and meta.get("subscription_id"):
+            return str(meta["subscription_id"])
+    return None
+
+
+def _fetch_lemonsqueezy_subscription(api_key: str, subscription_id: str) -> dict | None:
+    req = urllib.request.Request(
+        f"https://api.lemonsqueezy.com/v1/subscriptions/{subscription_id}",
+        headers={
+            "Authorization": f"Bearer {api_key}",
+            "Accept": "application/vnd.api+json",
+        },
+        method="GET",
+    )
+    with urllib.request.urlopen(req, timeout=10) as resp:
+        return json.loads(resp.read().decode("utf-8"))
+
+
+def build_portal_response(db, org: Organization) -> dict:
+    """Resolve the Lemon Squeezy customer portal URL or return a sandbox portal summary."""
+    tier_val = (
+        org.subscription_tier.value
+        if hasattr(org.subscription_tier, "value")
+        else str(org.subscription_tier)
+    )
+    subscription_id = _find_latest_subscription_id(db, org.id)
+    api_key = settings.lemonsqueezy_api_key
+
+    if api_key and subscription_id:
+        try:
+            body = _fetch_lemonsqueezy_subscription(api_key, subscription_id)
+            urls = (
+                (body or {})
+                .get("data", {})
+                .get("attributes", {})
+                .get("urls", {})
+            )
+            portal_url = urls.get("customer_portal")
+            update_pm_url = urls.get("update_payment_method") or portal_url
+            if portal_url:
+                return {
+                    "status": "live",
+                    "tier": tier_val,
+                    "subscription_id": subscription_id,
+                    "portal_url": portal_url,
+                    "update_payment_method_url": update_pm_url,
+                }
+        except Exception as exc:
+            logger.warning("Failed to resolve Lemon Squeezy portal for org %s: %s", org.id, exc)
+
+    now = datetime.now(UTC)
+    renewal_date = (now + timedelta(days=30)).strftime("%Y-%m-%d")
+    amount_usd = 0 if tier_val == "starter" else (9 if tier_val == "pro" else 29)
+    return {
+        "status": "sandbox",
+        "tier": tier_val,
+        "portal_url": "/settings/billing?portal=manage",
+        "update_payment_method_url": "/settings/billing?portal=manage&tab=payment",
+        "renewal_date": renewal_date,
+        "invoices": [
+            {
+                "id": f"INV-{org.id[:6].upper()}-001",
+                "date": now.strftime("%Y-%m-%d"),
+                "period": now.strftime("%B %Y"),
+                "amount_usd": amount_usd,
+                "status": "paid" if amount_usd > 0 else "free_tier",
+                "description": f"Metis {tier_val.title()} Plan (Sandbox Preview)",
+            }
+        ],
+    }
+
+
+@router.get("/pricing/portal")
+def get_pricing_portal(
+    db=Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Return live Lemon Squeezy customer portal URL or sandbox portal summary."""
+    org = db.get(Organization, current_user.organization_id)
+    if not org:
+        raise HTTPException(status_code=404, detail="Organization not found.")
+    return build_portal_response(db, org)
+
+
 # Legacy path support
 legacy_router.add_api_route("/pricing/checkout", create_checkout_session, methods=["GET"])
+legacy_router.add_api_route("/subscriptions/checkout", create_checkout_session, methods=["GET"])
+legacy_router.add_api_route("/pricing/portal", get_pricing_portal, methods=["GET"])
 legacy_router.add_api_route("/webhooks/lemonsqueezy", lemonsqueezy_webhook, methods=["POST"])

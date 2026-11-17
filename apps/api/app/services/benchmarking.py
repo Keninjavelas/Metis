@@ -1,16 +1,56 @@
 import json
 import re
 from datetime import UTC, datetime
+from pathlib import Path
 
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.models.entities import BenchmarkRun, Project
 from app.services.demo_scenarios import get_demo_scenario_by_id
+from app.services.golden_outputs_triage import GoldenOutputsTriage
 from app.workflows.orchestrator import execute_workflow
 
+_GOLDEN_DIR = Path(__file__).resolve().parents[4] / "docs" / "golden_outputs"
 
-def evaluate_quality(agent_outputs: dict, mock_score_override: float | None = None) -> dict:
+
+def _load_golden_baseline(scenario_id: str | None) -> dict:
+    if not scenario_id or not _GOLDEN_DIR.exists():
+        return {}
+    prefix = scenario_id.replace("-", "_")
+    files = sorted(_GOLDEN_DIR.glob(f"{prefix}*.json"))
+    if not files and "fintech" in prefix:
+        files = sorted(_GOLDEN_DIR.glob("fintech_01*.json"))
+    if not files and "analytics" in prefix:
+        files = sorted(_GOLDEN_DIR.glob("analytics_01*.json"))
+    if not files and "health" in prefix:
+        files = sorted(_GOLDEN_DIR.glob("healthcare_01*.json"))
+    baseline: dict = {}
+    for file in files:
+        try:
+            data = json.loads(file.read_text(encoding="utf-8"))
+        except Exception:
+            continue
+        stem = file.stem
+        if stem.endswith("_arch"):
+            baseline["architecture"] = data
+        elif stem.endswith("_reqs"):
+            baseline["requirements"] = data
+        elif stem.endswith("_risk"):
+            baseline["risks"] = data
+        elif stem.endswith("_comp"):
+            baseline["compliance"] = data
+        elif stem.endswith("_delivery"):
+            baseline["delivery"] = data
+    return baseline
+
+
+def evaluate_quality(
+    agent_outputs: dict,
+    mock_score_override: float | None = None,
+    *,
+    scenario_id: str | None = None,
+) -> dict:
     """
     Simulate an LLM grading the architecture outputs based on a deterministic rubric.
     """
@@ -51,6 +91,16 @@ def evaluate_quality(agent_outputs: dict, mock_score_override: float | None = No
         "cost_reasoning": "Cost component present." if cost_reasoning == 1.0 else "Cost component missing."
     }
 
+    golden = _load_golden_baseline(scenario_id)
+    if golden:
+        triage = GoldenOutputsTriage().evaluate_divergence(
+            scenario_id=scenario_id or "custom",
+            golden_output=golden,
+            new_output=agent_outputs,
+            divergence_metrics={"completeness_delta": round(completeness - 1.0, 3)},
+        )
+        reasoning["triage"] = f"[{triage['decision'].upper()}] {triage['reason']}"
+
     return {
         "scores": {
             "correctness": correctness,
@@ -88,7 +138,7 @@ def run_benchmark_scenario(db: Session, scenario_id: str, organization_id: str) 
 
     # 3. Evaluate Quality
     outputs_dict = {o.agent_name: o.json_output for o in run.agent_outputs}
-    evaluation = evaluate_quality(outputs_dict)
+    evaluation = evaluate_quality(outputs_dict, scenario_id=scenario_id)
 
     # 4. Detect Regressions
     # Find previous runs for this scenario

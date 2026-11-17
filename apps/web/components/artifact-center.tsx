@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { format } from "date-fns";
 import { Artifact, WorkflowRun } from "@/lib/api/workflows";
+import { authenticatedFetch } from "@/lib/api/client";
 import { downloadArtifact, fetchArtifactBlob, openArtifact } from "@/lib/api/artifacts";
 import { Button } from "@/components/ui";
 import { cn } from "@/lib/utils";
@@ -33,6 +34,29 @@ export function ArtifactCenter({ run, presentationMode = false }: ArtifactCenter
   );
   const [isBadgeModalOpen, setIsBadgeModalOpen] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
+  const [downloadingBundle, setDownloadingBundle] = useState(false);
+
+  const handleDownloadFullBundle = async () => {
+    setActionError(null);
+    setDownloadingBundle(true);
+    try {
+      const response = await authenticatedFetch(`/projects/${run.project_id}/export-bundle`);
+      if (!response.ok) throw new Error(`Export failed (${response.status})`);
+      const blob = await response.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `${run.project_id}.metis.zip`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    } catch (error: any) {
+      setActionError(error?.message || "Bundle export failed.");
+    } finally {
+      setDownloadingBundle(false);
+    }
+  };
 
   const handleDownload = async () => {
     if (!selectedArtifact) return;
@@ -113,7 +137,20 @@ export function ArtifactCenter({ run, presentationMode = false }: ArtifactCenter
     <div className="grid grid-cols-1 gap-4 xl:grid-cols-12 xl:gap-6">
       {/* Left: artifact list */}
       <div className="xl:col-span-3">
-        <h3 className="mb-3 px-1 text-xs font-semibold uppercase tracking-[0.08em] text-secondary">Solution assets</h3>
+        <div className="mb-3 flex items-center justify-between gap-2 px-1">
+          <h3 className="text-xs font-semibold uppercase tracking-[0.08em] text-secondary">Solution assets</h3>
+          <Button
+            type="button"
+            variant="secondary"
+            size="sm"
+            onClick={handleDownloadFullBundle}
+            disabled={downloadingBundle}
+            className="h-7 gap-1.5 px-2.5 text-[11px]"
+          >
+            {downloadingBundle ? <Loader2 className="h-3 w-3 animate-spin" /> : <Download className="h-3 w-3" />}
+            Full Bundle (.zip)
+          </Button>
+        </div>
         <div className="flex gap-2 overflow-x-auto pb-2 custom-scrollbar xl:flex-col xl:overflow-visible xl:pb-0">
           {run.artifacts.map((artifact) => {
             const isActive = selectedArtifact?.id === artifact.id;
@@ -257,14 +294,20 @@ function ArtifactPreview({ artifact, onOpen }: { artifact: Artifact; onOpen: () 
           return;
         }
 
-        const isJson = artifact.content_type.includes("json") || artifact.file_name.endsWith(".json");
-        if (isJson) {
+        const isText =
+          artifact.content_type.includes("json") ||
+          artifact.content_type.includes("yaml") ||
+          artifact.content_type.startsWith("text/") ||
+          /\.(json|ya?ml|tf|sh|md|mmd|drawio)$/i.test(artifact.file_name);
+        if (isText) {
           const raw = await blob.text();
           let pretty = raw;
-          try {
-            pretty = JSON.stringify(JSON.parse(raw), null, 2);
-          } catch {
-            // keep raw text if the server stored non-JSON content under a .json name
+          if (artifact.content_type.includes("json") || artifact.file_name.endsWith(".json")) {
+            try {
+              pretty = JSON.stringify(JSON.parse(raw), null, 2);
+            } catch {
+              // keep raw text if non-JSON
+            }
           }
           if (!cancelled) setState({ kind: "json", text: pretty.slice(0, 200_000) });
           return;

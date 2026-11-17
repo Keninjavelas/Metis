@@ -15,9 +15,10 @@ from sqlalchemy import select
 
 from app.api.deps import get_current_user
 from app.db.session import get_db
-from app.models.entities import Project, User
+from app.models.entities import AgentOutput, Project, User, WorkflowRun
 from app.services import audit
 from app.services.baseline_service import BaselineService
+from app.services.incident_correlation import IncidentCorrelationEngine
 
 router = APIRouter(prefix="/api/v1/sentinel", tags=["sentinel"])
 
@@ -80,6 +81,32 @@ def ingest_sentinel_diff(
         )
         baseline_id = baseline.id
 
+    correlation: dict[str, Any] | None = None
+    if project is not None and (payload.drift_detected or any(counts.values())):
+        latest_run = db.scalar(
+            select(WorkflowRun)
+            .where(WorkflowRun.project_id == project.id)
+            .order_by(WorkflowRun.started_at.desc())
+        )
+        usg_graph = None
+        if latest_run:
+            usg_row = db.scalar(
+                select(AgentOutput).where(
+                    AgentOutput.workflow_run_id == latest_run.id,
+                    AgentOutput.agent_name == "unified_state_graph",
+                )
+            )
+            usg_graph = usg_row.json_output if usg_row else None
+        correlation = IncidentCorrelationEngine.correlate_incident(
+            incident_id=baseline_id or f"sentinel-{project.id[:8]}",
+            title=f"Sentinel drift report ({payload.provider.upper()})",
+            affected_services=list(payload.diff.keys()) or [payload.provider],
+            root_cause="Drift reported by VPC Sentinel scanner.",
+            state_graph=usg_graph,
+            drift_diff=payload.diff,
+            adrs=latest_run.adrs if latest_run else None,
+        )
+
     audit.record(
         db,
         organization_id=current_user.organization_id,
@@ -96,6 +123,7 @@ def ingest_sentinel_diff(
             "counts": counts,
             "diff": payload.diff,
             "baseline_snapshot_id": baseline_id,
+            "correlation": correlation,
             "received_at": received_at.isoformat(),
         },
     )
@@ -107,5 +135,6 @@ def ingest_sentinel_diff(
         "counts": counts,
         "project_id": project.id if project else None,
         "baseline_snapshot_id": baseline_id,
+        "correlation": correlation,
         "received_at": received_at.isoformat(),
     }

@@ -11,6 +11,7 @@ from app.schemas.api import ProjectRead
 from app.schemas.domain import DemoScenario, GuideResponse
 from app.services import audit, entitlements
 from app.services.demo_scenarios import DEMO_SCENARIOS, get_demo_scenario_by_id
+from app.services.demo_validation import DemoValidationService
 from app.services.llm import generate_or_fallback
 from app.workflows.orchestrator import execute_workflow
 
@@ -148,3 +149,13 @@ async def create_demo_project(
         raise HTTPException(
             status_code=500, detail=f"Demo workflow failed: {e!s}"
         )
+
+
+@router.get("/validate")
+def validate_demo_scenarios(db: Session = Depends(get_db)) -> dict:
+    """Verify all demo scenarios and capture completeness via DemoValidationService."""
+    results = [DemoValidationService.validate_scenario(sc) for sc in DEMO_SCENARIOS]
+    return {
+        "status": "ok" if all(item["valid"] for item in results) else "degraded",
+        "scenarios": results,
+    }

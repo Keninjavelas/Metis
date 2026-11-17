@@ -43,6 +43,7 @@ def test_checkout_requires_configuration(db, org, monkeypatch):
     _override(db, user)
     client = TestClient(app)
 
+    monkeypatch.setattr(settings, "app_env", "production")
     monkeypatch.setattr(settings, "lemonsqueezy_api_key", None)
     monkeypatch.setattr(settings, "lemonsqueezy_store_id", None)
     monkeypatch.setattr(settings, "lemonsqueezy_pro_variant_id", None)

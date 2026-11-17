@@ -6,14 +6,17 @@ from datetime import UTC, datetime
 from urllib.parse import urlparse
 
 from fastapi import APIRouter, Depends, HTTPException, status
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from sqlalchemy import select
 
 from app.api.deps import get_current_user
 from app.db.session import get_db
-from app.models.entities import GuardianSettings, User, UserRole
+from app.models.entities import AgentOutput, GuardianSettings, Project, User, UserRole, WorkflowRun
 from app.services import entitlements
+from app.services.approval_gate import approval_gate
 from app.services.guardian_orchestrator import build_orchestrator
+from app.services.incident_correlation import IncidentCorrelationEngine
+from app.services.slack_bot import SlackBotService, slack_bot_service
 
 logger = logging.getLogger(__name__)
 
@@ -144,11 +147,16 @@ def test_slack_webhook(
     _validate_slack_webhook(webhook_url)
 
     try:
+        block_payload = SlackBotService.format_guardian_alert(
+            project_name="Workspace Test",
+            guardian_run_id="test-notification",
+            provider="aws",
+            diff_summary={"added": {}, "modified": {}, "removed": {}},
+            approval_required=row.require_approval,
+        )
         request = urllib.request.Request(
             webhook_url,
-            data=json.dumps(
-                {"text": "Metis Guardian: test notification received."}
-            ).encode("utf-8"),
+            data=json.dumps(block_payload).encode("utf-8"),
             headers={"Content-Type": "application/json"},
         )
         with urllib.request.urlopen(request, timeout=5) as response:
@@ -207,6 +215,133 @@ def trigger_guardian_scan(
         "last_run_at": row.last_run_at.isoformat(),
         "status": row.last_status,
     }
+
+
+class IncidentCorrelatePayload(BaseModel):
+    incident_id: str
+    title: str
+    affected_services: list[str] = Field(default_factory=list)
+    root_cause: str
+    project_id: str | None = None
+    drift_diff: dict | None = None
+
+
+class ApprovalDecisionPayload(BaseModel):
+    approved: bool
+
+
+class SlackCommandPayload(BaseModel):
+    command: str = "/metis"
+    text: str = ""
+
+
+def _correlate_with_project(db, project: Project, payload: IncidentCorrelatePayload) -> dict:
+    latest_run = db.scalar(
+        select(WorkflowRun)
+        .where(WorkflowRun.project_id == project.id)
+        .order_by(WorkflowRun.started_at.desc())
+    )
+    usg_graph = None
+    if latest_run:
+        usg_out = db.scalar(
+            select(AgentOutput).where(
+                AgentOutput.workflow_run_id == latest_run.id,
+                AgentOutput.agent_name == "unified_state_graph",
+            )
+        )
+        usg_graph = usg_out.json_output if usg_out else None
+    return IncidentCorrelationEngine.correlate_incident(
+        incident_id=payload.incident_id,
+        title=payload.title,
+        affected_services=payload.affected_services,
+        root_cause=payload.root_cause,
+        state_graph=usg_graph,
+        drift_diff=payload.drift_diff,
+        adrs=latest_run.adrs if latest_run else None,
+    )
+
+
+@router.post("/correlate-incident")
+def correlate_incident_generic(
+    payload: IncidentCorrelatePayload,
+    db=Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Correlate an incident payload with an optional project's UnifiedStateGraph and ADRs."""
+    if payload.project_id:
+        project = db.scalar(
+            select(Project).where(
+                Project.id == payload.project_id,
+                Project.organization_id == current_user.organization_id,
+            )
+        )
+        if project is None:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Project not found.")
+        return _correlate_with_project(db, project, payload)
+
+    return IncidentCorrelationEngine.correlate_incident(
+        incident_id=payload.incident_id,
+        title=payload.title,
+        affected_services=payload.affected_services,
+        root_cause=payload.root_cause,
+        drift_diff=payload.drift_diff,
+    )
+
+
+@router.post("/{project_id}/correlate-incident")
+def correlate_incident(
+    project_id: str,
+    payload: IncidentCorrelatePayload,
+    db=Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Correlate a runtime incident post-mortem with a project's architecture."""
+    project = db.scalar(
+        select(Project).where(
+            Project.id == project_id,
+            Project.organization_id == current_user.organization_id,
+        )
+    )
+    if project is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Project not found.")
+
+    return _correlate_with_project(db, project, payload)
+
+
+@router.get("/approvals")
+def list_guardian_approvals(current_user: User = Depends(get_current_user)):
+    """List pending and decided Guardian / deployment approvals."""
+    return {"approvals": approval_gate.list_approvals()}
+
+
+@router.post("/approvals/{run_id}")
+@router.post("/approvals/{run_id}/decide")
+def decide_guardian_approval(
+    run_id: str,
+    payload: ApprovalDecisionPayload,
+    current_user: User = Depends(get_current_user),
+):
+    """Record an Admin/Architect approval decision for a queued Guardian run."""
+    if current_user.role not in (UserRole.ADMIN, UserRole.ARCHITECT):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Only Admins or Architects can approve Guardian changes.",
+        )
+    decision = approval_gate.set_approval_decision(run_id, payload.approved)
+    return {"run_id": run_id, "status": decision, "approved": approval_gate.is_approved(run_id)}
+
+
+@router.post("/slack-command")
+def handle_slack_command(
+    payload: SlackCommandPayload,
+    current_user: User = Depends(get_current_user),
+):
+    """Handle `/metis` Slack command requests cleanly inside the authenticated workspace."""
+    return slack_bot_service.handle_slash_command(
+        command=payload.command,
+        text=payload.text,
+        user_name=current_user.full_name or current_user.email,
+    )
 
 
 # Legacy router bindings

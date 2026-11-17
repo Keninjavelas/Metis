@@ -33,11 +33,15 @@ except Exception:  # pragma: no cover - fallback for test environments without A
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
+from app.models.entities import GuardianSettings
 from app.schemas.domain import GuideResponse
 from app.services import git_integration
+from app.services.approval_gate import approval_gate
 from app.services.baseline_service import BaselineService
 from app.services.cloud_scanner import get_cloud_diff, parse_tfstate_or_hcl_topology
+from app.services.incident_correlation import IncidentCorrelationEngine
 from app.services.llm import generate_or_fallback
+from app.services.slack_bot import SlackBotService
 from app.services.structured_logging import log as s_log
 
 logger = logging.getLogger(__name__)
@@ -245,20 +249,108 @@ class GuardianOrchestrator:
             # proposal until it is merged and applied. The next scan will
             # capture the real post-remediation state.
 
+            # Enforce optional manual approval gate & dispatch formatted Slack alerts when configured
+            org_id = getattr(project, "organization_id", None)
+            guardian_cfg = (
+                self.db.query(GuardianSettings).filter_by(organization_id=org_id).first()
+                if isinstance(org_id, str) and org_id
+                else None
+            )
+            raw_name = getattr(project, "name", None)
+            project_label = raw_name if isinstance(raw_name, str) and raw_name else project_id
+            raw_slack_url = getattr(guardian_cfg, "slack_webhook_url", None) if guardian_cfg is not None else None
+            slack_url = (
+                raw_slack_url
+                if isinstance(raw_slack_url, str) and raw_slack_url.startswith("https://")
+                else None
+            )
+            if guardian_cfg is not None and getattr(guardian_cfg, "require_approval", False) is True:
+                if not approval_gate.is_approved(guardian_run_id):
+                    approval_req = approval_gate.create_approval_request(
+                        run_id=guardian_run_id,
+                        project_name=project_label,
+                        changes_summary=json.dumps(minimal)[:240],
+                        webhook_url=slack_url,
+                    )
+                    s_log(
+                        "info",
+                        "Guardian remediation queued for manual approval",
+                        project_id=project_id,
+                        guardian_run_id=guardian_run_id,
+                        approval_status=approval_req["status"],
+                    )
+                    return
+
             # Create a PR with the proposed Terraform (git integration handles remote)
             try:
+                affected = sorted(
+                    {
+                        bucket
+                        for sec in ("added", "modified", "removed")
+                        for bucket in (diff.get(sec) or {}).keys()
+                    }
+                )
+                usg_graph = self._load_latest_state_graph(project_id)
+                correlation = IncidentCorrelationEngine.correlate_incident(
+                    incident_id=guardian_run_id,
+                    title=f"Cloud Drift on {project_label}",
+                    affected_services=affected or [provider],
+                    root_cause="Unapproved infrastructure drift detected against baseline snapshot.",
+                    state_graph=usg_graph,
+                    drift_diff=diff,
+                )
                 pr = git_integration.create_pr(
                     project_id=project_id,
                     title=f"guardian/remediation/{project_id}",
                     files={"main.tf": terraform_code, "README.md": "Proposed remediation by Guardian"},
-                    body=json.dumps({"guardian_run_id": guardian_run_id}),
+                    body=json.dumps({"guardian_run_id": guardian_run_id, "correlation": correlation}),
                 )
                 s_log("info", "Guardian remediation PR created", pr=pr, project_id=project_id, guardian_run_id=guardian_run_id)
+                if slack_url:
+                    alert_payload = SlackBotService.format_guardian_alert(
+                        project_name=project_label,
+                        guardian_run_id=guardian_run_id,
+                        provider=provider,
+                        diff_summary=minimal,
+                        approval_required=False,
+                        pr_url=pr.get("pr_url") if isinstance(pr, dict) else None,
+                    )
+                    try:
+                        import urllib.request
+
+                        req = urllib.request.Request(
+                            slack_url,
+                            data=json.dumps(alert_payload).encode("utf-8"),
+                            headers={"Content-Type": "application/json"},
+                            method="POST",
+                        )
+                        with urllib.request.urlopen(req, timeout=5):
+                            pass
+                    except Exception:
+                        pass
             except Exception:
                 s_log("error", "Failed to create PR", project_id=project_id, guardian_run_id=guardian_run_id)
 
         except Exception:
             s_log("error", "Guardian run failed", project_id=project_id, guardian_run_id=guardian_run_id)
+
+    def _load_latest_state_graph(self, project_id: str) -> dict[str, Any] | None:
+        from sqlalchemy import select
+
+        from app.models.entities import AgentOutput, WorkflowRun
+
+        if not hasattr(self.db, "scalar"):
+            return None
+        row = self.db.scalar(
+            select(AgentOutput)
+            .join(WorkflowRun, AgentOutput.workflow_run_id == WorkflowRun.id)
+            .where(
+                WorkflowRun.project_id == project_id,
+                AgentOutput.agent_name == "unified_state_graph",
+            )
+            .order_by(AgentOutput.created_at.desc())
+        )
+        return row.json_output if row and isinstance(row.json_output, dict) else None
 
     def _load_latest_terraform_baseline(self, project_id: str, provider: str) -> dict[str, Any] | None:
         from pathlib import Path

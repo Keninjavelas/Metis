@@ -21,21 +21,34 @@ def no_sleep(monkeypatch):
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("target", ["azure", "gcp", "kubernetes", "local", "simulation"])
-async def test_non_aws_targets_are_labelled_simulations(target, monkeypatch):
+async def test_simulation_target_is_labelled_simulation(monkeypatch):
+    monkeypatch.setattr(settings, "simulation_mode_enabled", False)
+    service = UniversalDeployService()
+
+    events = await collect(service.deploy("project-1", "simulation", None))
+
+    assert events[-1]["type"] == "complete"
+    assert events[-1]["simulated"] is True
+    assert events[-1]["url"] == "/success"
+    assert any("[SIMULATION]" in event.get("message", "") for event in events)
+    assert all(
+        event.get("simulated") or "[SIMULATION]" in event.get("message", "")
+        for event in events
+    )
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("target,expected_mode", [("kubernetes", "kubernetes_gitops"), ("local", "docker_compose")])
+async def test_kubernetes_and_local_targets_synthesize_and_verify_real_configs(target, expected_mode, monkeypatch):
     monkeypatch.setattr(settings, "simulation_mode_enabled", False)
     service = UniversalDeployService()
 
     events = await collect(service.deploy("project-1", target, None))
 
     assert events[-1]["type"] == "complete"
-    assert events[-1]["simulated"] is True
+    assert events[-1]["simulated"] is False
+    assert events[-1]["mode"] == expected_mode
     assert events[-1]["url"] == "/success"
-    assert any("labelled simulation" in event.get("message", "") for event in events)
-    assert all(
-        event.get("simulated") or "[SIMULATION]" in event.get("message", "")
-        for event in events
-    )
 
 
 @pytest.mark.asyncio

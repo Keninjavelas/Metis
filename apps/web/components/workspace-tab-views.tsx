@@ -1,10 +1,12 @@
 "use client";
 
+import { useState } from "react";
 import dynamic from "next/dynamic";
 import { Database, Loader2 } from "lucide-react";
 
 import { Button } from "@/components/ui";
 import { asArray, Card, EmptyState, Fact, getOutput, StringList } from "@/components/workspace-primitives";
+import { fetchClient } from "@/lib/api/client";
 import { cn } from "@/lib/utils";
 import type { WorkflowRun } from "@/lib/api/workflows";
 
@@ -158,6 +160,11 @@ function PatternsTab({ run, onExplain }: { run: WorkflowRun; onExplain: (topic: 
 function ArchitectureTab({ run, onExplain }: { run: WorkflowRun; onExplain: (topic: string, prompt: string) => void }) {
   const architecture = getOutput(run, "architecture");
   const boardroom = getOutput(run, "boardroom_debate");
+  const networkSim = getOutput(run, "network_simulation");
+  const stateGraph = getOutput(run, "unified_state_graph");
+  const [impactResult, setImpactResult] = useState<{ target: string; impacted_count: number; impacted_nodes: any[] } | null>(null);
+  const [loadingImpact, setLoadingImpact] = useState(false);
+
   if (!architecture) {
     return <EmptyState title="No architecture output" description="Re-run the pipeline to generate the service topology." />;
   }
@@ -233,6 +240,70 @@ function ArchitectureTab({ run, onExplain }: { run: WorkflowRun; onExplain: (top
         <Fact label="Infrastructure" value={architecture.infrastructure_provider || "—"} />
         <Fact label="Scaling" value={architecture.scaling_strategy || "—"} />
       </div>
+
+      {networkSim && (
+        <Card
+          title="Network Latency, SLA & SPOF Analysis"
+          description={
+            Array.isArray(networkSim.critical_path) && networkSim.critical_path.length > 0
+              ? `Critical path: ${networkSim.critical_path.join(" → ")}`
+              : "Directed-graph critical path latency estimation"
+          }
+        >
+          <div className="grid gap-3 sm:grid-cols-4">
+            <Fact label="P50 latency" value={networkSim.estimated_p50_latency_ms != null ? `${networkSim.estimated_p50_latency_ms} ms` : "—"} />
+            <Fact label="P95 latency" value={networkSim.estimated_p95_latency_ms != null ? `${networkSim.estimated_p95_latency_ms} ms` : "—"} />
+            <Fact label="P99 latency" value={networkSim.estimated_p99_latency_ms != null ? `${networkSim.estimated_p99_latency_ms} ms` : "—"} />
+            <Fact label="Availability SLA" value={networkSim.estimated_availability_sla || "99.95%"} />
+          </div>
+          {asArray<string>(networkSim.warnings).length > 0 && (
+            <div className="mt-4 border-t border-border pt-3">
+              <StringList items={networkSim.warnings} />
+            </div>
+          )}
+        </Card>
+      )}
+
+      {stateGraph && (
+        <Card
+          title="Unified State Graph Lineage"
+          description="End-to-end provenance DAG linking requirements, ADRs, services, STRIDE risks, compliance controls, and Terraform resources."
+          action={
+            Array.isArray(stateGraph.nodes) && stateGraph.nodes.length > 0 ? (
+              <Button
+                size="sm"
+                variant="secondary"
+                disabled={loadingImpact}
+                onClick={async () => {
+                  const firstSvc = stateGraph.nodes.find((n: any) => n.kind === "service") || stateGraph.nodes[0];
+                  if (!firstSvc) return;
+                  setLoadingImpact(true);
+                  try {
+                    const data = await fetchClient(`/projects/${run.project_id}/state-graph?impact_node=${encodeURIComponent(firstSvc.id)}`);
+                    if (data?.impact_analysis) setImpactResult(data.impact_analysis);
+                  } finally {
+                    setLoadingImpact(false);
+                  }
+                }}
+              >
+                {loadingImpact ? "Tracing..." : "Run Impact Trace"}
+              </Button>
+            ) : null
+          }
+        >
+          <div className="grid gap-3 sm:grid-cols-4">
+            <Fact label="Total nodes" value={String(stateGraph.summary?.total_nodes ?? stateGraph.nodes?.length ?? 0)} />
+            <Fact label="Lineage edges" value={String(stateGraph.summary?.total_edges ?? stateGraph.edges?.length ?? 0)} />
+            <Fact label="Compliance controls" value={String(stateGraph.summary?.controls ?? 0)} />
+            <Fact label="Terraform blocks" value={String(stateGraph.summary?.terraform_resources ?? 0)} />
+          </div>
+          {impactResult && (
+            <p className="mt-3 rounded-xl border border-primary/25 bg-primary/[0.05] px-4 py-2.5 text-xs text-foreground">
+              Impact for <span className="font-mono">{impactResult.target}</span>: {impactResult.impacted_count} connected requirement/control/resource nodes affected.
+            </p>
+          )}
+        </Card>
+      )}
 
       <Card
         title="Services"
@@ -431,12 +502,51 @@ function CostTab({ run, onExplain }: { run: WorkflowRun; onExplain: (topic: stri
 
 function DecisionsTab({ run, onExplain }: { run: WorkflowRun; onExplain: (topic: string, prompt: string) => void }) {
   const adrs = asArray(run.adrs);
+  const [jiraSyncNotice, setJiraSyncNotice] = useState<string | null>(null);
+  const [syncingJira, setSyncingJira] = useState(false);
+
+  const handleSyncJira = async () => {
+    setSyncingJira(true);
+    setJiraSyncNotice(null);
+    try {
+      const res = await fetchClient(`/projects/${run.project_id}/delivery/sync-jira`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ project_key: "METIS" }),
+      });
+      const count = Array.isArray(res.items) ? res.items.length : (res.items_count ?? 0);
+      setJiraSyncNotice(
+        res.mode === "live"
+          ? `Synced ${count} items to Jira (${(res.ticket_keys || []).join(", ")}).`
+          : `Exported ${count} delivery epics/stories/tasks into Jira CSV & JSON payload.`,
+      );
+    } catch (err: any) {
+      setJiraSyncNotice(err?.message || "Could not sync backlog to Jira.");
+    } finally {
+      setSyncingJira(false);
+    }
+  };
+
   if (!adrs.length) {
     return <EmptyState title="No decision records" description="Re-run the pipeline to generate architecture decision records." />;
   }
 
   return (
     <div className="space-y-5">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-surface px-5 py-4 shadow-card">
+        <div>
+          <p className="text-sm font-medium text-foreground">Delivery & ADR Backlog Sync</p>
+          <p className="text-xs text-secondary">Export epics, tasks, and ADRs to Jira or download structured CSV.</p>
+        </div>
+        <Button size="sm" variant="secondary" disabled={syncingJira} onClick={handleSyncJira}>
+          {syncingJira ? "Syncing..." : "Sync Delivery Backlog to Jira"}
+        </Button>
+      </div>
+      {jiraSyncNotice && (
+        <p className="rounded-xl border border-accent/30 bg-accent/10 px-4 py-2.5 text-xs text-foreground">
+          {jiraSyncNotice}
+        </p>
+      )}
       {adrs.map((adr, index) => (
         <Card
           key={`${adr.decision}-${index}`}

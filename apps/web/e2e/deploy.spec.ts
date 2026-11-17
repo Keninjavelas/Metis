@@ -12,7 +12,7 @@ test.describe('Universal Launchpad', () => {
     await expect(panel).toBeVisible();
 
     await panel.getByTestId('deploy-target').selectOption('simulation');
-    await expect(panel).toContainText(/Only AWS runs real Terraform/i);
+    await expect(panel).toContainText(/AWS, Azure, and GCP run real Terraform/i);
     await expect(panel).toContainText(/creates no cloud resources/i);
     await panel.getByTestId('deploy-button').click();
 

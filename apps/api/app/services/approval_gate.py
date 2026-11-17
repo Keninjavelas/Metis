@@ -19,43 +19,54 @@ class ApprovalStatus:
 
 class ManualApprovalGate:
     """
-    Manages Guardian execution approval workflows and webhook notifications.
+    Manages Guardian execution and live deploy approval workflows and webhook notifications.
     """
+
     def __init__(self):
         self.approvals: dict[str, str] = {}
+        self.records: dict[str, dict[str, Any]] = {}
 
     def create_approval_request(
         self,
         run_id: str,
         project_name: str,
         changes_summary: str,
-        webhook_url: str | None = None
+        webhook_url: str | None = None,
+        *,
+        kind: str = "guardian",
     ) -> dict[str, Any]:
         """Creates a pending approval request and fires webhook notification."""
         self.approvals[run_id] = ApprovalStatus.PENDING
+        self.records[run_id] = {
+            "run_id": run_id,
+            "kind": kind,
+            "project_name": project_name,
+            "changes_summary": changes_summary,
+            "status": ApprovalStatus.PENDING,
+        }
 
         payload = {
-            "text": f"🛡️ *Metis Guardian Approval Required*\nProject: *{project_name}*\nSummary: {changes_summary}\nRun ID: `{run_id}`",
-            "attachments": [
+            "text": f"Metis Approval Required ({kind}) — {project_name}: {changes_summary}",
+            "blocks": [
                 {
-                    "text": "Click in the Metis Guardian Dashboard to approve or reject this deployment.",
-                    "actions": [
-                        {"type": "button", "text": "Approve", "url": f"http://localhost:3000/reviews/{run_id}?action=approve"},
-                        {"type": "button", "text": "Reject", "url": f"http://localhost:3000/reviews/{run_id}?action=reject"}
-                    ]
+                    "type": "section",
+                    "text": {
+                        "type": "mrkdwn",
+                        "text": f"*Metis Approval Required* (`{kind}`)\n*Project:* {project_name}\n*Run ID:* `{run_id}`\n*Summary:* {changes_summary}",
+                    },
                 }
-            ]
+            ],
         }
 
         if webhook_url:
             try:
                 req = urllib.request.Request(
                     webhook_url,
-                    data=json.dumps(payload).encode('utf-8'),
+                    data=json.dumps(payload).encode("utf-8"),
                     headers={"Content-Type": "application/json"},
-                    method="POST"
+                    method="POST",
                 )
-                with urllib.request.urlopen(req):
+                with urllib.request.urlopen(req, timeout=5):
                     pass
             except Exception:
                 pass
@@ -63,17 +74,28 @@ class ManualApprovalGate:
         return {
             "run_id": run_id,
             "status": ApprovalStatus.PENDING,
-            "message": "Approval request created and webhook dispatched."
+            "message": "Approval request created and webhook dispatched.",
         }
 
     def set_approval_decision(self, run_id: str, approved: bool) -> str:
         """Sets approval decision."""
         status = ApprovalStatus.APPROVED if approved else ApprovalStatus.REJECTED
         self.approvals[run_id] = status
+        if run_id in self.records:
+            self.records[run_id]["status"] = status
         return status
 
     def is_approved(self, run_id: str) -> bool:
         return self.approvals.get(run_id) == ApprovalStatus.APPROVED
 
+    def list_approvals(self) -> list[dict[str, Any]]:
+        results = []
+        for run_id, status in self.approvals.items():
+            rec = dict(self.records.get(run_id) or {"run_id": run_id})
+            rec["status"] = status
+            results.append(rec)
+        return results
 
+
+ApprovalGate = ManualApprovalGate
 approval_gate = ManualApprovalGate()

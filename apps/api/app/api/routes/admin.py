@@ -9,12 +9,31 @@ from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta
 
-from fastapi import APIRouter, Depends, Query
-from sqlalchemy import func, or_, select
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
+from pydantic import BaseModel, Field
+from sqlalchemy import delete, func, or_, select
 
 from app.api.deps import require_platform_admin
 from app.db.session import get_db
-from app.models.entities import Organization, Project, SubscriptionTier, User
+from app.models.entities import (
+    TIER_LIMITS,
+    ArchitecturePattern,
+    ArchitectureReview,
+    AuditEvent,
+    BenchmarkRun,
+    GuardianSettings,
+    KnowledgeChunk,
+    Organization,
+    Plugin,
+    Project,
+    ProviderConfiguration,
+    SubscriptionTier,
+    TelemetryEvent,
+    UsageRecord,
+    User,
+)
+from app.services import audit
+from app.services.circuit_breaker import circuit_breaker_instance
 
 router = APIRouter(prefix="/admin", tags=["admin"])
 
@@ -190,4 +209,160 @@ def _summary(db) -> dict:
             )
         )
         or 0,
+        "circuit_breakers": circuit_breaker_instance.snapshot_status(),
     }
+
+
+class AdminOrganizationPatch(BaseModel):
+    tier: str | None = None
+    max_users: int | None = Field(default=None, ge=1, le=100_000)
+    is_active: bool | None = None
+
+
+@router.patch("/organizations/{org_id}")
+def update_organization(
+    org_id: str,
+    payload: AdminOrganizationPatch,
+    request: Request,
+    db=Depends(get_db),
+    current_user: User = Depends(require_platform_admin),
+):
+    """Update an organization's subscription tier, user limit override, or member activation state."""
+    org = db.get(Organization, org_id)
+    if org is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Organization not found.")
+
+    changes: dict[str, object] = {}
+    if payload.tier is not None:
+        normalized_tier = payload.tier.strip().lower()
+        if normalized_tier not in _TIER_VALUES:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=f"Invalid tier '{payload.tier}'. Must be one of {_TIER_VALUES}.",
+            )
+        org.subscription_tier = SubscriptionTier(normalized_tier)
+        changes["tier"] = normalized_tier
+
+    if payload.max_users is not None:
+        override = db.scalar(
+            select(UsageRecord).where(
+                UsageRecord.organization_id == org.id,
+                UsageRecord.period == "override",
+                UsageRecord.metric == "limit:max_users",
+            )
+        )
+        if override is None:
+            override = UsageRecord(
+                organization_id=org.id,
+                period="override",
+                metric="limit:max_users",
+                value=float(payload.max_users),
+            )
+            db.add(override)
+        else:
+            override.value = float(payload.max_users)
+        changes["max_users"] = payload.max_users
+
+    if payload.is_active is not None:
+        org_users = db.scalars(select(User).where(User.organization_id == org.id)).all()
+        for member in org_users:
+            member.is_active = bool(payload.is_active)
+        changes["is_active"] = bool(payload.is_active)
+
+    audit.record(
+        db,
+        organization_id=org.id,
+        actor=current_user,
+        action="admin.organization.updated",
+        resource_type="organization",
+        resource_id=org.id,
+        request=request,
+        metadata=changes,
+    )
+    db.commit()
+    db.refresh(org)
+
+    effective_max_users = payload.max_users
+    if effective_max_users is None:
+        existing_override = db.scalar(
+            select(UsageRecord).where(
+                UsageRecord.organization_id == org.id,
+                UsageRecord.period == "override",
+                UsageRecord.metric == "limit:max_users",
+            )
+        )
+        effective_max_users = (
+            int(existing_override.value)
+            if existing_override is not None
+            else int(TIER_LIMITS.get(org.subscription_tier, TIER_LIMITS[SubscriptionTier.STARTER])["max_users"])
+        )
+
+    active_users = (
+        db.scalar(
+            select(func.count(User.id)).where(User.organization_id == org.id, User.is_active.is_(True))
+        )
+        or 0
+    )
+    return {
+        "organization_id": org.id,
+        "organization_name": org.name,
+        "subscription_tier": org.subscription_tier.value
+        if hasattr(org.subscription_tier, "value")
+        else str(org.subscription_tier),
+        "max_users": effective_max_users,
+        "active_users": active_users,
+        "is_active": bool(active_users > 0) if payload.is_active is None else bool(payload.is_active),
+    }
+
+
+@router.delete("/organizations/{org_id}")
+def delete_organization(
+    org_id: str,
+    request: Request,
+    db=Depends(get_db),
+    current_user: User = Depends(require_platform_admin),
+):
+    """Permanently delete a non-seeded organization and record an audit event."""
+    org = db.get(Organization, org_id)
+    if org is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Organization not found.")
+    if org.id == current_user.organization_id:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Cannot delete the active platform administrator organization.",
+        )
+    if org.is_seeded:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Cannot delete a seeded demo organization.",
+        )
+
+    org_name = org.name
+    for model in (
+        UsageRecord,
+        ProviderConfiguration,
+        ArchitecturePattern,
+        GuardianSettings,
+        ArchitectureReview,
+        BenchmarkRun,
+        KnowledgeChunk,
+        Plugin,
+        TelemetryEvent,
+        AuditEvent,
+    ):
+        if hasattr(model, "organization_id"):
+            db.execute(delete(model).where(model.organization_id == org.id))
+
+    db.delete(org)
+    audit.record(
+        db,
+        organization_id=current_user.organization_id,
+        actor=current_user,
+        action="admin.organization.deleted",
+        resource_type="organization",
+        resource_id=org_id,
+        request=request,
+        metadata={"deleted_organization_id": org_id, "deleted_organization_name": org_name},
+    )
+    db.commit()
+    return {"deleted": True, "organization_id": org_id}

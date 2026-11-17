@@ -1,4 +1,6 @@
+import hashlib
 import math
+import re
 from typing import Any
 
 import httpx
@@ -7,38 +9,95 @@ from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.models.entities import KnowledgeChunk, WorkflowRun
+from app.services.vector_cache import vector_cache
+
+EMBEDDING_DIM = 1536
+
+
+def _l2_normalize(vector: list[float]) -> list[float]:
+    norm = math.sqrt(sum(x * x for x in vector))
+    if norm > 0.0:
+        return [x / norm for x in vector]
+    # Guarantee a valid unit vector even for empty inputs
+    unit = [0.0] * len(vector)
+    if unit:
+        unit[0] = 1.0
+    return unit
+
+
+def _feature_hash_embedding(text: str, dim: int = EMBEDDING_DIM) -> list[float]:
+    """Deterministic L2-normalized signed feature-hashing embedding in R^1536."""
+    vector = [0.0] * dim
+    tokens = re.findall(r"[a-z0-9]+", (text or "").lower())
+    if not tokens:
+        vector[0] = 1.0
+        return vector
+
+    features: list[tuple[str, float]] = []
+    for token in tokens:
+        features.append((f"w:{token}", 2.0))
+        if len(token) >= 3:
+            for idx in range(len(token) - 2):
+                features.append((f"c3:{token[idx:idx + 3]}", 0.75))
+    for idx in range(len(tokens) - 1):
+        features.append((f"b2:{tokens[idx]}_{tokens[idx + 1]}", 1.5))
+
+    for feat, weight in features:
+        digest = hashlib.sha256(feat.encode("utf-8")).digest()
+        bucket = int.from_bytes(digest[:4], "big") % dim
+        sign = 1.0 if (digest[4] & 1) == 0 else -1.0
+        vector[bucket] += sign * weight
+
+    return _l2_normalize(vector)
+
+
+def _fit_embedding_dim(raw: list[float], dim: int = EMBEDDING_DIM) -> list[float]:
+    if len(raw) == dim:
+        return _l2_normalize([float(x) for x in raw])
+    if len(raw) > dim:
+        return _l2_normalize([float(x) for x in raw[:dim]])
+    padded = [float(x) for x in raw] + [0.0] * (dim - len(raw))
+    return _l2_normalize(padded)
 
 
 def embed_text(text: str) -> list[float]:
-    """
-    Generate embeddings for text.
-    Uses OpenAI if configured, otherwise falls back to a deterministic dummy embedding.
-    """
+    """Generate 1536-dim L2-normalized embeddings backed by VectorCache (OpenAI, Gemini, or SHA-256 feature hashing)."""
+    cached = vector_cache.get_embedding(text)
+    if cached is not None:
+        return cached
+
+    result: list[float] | None = None
     if settings.llm_provider == "openai" and settings.openai_api_key:
         try:
-            with httpx.Client() as client:
+            with httpx.Client(timeout=10.0) as client:
                 res = client.post(
                     "https://api.openai.com/v1/embeddings",
                     headers={"Authorization": f"Bearer {settings.openai_api_key}"},
-                    json={"input": text, "model": "text-embedding-3-small"}
+                    json={"input": text, "model": "text-embedding-3-small"},
                 )
                 res.raise_for_status()
-                return res.json()["data"][0]["embedding"]
-        except Exception as e:
-            print(f"Embedding error: {e}")
+                result = _fit_embedding_dim(res.json()["data"][0]["embedding"])
+        except Exception:
             pass
-    
-    # Deterministic dummy embedding for local dev/testing
-    # We use character frequency to give it *some* variation so search isn't completely random
-    embedding = [0.0] * 1536
-    for i, char in enumerate(text[:1536]):
-        embedding[i % 1536] += ord(char) / 1000.0
-    
-    # Normalize
-    norm = math.sqrt(sum(x * x for x in embedding))
-    if norm > 0:
-        embedding = [x / norm for x in embedding]
-    return embedding
+
+    if result is None and settings.llm_provider == "gemini" and settings.gemini_api_key:
+        try:
+            with httpx.Client(timeout=10.0) as client:
+                res = client.post(
+                    f"https://generativelanguage.googleapis.com/v1beta/models/text-embedding-004:embedContent?key={settings.gemini_api_key}",
+                    json={"content": {"parts": [{"text": text}]}},
+                )
+                res.raise_for_status()
+                values = (res.json().get("embedding") or {}).get("values") or []
+                if values:
+                    result = _fit_embedding_dim(values)
+        except Exception:
+            pass
+
+    if result is None:
+        result = _feature_hash_embedding(text)
+    vector_cache.set_embedding(text, result)
+    return result
 
 
 def cosine_similarity(v1: list[float], v2: list[float]) -> float:
@@ -114,34 +173,35 @@ def ingest_project_artifacts(db: Session, organization_id: str, project_id: str)
 
 
 def search_knowledge(db: Session, organization_id: str, query: str, top_k: int = 5) -> list[dict[str, Any]]:
-    """
-    Performs semantic search across the organization's knowledge chunks.
-    Simulates pgvector locally using in-memory cosine similarity.
-    """
+    """Hybrid semantic (cosine) + lexical (BM25-style keyword overlap) search across org chunks."""
     query_emb = embed_text(query)
-    
-    # Fetch all chunks for the org (acceptable for MVP, pgvector would do this in DB)
+    query_tokens = set(re.findall(r"[a-z0-9]+", (query or "").lower()))
+
     chunks = db.scalars(
         select(KnowledgeChunk).where(KnowledgeChunk.organization_id == organization_id)
     ).all()
-    
+
     scored_chunks = []
     for c in chunks:
-        if c.embedding:
-            score = cosine_similarity(query_emb, c.embedding)
-            scored_chunks.append((score, c))
-            
-    # Sort by score descending
+        if not c.embedding:
+            continue
+        sem_score = cosine_similarity(query_emb, c.embedding)
+        doc_tokens = set(re.findall(r"[a-z0-9]+", (c.content or "").lower()))
+        lexical_score = (len(query_tokens & doc_tokens) / max(len(query_tokens), 1)) if query_tokens else 0.0
+        hybrid_score = round((0.7 * sem_score) + (0.3 * lexical_score), 6)
+        scored_chunks.append((hybrid_score, sem_score, lexical_score, c))
+
     scored_chunks.sort(key=lambda x: x[0], reverse=True)
-    
-    results = []
-    for score, chunk in scored_chunks[:top_k]:
-        results.append({
+
+    return [
+        {
             "id": chunk.id,
             "project_id": chunk.project_id,
             "resource_type": chunk.resource_type,
             "content": chunk.content,
-            "similarity": score
-        })
-        
-    return results
+            "similarity": hybrid_score,
+            "semantic_score": round(sem_score, 6),
+            "lexical_score": round(lexical_score, 6),
+        }
+        for hybrid_score, sem_score, lexical_score, chunk in scored_chunks[:top_k]
+    ]

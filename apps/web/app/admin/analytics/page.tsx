@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   ArrowLeft,
   ArrowRight,
@@ -49,6 +49,7 @@ interface DirectorySummary {
   signups_last_7_days: number;
   signups_last_30_days: number;
   pro_or_above: number;
+  circuit_breakers?: Record<string, { state: string; failures: number }>;
 }
 
 interface Directory {
@@ -79,11 +80,27 @@ function formatDate(value: string | null | undefined) {
 }
 
 export default function AdminAnalyticsPage() {
+  const queryClient = useQueryClient();
   const [tier, setTier] = useState<string>("");
   const [page, setPage] = useState(1);
   const [hideSeed, setHideSeed] = useState(false);
   const [searchInput, setSearchInput] = useState("");
   const [search, setSearch] = useState("");
+  const [adminNotice, setAdminNotice] = useState<string | null>(null);
+
+  const patchOrgMutation = useMutation({
+    mutationFn: ({ orgId, nextTier }: { orgId: string; nextTier: string }) =>
+      fetchClient(`/admin/organizations/${orgId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ tier: nextTier }),
+      }),
+    onSuccess: (updated: any) => {
+      setAdminNotice(`Updated ${updated.organization_name} to ${updated.subscription_tier} tier.`);
+      queryClient.invalidateQueries({ queryKey: ["admin-accounts"] });
+    },
+    onError: (err: any) => setAdminNotice(err?.message || "Failed to update organization."),
+  });
 
   useEffect(() => {
     const timer = setTimeout(() => setSearch(searchInput.trim()), 350);
@@ -228,6 +245,21 @@ export default function AdminAnalyticsPage() {
                   </button>
                 ) : null}
               </div>
+              {summary?.circuit_breakers ? (
+                <div className="flex flex-wrap items-center gap-2 border-t border-border pt-3 text-[11px] text-secondary">
+                  <span className="font-mono uppercase tracking-[0.12em]">Circuit breakers:</span>
+                  {Object.entries(summary.circuit_breakers).map(([name, cb]) => (
+                    <span key={name} className={cn("tag", cb.state === "closed" ? "tag-accent" : "")}>
+                      {name}: {cb.state} ({cb.failures})
+                    </span>
+                  ))}
+                </div>
+              ) : null}
+              {adminNotice ? (
+                <p className="rounded-xl border border-accent/30 bg-accent/10 px-4 py-2 text-xs text-foreground">
+                  {adminNotice}
+                </p>
+              ) : null}
             </section>
 
             <section className="space-y-5">
@@ -331,7 +363,27 @@ export default function AdminAnalyticsPage() {
                               </div>
                             </td>
                             <td className="px-5 py-4">
-                              <TierTag tier={account.subscription_tier} />
+                              <div className="flex items-center gap-2">
+                                <TierTag tier={account.subscription_tier} />
+                                <select
+                                  aria-label={`Change tier for ${account.organization_name}`}
+                                  value={account.subscription_tier}
+                                  disabled={patchOrgMutation.isPending}
+                                  onChange={(e) =>
+                                    patchOrgMutation.mutate({
+                                      orgId: account.organization_id,
+                                      nextTier: e.target.value,
+                                    })
+                                  }
+                                  className="rounded-lg border border-border bg-background px-2 py-1 text-xs text-foreground outline-none focus:border-primary/60"
+                                >
+                                  {TIER_ORDER.map((t) => (
+                                    <option key={t} value={t}>
+                                      {t}
+                                    </option>
+                                  ))}
+                                </select>
+                              </div>
                             </td>
                             <td className="hidden px-5 py-4 text-[13px] tabular-nums text-secondary lg:table-cell">
                               {account.members}

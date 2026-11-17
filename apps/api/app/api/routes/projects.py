@@ -2,6 +2,7 @@ from pathlib import Path
 from typing import Any
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile, status
+from fastapi.responses import Response
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import selectinload
@@ -10,6 +11,7 @@ from app.api.deps import get_current_user
 from app.db.session import get_db
 from app.models.entities import (
     AgentOutput,
+    Artifact,
     Organization,
     Project,
     User,
@@ -18,6 +20,7 @@ from app.models.entities import (
 )
 from app.schemas.api import ProjectRead
 from app.schemas.domain import (
+    ADROutput,
     ArchitectureConnection,
     ArchitectureOutput,
     CloudCostEstimate,
@@ -26,12 +29,20 @@ from app.schemas.domain import (
     RequirementsExtraction,
 )
 from app.services import audit, entitlements
+from app.services.artifacts import ArtifactService, build_payload
 from app.services.cloud_pricing_catalog import estimate_architecture_cost
+from app.services.export_engine import MetisExportEngine
 from app.services.file_ingestion import extract_text_from_upload
+from app.services.jira_integration import JiraIntegration
 from app.services.monte_carlo_cost import MonteCarloCostSimulator
+from app.services.network_simulator import NetworkTopologySimulator
+from app.services.prompt_refinery import Tier0PromptRefinery
+from app.services.reverse_ingestion import reverse_ingestion_engine
+from app.services.rollback_engine import RollbackEngine
 from app.services.terraform_generator import detect_cloud_provider
 from app.services.terraform_generator import generator as terraform_generator
 from app.services.terraform_remediation import remediation_engine
+from app.services.unified_state_graph import UnifiedStateGraph
 
 router = APIRouter(prefix="/projects", tags=["projects"])
 
@@ -358,6 +369,33 @@ async def recalculate_topology(
         if tf_artifact and tf_artifact.file_path:
             Path(tf_artifact.file_path).write_text(final_hcl, encoding="utf-8")
 
+    net_sim = NetworkTopologySimulator.simulate_topology(
+        architecture.services,
+        datastores=architecture.datastores,
+        connections=architecture.connections,
+    )
+    usg_graph = UnifiedStateGraph.build_from_run(
+        requirements=existing_req.model_dump(),
+        architecture=architecture.model_dump(),
+        adrs=workflow_run.adrs if workflow_run else None,
+        terraform_hcl=final_hcl,
+    )
+    if workflow_run is not None:
+        for agent_name, data in (("network_simulation", net_sim), ("unified_state_graph", usg_graph)):
+            existing_row = next((o for o in workflow_run.agent_outputs if o.agent_name == agent_name), None)
+            if existing_row is not None:
+                existing_row.json_output = data
+            else:
+                db.add(
+                    AgentOutput(
+                        workflow_run_id=workflow_run.id,
+                        agent_name=agent_name,
+                        json_output=data,
+                        execution_time_ms={"total": 0},
+                        token_count={"input": 0, "output": 0},
+                    )
+                )
+
     audit.record(
         db,
         organization_id=current_user.organization_id,
@@ -384,8 +422,490 @@ async def recalculate_topology(
         "annual_cost": sku_est["annual_total"],
         "breakdown": sku_est["breakdown"],
         "monte_carlo": mc_sim,
+        "network_simulation": net_sim,
+        "state_graph": usg_graph,
         "terraform_valid": remediation_result.get("valid", False),
         "validation_mode": (remediation_result.get("final_validation") or {}).get("validation_mode", "static"),
         "remediation_iterations": remediation_result.get("iterations", 0),
         "modified_code": final_hcl,
+    }
+
+
+class ReverseIngestPayload(BaseModel):
+    terraform_code: str = Field(..., min_length=10, max_length=250_000)
+
+
+@router.post("/{project_id}/reverse-ingest")
+def reverse_ingest_project_hcl(
+    project_id: str,
+    payload: ReverseIngestPayload,
+    db=Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Reverse-engineer legacy Terraform HCL into a brief summary, ADR draft, and Mermaid diagram."""
+    project = db.scalar(
+        select(Project).where(
+            Project.id == project_id,
+            Project.organization_id == current_user.organization_id,
+        )
+    )
+    if project is None:
+        raise HTTPException(status_code=404, detail="Project not found")
+    return reverse_ingestion_engine.reverse_engineer_architecture(payload.terraform_code)
+
+
+@router.get("/{project_id}/export-metis")
+@router.get("/{project_id}/export-bundle")
+def export_metis_archive(
+    project_id: str,
+    db=Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Export the project's latest outputs and artifacts as a portable `.metis.zip` archive."""
+    project = db.scalar(
+        select(Project)
+        .options(
+            selectinload(Project.workflow_runs).selectinload(WorkflowRun.artifacts),
+            selectinload(Project.workflow_runs).selectinload(WorkflowRun.agent_outputs),
+        )
+        .where(
+            Project.id == project_id,
+            Project.organization_id == current_user.organization_id,
+        )
+    )
+    if project is None:
+        raise HTTPException(status_code=404, detail="Project not found")
+
+    latest_run = max(project.workflow_runs, key=lambda r: r.started_at, default=None)
+    artifacts_payload: list[dict[str, Any]] = []
+    adrs_payload: list[dict[str, Any]] = []
+    if latest_run is not None:
+        for art in latest_run.artifacts:
+            content: bytes | str = ""
+            if art.file_path and Path(art.file_path).exists():
+                content = Path(art.file_path).read_bytes()
+            artifacts_payload.append({"filename": art.file_name, "type": art.artifact_type, "content": content})
+        adr_out = next((o for o in latest_run.agent_outputs if o.agent_name == "adrs"), None)
+        if adr_out and isinstance(adr_out.json_output, dict):
+            adrs_payload = list(adr_out.json_output.get("adrs") or [])
+
+    archive_bytes = MetisExportEngine.export_project_zip(
+        project_id=project.id,
+        project_name=project.name,
+        brief=project.source_text or "",
+        artifacts=artifacts_payload,
+        adrs=adrs_payload,
+    )
+    return Response(
+        content=archive_bytes,
+        media_type="application/zip",
+        headers={"Content-Disposition": f'attachment; filename="{project.id}.metis.zip"'},
+    )
+
+
+class RefineBriefPayload(BaseModel):
+    brief: str = Field(..., min_length=1, max_length=100_000)
+
+
+@router.post("/refine-brief")
+def refine_project_brief(
+    payload: RefineBriefPayload,
+    current_user: User = Depends(get_current_user),
+):
+    """Run Tier0PromptRefinery to compress requirements and extract hard constraints & scale hints."""
+    return Tier0PromptRefinery.refine_brief(payload.brief)
+
+
+class ImportInfraPayload(BaseModel):
+    name: str = Field(..., min_length=1, max_length=255)
+    raw_content: str = Field(..., min_length=10, max_length=250_000)
+    description: str | None = None
+
+
+@router.post("/import-infra", response_model=ProjectRead, status_code=201)
+def import_existing_infrastructure(
+    payload: ImportInfraPayload,
+    request: Request,
+    db=Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Import raw HCL, .tfstate, or docker-compose.yml into a populated Project + WorkflowRun."""
+    org = db.get(Organization, current_user.organization_id)
+    if org is not None:
+        entitlements.check_project_limit(db, org)
+
+    parsed = reverse_ingestion_engine.reverse_engineer_architecture(payload.raw_content)
+    arch_out = ArchitectureOutput(
+        services=parsed["services"],
+        datastores=parsed["datastores"],
+        apis=[],
+        connections=[ArchitectureConnection(**c) for c in parsed["connections"]],
+        deployment_model="Imported Infrastructure",
+        scaling_strategy="Baseline Parity",
+        infrastructure_provider=parsed["provider"],
+    )
+    req_out = RequirementsExtraction(
+        functional_requirements=parsed["inferred_requirements"],
+        non_functional_requirements=[f"Preserve {parsed['source_format']} resource topology"],
+        constraints=[f"Provider: {parsed['provider'].upper()}"],
+        assumptions=[],
+        stakeholders=["Cloud Operations", "Security Engineering"],
+    )
+
+    sku_est = estimate_architecture_cost(arch_out, provider=parsed["provider"])
+    mc_sim = MonteCarloCostSimulator.run_simulation(
+        base_monthly_cost=sku_est["monthly_total"],
+        component_breakdown=sku_est["breakdown"],
+    )
+    net_sim = NetworkTopologySimulator.simulate_topology(
+        arch_out.services,
+        datastores=arch_out.datastores,
+        connections=arch_out.connections,
+    )
+    risks_dict = {
+        "risks": [
+            {
+                "title": f"Drift and IAM baseline review for {parsed['provider'].upper()} import",
+                "category": "Governance",
+                "severity": "Medium",
+                "mitigation": "Monitor drift with Guardian and lock baseline snapshot.",
+            }
+        ]
+    }
+    compliance_dict = {
+        "frameworks": [
+            {
+                "name": fw,
+                "controls": ["Asset inventory baseline captured", "Encryption audit recommended"],
+                "gaps": [],
+                "recommendations": ["Enable automated Guardian drift scans"],
+            }
+            for fw in parsed["frameworks"]
+        ]
+    }
+    adr_item = parsed["generated_adr"]
+    delivery_dict = {
+        "epics": ["Infrastructure Baseline Adoption"],
+        "stories": ["Validate imported state against security policy"],
+        "tasks": ["Enable Metis Guardian continuous drift detection"],
+    }
+    tf_hcl = payload.raw_content if parsed["source_format"] == "hcl" else terraform_generator.generate(
+        architecture=arch_out,
+        requirements=req_out,
+        provider=parsed["provider"] if parsed["provider"] in {"aws", "azure", "gcp"} else "aws",
+    )
+    usg = UnifiedStateGraph.build_from_run(
+        requirements=req_out.model_dump(),
+        architecture=arch_out.model_dump(),
+        risks=risks_dict,
+        compliance=compliance_dict,
+        adrs=[adr_item],
+        terraform_hcl=tf_hcl,
+    )
+
+    project = Project(
+        organization_id=current_user.organization_id,
+        name=payload.name.strip(),
+        description=(payload.description or parsed["generated_brief"])[:500],
+        source_text=payload.raw_content,
+        source_filename=f"imported.{parsed['source_format']}",
+        frameworks=parsed["frameworks"],
+    )
+    db.add(project)
+    db.flush()
+
+    cost_model = CostModelingOutput(
+        estimates=[
+            CloudCostEstimate(
+                provider=parsed["provider"].upper(),
+                monthly_total=sku_est["monthly_total"],
+                annual_total=sku_est["annual_total"],
+                breakdown=CostBreakdown(**sku_est["breakdown"]),
+                optimization_opportunities=sku_est.get("optimization_opportunities", []),
+            )
+        ],
+        monte_carlo=mc_sim,
+    )
+    workflow_run = WorkflowRun(
+        project_id=project.id,
+        status="completed",
+        version=1,
+        provider_used="reverse_ingestion",
+        estimated_monthly_cost=sku_est["monthly_total"],
+        estimated_annual_cost=sku_est["annual_total"],
+        cost_breakdown={parsed["provider"]: sku_est, "monte_carlo": mc_sim},
+        adrs=[adr_item],
+        health_score=82,
+        security_score=80,
+        scalability_score=80,
+        reliability_score=84,
+        cost_efficiency_score=82,
+        maintainability_score=84,
+        summary=parsed["generated_brief"],
+    )
+    db.add(workflow_run)
+    db.flush()
+
+    for agent_name, data in (
+        ("requirements", req_out.model_dump()),
+        ("architecture", arch_out.model_dump()),
+        ("cost_modeling", cost_model.model_dump()),
+        ("risks", risks_dict),
+        ("compliance", compliance_dict),
+        ("adrs", adr_item),
+        ("delivery", delivery_dict),
+        ("network_simulation", net_sim),
+        ("unified_state_graph", usg),
+    ):
+        db.add(
+            AgentOutput(
+                workflow_run_id=workflow_run.id,
+                agent_name=agent_name,
+                json_output=data,
+                execution_time_ms={"total": 0},
+                token_count={"input": 0, "output": 0},
+            )
+        )
+
+    art_payload = build_payload(
+        req_out,
+        arch_out,
+        **{"cost_modeling": cost_model},
+        risks=type("_R", (), {"model_dump": lambda self: risks_dict})(),
+        compliance=type("_C", (), {"model_dump": lambda self: compliance_dict})(),
+        delivery=type("_D", (), {"model_dump": lambda self: delivery_dict})(),
+    )
+    ArtifactService(db).generate_all(
+        workflow_run=workflow_run,
+        project_name=project.name,
+        payload=art_payload,
+        terraform_code_override=tf_hcl,
+    )
+    audit.record(
+        db,
+        organization_id=current_user.organization_id,
+        actor=current_user,
+        action="project.imported_infra",
+        resource_type="project",
+        resource_id=project.id,
+        request=request,
+        metadata={"source_format": parsed["source_format"], "resources": parsed["ingested_resources_count"]},
+    )
+    db.commit()
+    db.refresh(project)
+    return project
+
+
+@router.get("/{project_id}/state-graph")
+def get_project_state_graph(
+    project_id: str,
+    impact_node: str | None = None,
+    db=Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Return the project's UnifiedStateGraph DAG and optional node failure impact analysis."""
+    project = db.scalar(
+        select(Project).where(
+            Project.id == project_id,
+            Project.organization_id == current_user.organization_id,
+        )
+    )
+    if project is None:
+        raise HTTPException(status_code=404, detail="Project not found")
+
+    latest_run = db.scalar(
+        select(WorkflowRun).where(WorkflowRun.project_id == project.id).order_by(WorkflowRun.started_at.desc())
+    )
+    if not latest_run:
+        return {"nodes": [], "edges": [], "summary": {"total_nodes": 0, "total_edges": 0}}
+
+    usg_out = db.scalar(
+        select(AgentOutput).where(
+            AgentOutput.workflow_run_id == latest_run.id,
+            AgentOutput.agent_name == "unified_state_graph",
+        )
+    )
+    graph = usg_out.json_output if usg_out and isinstance(usg_out.json_output, dict) else None
+    if graph is None:
+        outputs = {o.agent_name: o.json_output for o in latest_run.agent_outputs}
+        tf_art = db.scalar(
+            select(Artifact).where(
+                Artifact.workflow_run_id == latest_run.id,
+                Artifact.file_name == "main.tf",
+            )
+        )
+        hcl = Path(tf_art.file_path).read_text(encoding="utf-8") if tf_art and tf_art.file_path and Path(tf_art.file_path).exists() else ""
+        graph = UnifiedStateGraph.build_from_run(
+            requirements=outputs.get("requirements"),
+            architecture=outputs.get("architecture"),
+            risks=outputs.get("risks"),
+            compliance=outputs.get("compliance"),
+            adrs=latest_run.adrs,
+            terraform_hcl=hcl,
+        )
+    result = dict(graph)
+    if impact_node:
+        result["impact_analysis"] = UnifiedStateGraph.impact_analysis(graph, impact_node)
+    return result
+
+
+class NetworkSimPayload(BaseModel):
+    primary_region: str = "us-east-1"
+    failover_region: str | None = None
+
+
+@router.post("/{project_id}/simulate-network")
+def simulate_project_network(
+    project_id: str,
+    payload: NetworkSimPayload,
+    db=Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Run directed-graph latency, SLA, and SPOF analysis on the latest architecture."""
+    project = db.scalar(
+        select(Project).where(
+            Project.id == project_id,
+            Project.organization_id == current_user.organization_id,
+        )
+    )
+    if project is None:
+        raise HTTPException(status_code=404, detail="Project not found")
+    latest_run = db.scalar(
+        select(WorkflowRun).where(WorkflowRun.project_id == project.id).order_by(WorkflowRun.started_at.desc())
+    )
+    arch_out = (
+        db.scalar(
+            select(AgentOutput).where(
+                AgentOutput.workflow_run_id == latest_run.id,
+                AgentOutput.agent_name == "architecture",
+            )
+        )
+        if latest_run
+        else None
+    )
+    arch = arch_out.json_output if arch_out and isinstance(arch_out.json_output, dict) else {}
+    return NetworkTopologySimulator.simulate_topology(
+        arch.get("services") or [],
+        primary_region=payload.primary_region,
+        failover_region=payload.failover_region,
+        datastores=arch.get("datastores") or [],
+        connections=arch.get("connections") or [],
+    )
+
+
+@router.post("/{project_id}/rollback")
+def generate_project_rollback(
+    project_id: str,
+    db=Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Synthesize a state-diff rollback manifest and recovery script against the prior run."""
+    project = db.scalar(
+        select(Project).where(
+            Project.id == project_id,
+            Project.organization_id == current_user.organization_id,
+        )
+    )
+    if project is None:
+        raise HTTPException(status_code=404, detail="Project not found")
+
+    runs = list(
+        db.scalars(
+            select(WorkflowRun).where(WorkflowRun.project_id == project.id).order_by(WorkflowRun.started_at.desc())
+        )
+    )
+    if not runs:
+        raise HTTPException(status_code=404, detail="No workflow runs found for project.")
+
+    def _run_hcl(run_obj: WorkflowRun) -> str | None:
+        art = db.scalar(
+            select(Artifact).where(
+                Artifact.workflow_run_id == run_obj.id,
+                Artifact.file_name == "main.tf",
+            )
+        )
+        if art and art.file_path and Path(art.file_path).exists():
+            return Path(art.file_path).read_text(encoding="utf-8")
+        return None
+
+    target_hcl = _run_hcl(runs[0]) or ""
+    prev_hcl = _run_hcl(runs[1]) if len(runs) > 1 else None
+    plan = RollbackEngine.generate_recovery_plan(target_hcl, previous_tf_code=prev_hcl)
+    return {
+        "project_id": project.id,
+        "run_id": runs[0].id,
+        **plan,
+    }
+
+
+class DeliveryJiraSyncPayload(BaseModel):
+    project_key: str = Field(default="METIS", min_length=1, max_length=20)
+    base_url: str | None = None
+    email: str | None = None
+    api_token: str | None = None
+
+
+@router.post("/{project_id}/delivery/sync-jira")
+async def sync_delivery_to_jira(
+    project_id: str,
+    payload: DeliveryJiraSyncPayload,
+    db=Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Push delivery epics/tasks and remediation items to Jira or export Jira-ready JSON/CSV payload."""
+    project = db.scalar(
+        select(Project).where(
+            Project.id == project_id,
+            Project.organization_id == current_user.organization_id,
+        )
+    )
+    if project is None:
+        raise HTTPException(status_code=404, detail="Project not found")
+
+    latest_run = db.scalar(
+        select(WorkflowRun).where(WorkflowRun.project_id == project.id).order_by(WorkflowRun.started_at.desc())
+    )
+    if not latest_run:
+        raise HTTPException(status_code=404, detail="No workflow runs found.")
+
+    outputs = {o.agent_name: o.json_output for o in latest_run.agent_outputs}
+    delivery = outputs.get("delivery") or {}
+    items = [
+        {"type": "Epic", "summary": str(e)} for e in (delivery.get("epics") or [])
+    ] + [
+        {"type": "Story", "summary": str(s)} for s in (delivery.get("stories") or [])
+    ] + [
+        {"type": "Task", "summary": str(t)} for t in (delivery.get("tasks") or [])
+    ]
+
+    if payload.base_url and payload.email and payload.api_token:
+        client = JiraIntegration(payload.base_url, payload.email, payload.api_token)
+        adrs = [ADROutput(**a) for a in (latest_run.adrs or []) if isinstance(a, dict)]
+        created = []
+        for adr in adrs[:5]:
+            res = await client.create_adr_ticket(payload.project_key, adr, project.name)
+            created.append(res.get("key") or res.get("id"))
+        link_entry = {"provider": "jira", "mode": "live", "project_key": payload.project_key, "keys": created}
+        latest_run.integration_links = [*(latest_run.integration_links or []), link_entry]
+        db.commit()
+        return {"status": "synced", "mode": "live", "ticket_keys": created, "items_count": len(items)}
+
+    csv_lines = ["Issue Type,Summary,Project Key"] + [
+        f'{item["type"]},"{item["summary"].replace(chr(34), chr(39))}",{payload.project_key}'
+        for item in items
+    ]
+    link_entry = {
+        "provider": "jira",
+        "mode": "export",
+        "project_key": payload.project_key,
+        "items_count": len(items),
+    }
+    latest_run.integration_links = [*(latest_run.integration_links or []), link_entry]
+    db.commit()
+    return {
+        "status": "exported",
+        "mode": "export",
+        "project_key": payload.project_key,
+        "items": items,
+        "csv": "\n".join(csv_lines),
     }

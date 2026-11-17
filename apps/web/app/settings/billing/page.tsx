@@ -174,8 +174,10 @@ export default function SettingsBillingPage() {
   const [upiNotice, setUpiNotice] = useState<string | null>(null);
   const [currency, setCurrency] = useState<CurrencyCode>("USD");
   const [sandboxCheckoutTier, setSandboxCheckoutTier] = useState<"pro" | "team" | null>(null);
+  const [inlineUpiTier, setInlineUpiTier] = useState<"pro" | "team">("pro");
   const [upiSession, setUpiSession] = useState<UpiSession | null>(null);
   const [utrInput, setUtrInput] = useState("");
+  const [inlineUtrInput, setInlineUtrInput] = useState("");
   const [portalDrawerData, setPortalDrawerData] = useState<PortalResponse | null>(null);
 
   useEffect(() => {
@@ -229,6 +231,17 @@ export default function SettingsBillingPage() {
     queryFn: () => fetchClient("/pricing/upi/requests"),
   });
 
+  const inlineUpiQuery = useQuery<UpiSession | { mode: string; configured: boolean }>({
+    queryKey: ["upi-session-inline", inlineUpiTier],
+    queryFn: () => fetchClient(`/pricing/upi/session?tier=${inlineUpiTier}`),
+    enabled: !BILLING_ENABLED,
+  });
+
+  const inlineUpi =
+    inlineUpiQuery.data && inlineUpiQuery.data.mode === "upi" && inlineUpiQuery.data.configured
+      ? (inlineUpiQuery.data as UpiSession)
+      : null;
+
   const submitUtrMutation = useMutation({
     mutationFn: (payload: { tier: string; utr: string; tx_ref?: string }) =>
       fetchClient("/pricing/upi/submit-utr", {
@@ -241,6 +254,7 @@ export default function SettingsBillingPage() {
         `UTR ${res.utr} submitted for ${String(res.tier).toUpperCase()} verification (status: ${res.status}). Your workspace upgrades as soon as a Platform Admin confirms receipt.`
       );
       setUtrInput("");
+      setInlineUtrInput("");
       setUpiSession(null);
       queryClient.invalidateQueries({ queryKey: ["upi-requests"] });
     },
@@ -496,6 +510,97 @@ export default function SettingsBillingPage() {
             )}
           </div>
         </section>
+
+        {inlineUpi && (
+          <section className="rounded-2xl border border-primary/30 bg-surface p-6 shadow-card">
+            <div className="flex flex-wrap items-center justify-between gap-6">
+              <div className="min-w-[260px] flex-1 space-y-4">
+                <div>
+                  <div className="flex items-center gap-2 text-primary">
+                    <QrCode className="h-4 w-4" />
+                    <span className="font-mono text-[11px] font-semibold uppercase tracking-wider">
+                      Direct UPI QR Checkout (Active)
+                    </span>
+                  </div>
+                  <h3 className="mt-1 font-display text-2xl text-foreground">
+                    Scan QR to upgrade workspace
+                  </h3>
+                  <p className="mt-1 text-xs leading-relaxed text-secondary">
+                    Lemon Squeezy is pending activation, so direct UPI QR settlement is visible for upgrades.
+                  </p>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2">
+                  {(["pro", "team"] as const).map((tierKey) => (
+                    <button
+                      key={tierKey}
+                      type="button"
+                      onClick={() => setInlineUpiTier(tierKey)}
+                      className={`rounded-full border px-3.5 py-1.5 font-mono text-xs font-semibold transition-colors ${
+                        inlineUpiTier === tierKey
+                          ? "border-primary bg-primary text-primary-foreground"
+                          : "border-border bg-background text-secondary hover:text-foreground"
+                      }`}
+                    >
+                      {tierKey === "pro" ? "Pro · ₹665/mo" : "Team · ₹2,375/mo"}
+                    </button>
+                  ))}
+                  <a
+                    href={inlineUpi.upi_intent_url}
+                    className="rounded-full border border-border px-3.5 py-1.5 text-xs font-semibold text-foreground hover:border-primary/50 hover:text-primary"
+                  >
+                    Open in UPI App
+                  </a>
+                </div>
+
+                <form
+                  className="flex flex-wrap items-center gap-2 pt-1"
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    submitUtrMutation.mutate({
+                      tier: inlineUpi.tier,
+                      utr: inlineUtrInput.trim(),
+                      tx_ref: inlineUpi.tx_ref,
+                    });
+                  }}
+                >
+                  <input
+                    type="text"
+                    required
+                    minLength={10}
+                    maxLength={22}
+                    placeholder="Enter 12-digit UTR after paying"
+                    value={inlineUtrInput}
+                    onChange={(e) => setInlineUtrInput(e.target.value)}
+                    className="min-w-[220px] flex-1 rounded-xl border border-border bg-background px-3 py-2 font-mono text-xs text-foreground outline-none focus:border-primary"
+                  />
+                  <Button type="submit" size="sm" disabled={submitUtrMutation.isPending}>
+                    {submitUtrMutation.isPending ? (
+                      <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
+                    ) : null}
+                    Submit UTR
+                  </Button>
+                </form>
+
+                <p className="font-mono text-[11px] text-secondary">
+                  Payee: {inlineUpi.merchant_name} ({inlineUpi.payee_masked}) · Ref: {inlineUpi.tx_ref}
+                </p>
+              </div>
+
+              <div className="flex flex-col items-center gap-2 rounded-2xl border border-border bg-white p-3 shadow-sm">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={inlineUpi.qr_data_url}
+                  alt={`UPI QR for ${inlineUpi.tier} plan`}
+                  className="h-44 w-44"
+                />
+                <span className="font-mono text-xs font-semibold text-zinc-900">
+                  ₹{inlineUpi.amount_inr} INR
+                </span>
+              </div>
+            </div>
+          </section>
+        )}
 
         {upiRequests.length > 0 && (
           <section className="rounded-2xl border border-border bg-surface p-6 shadow-card">

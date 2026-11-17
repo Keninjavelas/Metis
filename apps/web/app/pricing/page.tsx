@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { Check, CheckCircle2, Loader2, Minus } from "lucide-react";
+import { Check, CheckCircle2, Loader2, Minus, QrCode } from "lucide-react";
 import Script from "next/script";
 
 import { PageHeader, Reveal, SectionHeading } from "@/components/editorial";
@@ -221,6 +221,18 @@ export default function PricingPage() {
   const [loadingTier, setLoadingTier] = useState<string | null>(null);
   const [checkoutError, setCheckoutError] = useState<string | null>(null);
   const [currency, setCurrency] = useState<CurrencyCode>("USD");
+  const [inlineUpiTier, setInlineUpiTier] = useState<"pro" | "team">("pro");
+  const [inlineUpi, setInlineUpi] = useState<{
+    mode: string;
+    configured?: boolean;
+    tier?: string;
+    amount_inr?: number;
+    merchant_name?: string;
+    payee_masked?: string;
+    tx_ref?: string;
+    upi_intent_url?: string;
+    qr_data_url?: string;
+  } | null>(null);
 
   useEffect(() => {
     try {
@@ -232,6 +244,28 @@ export default function PricingPage() {
       // Ignore storage failures.
     }
   }, []);
+
+  useEffect(() => {
+    if (!user || BILLING_ENABLED) {
+      setInlineUpi(null);
+      return;
+    }
+    let cancelled = false;
+    fetchClient(`/pricing/upi/session?tier=${inlineUpiTier}`)
+      .then((res) => {
+        if (!cancelled && res?.mode === "upi" && res?.configured) {
+          setInlineUpi(res);
+        } else if (!cancelled) {
+          setInlineUpi(null);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setInlineUpi(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [user, inlineUpiTier]);
 
   const updateCurrency = (code: CurrencyCode) => {
     setCurrency(code);
@@ -318,11 +352,77 @@ export default function PricingPage() {
           </div>
         </div>
 
-        {!BILLING_ENABLED && (
-          <div className="rounded-xl border border-amber-500/25 bg-amber-500/[0.06] px-4 py-3 text-[13px] leading-relaxed text-amber-400">
-            Online checkout is not enabled in this deployment. Your workspace stays available on its current plan.
+        {!BILLING_ENABLED && inlineUpi?.configured && inlineUpi.qr_data_url ? (
+          <section className="rounded-2xl border border-primary/30 bg-surface p-6 shadow-card">
+            <div className="flex flex-wrap items-center justify-between gap-6">
+              <div className="max-w-lg space-y-3">
+                <div className="flex items-center gap-2 text-primary">
+                  <QrCode className="h-4 w-4" />
+                  <span className="font-mono text-[11px] font-semibold uppercase tracking-wider">
+                    Direct UPI QR Checkout (Active)
+                  </span>
+                </div>
+                <h2 className="font-display text-2xl text-foreground">
+                  Scan to upgrade your workspace via UPI
+                </h2>
+                <p className="text-xs leading-relaxed text-secondary">
+                  Lemon Squeezy online checkout is paused pending store verification. Scan this dynamic UPI QR with GPay, PhonePe, or Paytm, then enter your 12-digit UTR in{" "}
+                  <Link href={`/settings/billing?upi_checkout=${inlineUpiTier}`} className="font-semibold text-primary underline">
+                    Billing Settings
+                  </Link>
+                  .
+                </p>
+                <div className="flex flex-wrap items-center gap-2 pt-1">
+                  {(["pro", "team"] as const).map((tierKey) => (
+                    <button
+                      key={tierKey}
+                      type="button"
+                      onClick={() => setInlineUpiTier(tierKey)}
+                      className={`rounded-full border px-3.5 py-1.5 font-mono text-xs font-semibold transition-colors ${
+                        inlineUpiTier === tierKey
+                          ? "border-primary bg-primary text-primary-foreground"
+                          : "border-border bg-background text-secondary hover:text-foreground"
+                      }`}
+                    >
+                      {tierKey === "pro" ? "Pro · ₹665/mo" : "Team · ₹2,375/mo"}
+                    </button>
+                  ))}
+                  {inlineUpi.upi_intent_url && (
+                    <a
+                      href={inlineUpi.upi_intent_url}
+                      className="rounded-full border border-border px-3.5 py-1.5 text-xs font-semibold text-foreground hover:border-primary/50 hover:text-primary"
+                    >
+                      Open UPI App
+                    </a>
+                  )}
+                </div>
+                <p className="font-mono text-[11px] text-secondary">
+                  Payee: {inlineUpi.merchant_name} ({inlineUpi.payee_masked}) · Ref: {inlineUpi.tx_ref}
+                </p>
+              </div>
+
+              <div className="flex flex-col items-center gap-2 rounded-2xl border border-border bg-white p-3 shadow-sm">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={inlineUpi.qr_data_url}
+                  alt={`UPI QR code for ${inlineUpiTier} plan`}
+                  className="h-40 w-40"
+                />
+                <span className="font-mono text-[11px] font-semibold text-zinc-900">
+                  ₹{inlineUpi.amount_inr} INR
+                </span>
+              </div>
+            </div>
+          </section>
+        ) : !BILLING_ENABLED && !user ? (
+          <div className="rounded-xl border border-border bg-surface px-4 py-3 text-[13px] leading-relaxed text-secondary">
+            Direct UPI QR checkout is active for signed-in workspaces while Lemon Squeezy completes verification.{" "}
+            <Link href="/login" className="font-semibold text-primary underline">
+              Sign in or open the Demo workspace
+            </Link>{" "}
+            to display your scan-to-pay QR code.
           </div>
-        )}
+        ) : null}
 
         {checkoutError && (
           <div className="rounded-xl border border-primary/25 bg-primary/[0.05] px-4 py-3 text-[13px] leading-relaxed text-primary">
@@ -333,7 +433,6 @@ export default function PricingPage() {
         <section id="plans" className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
           {PLANS.map((plan) => {
             const isPending = loadingTier === plan.tier;
-            const isUnavailable = plan.tier !== "starter" && plan.tier !== "enterprise" && !BILLING_ENABLED;
 
             return (
               <div
@@ -369,13 +468,12 @@ export default function PricingPage() {
 
                 <Button
                   onClick={() => handleSelect(plan)}
-                  disabled={isPending || isUnavailable}
+                  disabled={isPending}
                   variant={plan.highlight ? "primary" : "outline"}
                   className="mt-5 w-full"
-                  title={isUnavailable ? "Checkout is not enabled in this deployment" : undefined}
                 >
                   {isPending ? <Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> : null}
-                  {isUnavailable ? "Checkout unavailable" : plan.cta}
+                  {plan.cta}
                 </Button>
 
                 <div className="mt-6 border-t border-border pt-5">

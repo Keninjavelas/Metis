@@ -62,7 +62,6 @@ playwright-report/
 demo-recordings/
 apps/web/demo-recordings/
 docs/demo/*.webm
-docs/demo/*.mp4
 *.tsbuildinfo
 login_local.json
 token_local.txt

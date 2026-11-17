@@ -238,6 +238,12 @@ We welcome contributions from solution architects, DevOps engineers, and AI deve
 
 <div align="center">
 
-[**🚀 Experience the Live Demo**](http://localhost:3000)
+### 🎬 Live End-to-End Walkthrough
+
+<video src="docs/demo/metis-demo-1080p.mp4" autoplay loop muted playsinline controls width="100%">
+  <a href="docs/demo/metis-demo-1080p.mp4">
+    <img src="docs/demo/metis-demo-preview.gif" alt="Metis 6-Act Live Demo Walkthrough" width="100%" />
+  </a>
+</video>
 
 </div>

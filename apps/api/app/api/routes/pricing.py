@@ -6,13 +6,14 @@ import urllib.request
 from datetime import UTC, datetime, timedelta
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Request, status
+from pydantic import BaseModel, Field
 from sqlalchemy import select
 
 from app.api.deps import get_current_user
 from app.core.config import settings
 from app.db.session import get_db
 from app.models.entities import AuditEvent, Organization, SubscriptionTier, User
-from app.services import audit
+from app.services import audit, upi_billing
 
 logger = logging.getLogger(__name__)
 
@@ -49,6 +50,8 @@ def create_checkout_session(
     api_key = settings.lemonsqueezy_api_key
     store_id = settings.lemonsqueezy_store_id
     if not (api_key and store_id and variant_id):
+        if upi_billing.is_upi_configured():
+            return upi_billing.build_upi_session(normalized_tier, current_user)
         if settings.app_env == "production":
             raise HTTPException(
                 status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
@@ -374,8 +377,61 @@ def get_pricing_portal(
     return build_portal_response(db, org)
 
 
+class UpiUtrSubmission(BaseModel):
+    tier: str = Field(..., min_length=2, max_length=20)
+    utr: str = Field(..., min_length=10, max_length=22)
+    tx_ref: str | None = Field(default=None, max_length=64)
+
+
+@router.get("/pricing/upi/session")
+@router.get("/subscriptions/upi/session")
+def get_upi_checkout_session(
+    tier: str = "pro",
+    current_user: User = Depends(get_current_user),
+):
+    """Generate an authenticated direct single-QR UPI checkout session."""
+    return upi_billing.build_upi_session(tier, current_user)
+
+
+@router.post("/pricing/upi/submit-utr")
+@router.post("/subscriptions/upi/submit-utr")
+def submit_upi_utr(
+    payload: UpiUtrSubmission,
+    db=Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Submit a customer UPI UTR reference for Platform Admin verification."""
+    return upi_billing.submit_utr_payment(
+        db,
+        current_user=current_user,
+        tier=payload.tier,
+        utr=payload.utr,
+        tx_ref=payload.tx_ref,
+    )
+
+
+@router.get("/pricing/upi/requests")
+@router.get("/subscriptions/upi/requests")
+def list_org_upi_requests(
+    db=Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Return the authenticated organization's UPI payment verification requests."""
+    return {
+        "requests": upi_billing.list_upi_requests(
+            db, organization_id=current_user.organization_id
+        )
+    }
+
+
 # Legacy path support
 legacy_router.add_api_route("/pricing/checkout", create_checkout_session, methods=["GET"])
 legacy_router.add_api_route("/subscriptions/checkout", create_checkout_session, methods=["GET"])
 legacy_router.add_api_route("/pricing/portal", get_pricing_portal, methods=["GET"])
+legacy_router.add_api_route("/pricing/upi/session", get_upi_checkout_session, methods=["GET"])
+legacy_router.add_api_route("/subscriptions/upi/session", get_upi_checkout_session, methods=["GET"])
+legacy_router.add_api_route("/pricing/upi/submit-utr", submit_upi_utr, methods=["POST"])
+legacy_router.add_api_route("/subscriptions/upi/submit-utr", submit_upi_utr, methods=["POST"])
+legacy_router.add_api_route("/pricing/upi/requests", list_org_upi_requests, methods=["GET"])
+legacy_router.add_api_route("/subscriptions/upi/requests", list_org_upi_requests, methods=["GET"])
 legacy_router.add_api_route("/webhooks/lemonsqueezy", lemonsqueezy_webhook, methods=["POST"])

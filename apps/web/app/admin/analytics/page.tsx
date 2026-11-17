@@ -67,6 +67,19 @@ interface FeedbackItem {
   status: string;
 }
 
+interface AdminUpiRequestItem {
+  request_id: string;
+  organization_id: string;
+  organization_name: string;
+  tier: string;
+  amount_inr: number;
+  utr: string;
+  tx_ref?: string | null;
+  submitted_by_email?: string | null;
+  status: "pending" | "approved" | "rejected";
+  created_at?: string | null;
+}
+
 const PAGE_SIZE = 25;
 const TIER_ORDER = ["starter", "pro", "team", "enterprise"];
 const PAID_TIERS = new Set(["pro", "team", "enterprise"]);
@@ -127,9 +140,32 @@ export default function AdminAnalyticsPage() {
     queryFn: () => fetchClient("/feedback"),
   });
 
+  const upiRequestsQuery = useQuery<{ requests: AdminUpiRequestItem[]; upi_configured: boolean }>({
+    queryKey: ["admin-upi-requests"],
+    queryFn: () => fetchClient("/admin/upi-requests"),
+  });
+
+  const upiDecisionMutation = useMutation({
+    mutationFn: ({ requestId, decision }: { requestId: string; decision: "approve" | "reject" }) =>
+      fetchClient(`/admin/upi-requests/${requestId}/decision`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ decision }),
+      }),
+    onSuccess: (res: any) => {
+      setAdminNotice(`UPI request ${res.request_id} marked ${res.status} (${res.tier}).`);
+      queryClient.invalidateQueries({ queryKey: ["admin-upi-requests"] });
+      queryClient.invalidateQueries({ queryKey: ["admin-accounts"] });
+    },
+    onError: (err: any) => setAdminNotice(err?.message || "Failed to decide UPI request."),
+  });
+
   const directory = directoryQuery.data;
   const summary = directory?.summary;
   const feedback: FeedbackItem[] = Array.isArray(feedbackQuery.data) ? feedbackQuery.data : [];
+  const upiRequests: AdminUpiRequestItem[] = Array.isArray(upiRequestsQuery.data?.requests)
+    ? upiRequestsQuery.data.requests
+    : [];
   const gateError = directoryQuery.error ?? feedbackQuery.error;
   const forbidden = gateError instanceof Error && /platform administrator/i.test(gateError.message);
   const loading = directoryQuery.isPending || feedbackQuery.isLoading;
@@ -445,6 +481,71 @@ export default function AdminAnalyticsPage() {
             <section className="space-y-5">
               <SectionHeading
                 index="03"
+                title="UPI payment verifications"
+                meta={`${upiRequests.filter((r) => r.status === "pending").length} pending`}
+              />
+              {upiRequests.length === 0 ? (
+                <div className="rounded-2xl border border-dashed border-border bg-surface/40 px-6 py-8 text-center text-sm text-secondary">
+                  No direct UPI UTR verification requests submitted yet.
+                </div>
+              ) : (
+                <div className="space-y-3">
+                  {upiRequests.map((req) => (
+                    <div
+                      key={req.request_id}
+                      className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-border bg-surface p-5 shadow-card"
+                    >
+                      <div className="space-y-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="font-medium text-foreground">{req.organization_name}</span>
+                          <span className="tag tag-accent">{req.tier}</span>
+                          <span className="font-mono text-xs text-secondary">₹{req.amount_inr} INR</span>
+                          <span className="tag">{req.status}</span>
+                        </div>
+                        <p className="font-mono text-xs text-secondary">
+                          UTR: <span className="text-foreground">{req.utr}</span>
+                          {req.submitted_by_email ? ` · ${req.submitted_by_email}` : ""}
+                        </p>
+                      </div>
+                      {req.status === "pending" && (
+                        <div className="flex items-center gap-2">
+                          <button
+                            type="button"
+                            disabled={upiDecisionMutation.isPending}
+                            onClick={() =>
+                              upiDecisionMutation.mutate({
+                                requestId: req.request_id,
+                                decision: "approve",
+                              })
+                            }
+                            className="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-500 disabled:opacity-50"
+                          >
+                            Approve Upgrade
+                          </button>
+                          <button
+                            type="button"
+                            disabled={upiDecisionMutation.isPending}
+                            onClick={() =>
+                              upiDecisionMutation.mutate({
+                                requestId: req.request_id,
+                                decision: "reject",
+                              })
+                            }
+                            className="rounded-lg border border-border px-3 py-1.5 text-xs font-semibold text-secondary hover:border-primary/50 hover:text-primary disabled:opacity-50"
+                          >
+                            Reject
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </section>
+
+            <section className="space-y-5">
+              <SectionHeading
+                index="04"
                 title="Recent feedback"
                 meta={`${feedback.length} entr${feedback.length === 1 ? "y" : "ies"}`}
               />

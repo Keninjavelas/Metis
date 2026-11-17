@@ -2,7 +2,7 @@
 
 **Date**: 2026-11-17
 **Status**: PASS
-**Verified Backend Suite**: 199/199 passed (`python -m pytest tests -q` in `apps/api`)
+**Verified Backend Suite**: 200/200 passed (`python -m pytest tests -q` in `apps/api`)
 
 ---
 
@@ -38,7 +38,7 @@
   - Multi-cloud HCL synthesis (`aws`, `azure`, `gcp`) validated via real 3-iteration `TerraformRemediationEngine` (`terraform validate -json -no-color` via warm provider cache), plus `.tfstate`/`.tf` HCL drift parsing and persisted `BaselineSnapshot` tracking.
   - Dynamic 10,000-iteration component-weighted `MonteCarloCostSimulator` backed by multi-cloud SKU unit pricing (`aws`, `azure`, `gcp`) and persisted into `WorkflowRun.cost_breakdown`.
   - Graph-grounded 6-category STRIDE threat generation, PSD2 compliance rules, Redis/TTL `WhatIfCache`, DB-persisted `FeedbackModerator` pattern weights, and canonical JSON contract verification (`packages/schemas/*.schema.json`).
-  - Full wiring across all 45 backend services (`app/services/`), 5 universal deploy targets (`aws`, `azure`, `gcp`, `kubernetes`, `local`), `UnifiedStateGraph` lineage, brownfield reverse infrastructure ingestion, and commercial billing portal/usage endpoints (`/subscriptions/portal`, `/subscriptions/usage`, `/pricing/portal`).
+  - Full wiring across all 46 backend services (`app/services/`), 5 universal deploy targets (`aws`, `azure`, `gcp`, `kubernetes`, `local`), `UnifiedStateGraph` lineage, brownfield reverse infrastructure ingestion, and commercial billing portal/UPI QR verification/usage endpoints (`/subscriptions/portal`, `/subscriptions/usage`, `/pricing/portal`, `/pricing/upi/*`, `/admin/upi-requests`).
 - **Status**: PASS
 
 ## Gate 5 — Traceability

@@ -9,7 +9,7 @@
 [![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-blue.svg)](https://www.python.org/downloads/)
 [![Next.js 15](https://img.shields.io/badge/Next.js-15-black.svg)](https://nextjs.org/)
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.100%2B-009688.svg)](https://fastapi.tiangolo.com/)
-[![Tests](https://img.shields.io/badge/backend%20tests-199%20passed-brightgreen.svg)](GATE_REPORT.md)
+[![Tests](https://img.shields.io/badge/backend%20tests-200%20passed-brightgreen.svg)](GATE_REPORT.md)
 [![Docker](https://img.shields.io/badge/Docker-Ready-2496ed.svg)](docker-compose.yml)
 
 </div>
@@ -51,8 +51,8 @@ Metis combines high-impact visual spectacle with deep, enterprise-grade validati
 | **🩹 Self-Healing Terraform** | Runs a 3-iteration `validate -> diagnose -> patch -> re-validate` loop across **AWS, Azure, and GCP** backed by `terraform validate -json` and deterministic/LLM autofixers. | Produces syntactically valid, policy-hardened multi-cloud HCL before artifact bundling. |
 | **📊 Monte Carlo Costing** | Simulates 10,000 traffic and egress scenarios weighted by cloud SKU unit pricing (`aws`, `azure`, `gcp`) across elastic compute vs. base storage (`p50`, `p90`, `p99`). | Prevents unexpected cloud bill surprises under peak traffic spikes. |
 | **🛡️ Guardian Drift Detection** | Headless orchestrator continuously scans cloud baselines against git topology. | Detects unapproved manual cloud modifications and opens remediation PRs. |
-| **🧭 Unified State Graph & Reverse Ingestion** | Maps `REQ → ADR → SVC → RISK → TF` lineage across 45 active backend services and imports AWS/Azure/GCP/HCL topologies into editable projects. | Delivers end-to-end architectural traceability and instant brownfield onboarding. |
-| **🚀 5-Target Universal Deploy & Billing Portal** | Dispatches `aws`, `azure`, `gcp`, `kubernetes`, and `local` deployments plus multi-currency USD/EUR/INR billing, quotas, and Lemon Squeezy portal management. | Supports production multi-cloud rollouts and turnkey SaaS metering. |
+| **🧭 Unified State Graph & Reverse Ingestion** | Maps `REQ → ADR → SVC → RISK → TF` lineage across 46 active backend services and imports AWS/Azure/GCP/HCL topologies into editable projects. | Delivers end-to-end architectural traceability and instant brownfield onboarding. |
+| **🚀 5-Target Universal Deploy & Billing Portal** | Dispatches `aws`, `azure`, `gcp`, `kubernetes`, and `local` deployments plus multi-currency USD/EUR/INR billing, direct UPI QR + UTR verification, quotas, and Lemon Squeezy portal management. | Supports production multi-cloud rollouts and turnkey SaaS metering. |
 | **🔒 Sentinel VPC Deployment** | Operates air-gapped within private VPCs with optional local Ollama LLM execution. | Ensures enterprise data and security specs never leave your network boundary. |
 
 ---
@@ -226,7 +226,7 @@ We welcome contributions from solution architects, DevOps engineers, and AI deve
 
 - 📖 **Documentation**: Explore `docs/architecture/overview.md` and `docs/pattern_library.md`.
 - 🛠️ **Contributing Guide**: Read [`CONTRIBUTING.md`](CONTRIBUTING.md) for environment setup and code guidelines.
-- 🧪 **Gate Suite & Verification**: See [`GATE_REPORT.md`](GATE_REPORT.md) for the current verification matrix (`199 passed` in `apps/api`) and [`packages/schemas/`](packages/schemas) for canonical JSON contracts.
+- 🧪 **Gate Suite & Verification**: See [`GATE_REPORT.md`](GATE_REPORT.md) for the current verification matrix (`200 passed` in `apps/api`) and [`packages/schemas/`](packages/schemas) for canonical JSON contracts.
 - 🎭 **End-to-End Suite**: Run `npm run test:e2e` to exercise auth, demo login, hackathon replay, deploy simulation, and every top-level route in a real browser.
 - ⭐ **Support the Project**: Star us on GitHub to support open-source AI engineering infrastructure!
 

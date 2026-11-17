@@ -32,7 +32,7 @@ from app.models.entities import (
     UsageRecord,
     User,
 )
-from app.services import audit
+from app.services import audit, upi_billing
 from app.services.circuit_breaker import circuit_breaker_instance
 
 router = APIRouter(prefix="/admin", tags=["admin"])
@@ -366,3 +366,38 @@ def delete_organization(
     )
     db.commit()
     return {"deleted": True, "organization_id": org_id}
+
+
+class AdminUpiDecision(BaseModel):
+    decision: str = Field(..., pattern="^(approve|reject)$")
+    notes: str | None = Field(default=None, max_length=300)
+
+
+@router.get("/upi-requests")
+def admin_list_upi_requests(
+    status_filter: str | None = Query(None, alias="status"),
+    db=Depends(get_db),
+    current_user: User = Depends(require_platform_admin),
+):
+    """List submitted UPI payment verification requests across organizations."""
+    return {
+        "requests": upi_billing.list_upi_requests(db, status_filter=status_filter),
+        "upi_configured": upi_billing.is_upi_configured(),
+    }
+
+
+@router.post("/upi-requests/{request_id}/decision")
+def admin_decide_upi_request(
+    request_id: str,
+    payload: AdminUpiDecision,
+    db=Depends(get_db),
+    current_user: User = Depends(require_platform_admin),
+):
+    """Approve or reject a submitted UPI UTR payment request (Platform Admin only)."""
+    return upi_billing.decide_upi_request(
+        db,
+        admin_user=current_user,
+        request_id=request_id,
+        decision=payload.decision,
+        notes=payload.notes,
+    )

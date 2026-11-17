@@ -119,6 +119,12 @@ class Settings(BaseSettings):
     lemonsqueezy_pro_variant_id: str | None = None
     lemonsqueezy_team_variant_id: str | None = None
 
+    # ---- Direct Single-QR UPI Billing (server-side only; NEVER commit real VPA) ----
+    upi_vpa: str | None = None
+    upi_merchant_name: str = "Metis"
+    upi_pro_amount_inr: int = 665
+    upi_team_amount_inr: int = 2375
+
     # ---- Jira integration ----
     # Only these hosts may be targeted, which prevents SSRF against internal
     # services. Entries starting with "." match subdomains; others match exactly.

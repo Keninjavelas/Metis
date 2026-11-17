@@ -1,13 +1,14 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Check,
   CreditCard,
   ExternalLink,
   FileText,
   Loader2,
+  QrCode,
   ShieldCheck,
   Sparkles,
   X,
@@ -42,7 +43,7 @@ const CURRENCY_PRICES: Record<
     starter: "₹0",
     pro: "₹665",
     team: "₹2,375",
-    note: "Indicative INR pricing; UPI & cards supported via Lemon Squeezy.",
+    note: "INR pricing supports instant direct bank UPI QR settlement (0% gateway fee).",
   },
 };
 
@@ -104,6 +105,30 @@ type PortalResponse = {
   }>;
 };
 
+type UpiSession = {
+  mode: "upi";
+  configured: boolean;
+  tier: "pro" | "team";
+  currency: string;
+  amount_inr: number;
+  merchant_name: string;
+  payee_masked: string;
+  tx_ref: string;
+  upi_intent_url: string;
+  qr_data_url: string;
+};
+
+type UpiRequestRecord = {
+  request_id: string;
+  tier: string;
+  amount_inr: number;
+  utr: string;
+  tx_ref?: string | null;
+  status: "pending" | "approved" | "rejected";
+  notes?: string | null;
+  created_at?: string | null;
+};
+
 const PLAN_COPY = [
   {
     tier: "pro" as const,
@@ -142,11 +167,15 @@ const PLAN_COPY = [
 ];
 
 export default function SettingsBillingPage() {
+  const queryClient = useQueryClient();
   const [loadingTier, setLoadingTier] = useState<string | null>(null);
   const [portalLoading, setPortalLoading] = useState(false);
   const [checkoutError, setCheckoutError] = useState<string | null>(null);
+  const [upiNotice, setUpiNotice] = useState<string | null>(null);
   const [currency, setCurrency] = useState<CurrencyCode>("USD");
   const [sandboxCheckoutTier, setSandboxCheckoutTier] = useState<"pro" | "team" | null>(null);
+  const [upiSession, setUpiSession] = useState<UpiSession | null>(null);
+  const [utrInput, setUtrInput] = useState("");
   const [portalDrawerData, setPortalDrawerData] = useState<PortalResponse | null>(null);
 
   useEffect(() => {
@@ -159,6 +188,18 @@ export default function SettingsBillingPage() {
       const checkoutParam = params.get("sandbox_checkout");
       if (checkoutParam === "pro" || checkoutParam === "team") {
         setSandboxCheckoutTier(checkoutParam);
+      }
+      const upiParam = params.get("upi_checkout");
+      if (upiParam === "pro" || upiParam === "team") {
+        fetchClient(`/pricing/upi/session?tier=${upiParam}`)
+          .then((session) => {
+            if (session?.mode === "upi" && session?.configured) {
+              setUpiSession(session);
+            } else {
+              setSandboxCheckoutTier(upiParam);
+            }
+          })
+          .catch(() => setSandboxCheckoutTier(upiParam));
       }
     } catch {
       // Ignore storage or URL parsing issues.
@@ -183,6 +224,31 @@ export default function SettingsBillingPage() {
     queryFn: () => fetchClient("/subscriptions/usage"),
   });
 
+  const upiRequestsQuery = useQuery<{ requests: UpiRequestRecord[] }>({
+    queryKey: ["upi-requests"],
+    queryFn: () => fetchClient("/pricing/upi/requests"),
+  });
+
+  const submitUtrMutation = useMutation({
+    mutationFn: (payload: { tier: string; utr: string; tx_ref?: string }) =>
+      fetchClient("/pricing/upi/submit-utr", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      }),
+    onSuccess: (res) => {
+      setUpiNotice(
+        `UTR ${res.utr} submitted for ${String(res.tier).toUpperCase()} verification (status: ${res.status}). Your workspace upgrades as soon as a Platform Admin confirms receipt.`
+      );
+      setUtrInput("");
+      setUpiSession(null);
+      queryClient.invalidateQueries({ queryKey: ["upi-requests"] });
+    },
+    onError: (err) => {
+      setCheckoutError(err instanceof Error ? err.message : "Failed to submit UTR.");
+    },
+  });
+
   const handleOpenPortal = async () => {
     setCheckoutError(null);
     setPortalLoading(true);
@@ -204,6 +270,7 @@ export default function SettingsBillingPage() {
 
   const handleUpgrade = async (tier: string) => {
     setCheckoutError(null);
+    setUpiNotice(null);
 
     if (tier === "enterprise") {
       window.location.href = "mailto:sales@metis.ai?subject=Enterprise%20plan%20inquiry";
@@ -213,6 +280,10 @@ export default function SettingsBillingPage() {
     setLoadingTier(tier);
     try {
       const data = await fetchClient(`/pricing/checkout?tier=${tier}`);
+      if (data.mode === "upi" && data.configured) {
+        setUpiSession(data);
+        return;
+      }
       if (data.mode === "sandbox") {
         setSandboxCheckoutTier(tier === "team" ? "team" : "pro");
         return;
@@ -236,6 +307,9 @@ export default function SettingsBillingPage() {
 
   const currentTier = usageData?.tier ?? "starter";
   const features: UsageFeature[] = Array.isArray(usageData?.features) ? usageData.features : [];
+  const upiRequests: UpiRequestRecord[] = Array.isArray(upiRequestsQuery.data?.requests)
+    ? upiRequestsQuery.data.requests
+    : [];
   const priceTable = CURRENCY_PRICES[currency];
 
   const quotaMeters = [
@@ -288,6 +362,12 @@ export default function SettingsBillingPage() {
         {checkoutError && (
           <div className="rounded-r-xl border-l-2 border-primary bg-primary/[0.06] px-4 py-3 text-sm text-primary">
             {checkoutError}
+          </div>
+        )}
+
+        {upiNotice && (
+          <div className="rounded-r-xl border-l-2 border-emerald-500 bg-emerald-500/[0.08] px-4 py-3 text-sm text-emerald-300">
+            {upiNotice}
           </div>
         )}
 
@@ -417,6 +497,43 @@ export default function SettingsBillingPage() {
           </div>
         </section>
 
+        {upiRequests.length > 0 && (
+          <section className="rounded-2xl border border-border bg-surface p-6 shadow-card">
+            <div className="flex items-center gap-2 border-b border-border pb-4">
+              <QrCode className="h-4 w-4 text-primary" />
+              <h3 className="font-mono text-xs font-semibold uppercase tracking-wider text-foreground">
+                UPI Payment Verifications
+              </h3>
+            </div>
+            <div className="mt-4 space-y-2.5">
+              {upiRequests.map((req) => (
+                <div
+                  key={req.request_id}
+                  className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-background/60 px-4 py-3 text-xs"
+                >
+                  <div>
+                    <p className="font-medium text-foreground">
+                      <span className="uppercase">{req.tier}</span> · ₹{req.amount_inr} INR
+                    </p>
+                    <p className="font-mono text-[11px] text-secondary">UTR: {req.utr}</p>
+                  </div>
+                  <span
+                    className={`rounded-full border px-2.5 py-0.5 font-mono text-[10px] uppercase ${
+                      req.status === "approved"
+                        ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-300"
+                        : req.status === "rejected"
+                          ? "border-primary/40 bg-primary/10 text-primary"
+                          : "border-amber-500/40 bg-amber-500/10 text-amber-300"
+                    }`}
+                  >
+                    {req.status}
+                  </span>
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
+
         {portalDrawerData && (
           <section className="rounded-2xl border border-primary/30 bg-surface p-6 shadow-card">
             <div className="flex items-start justify-between gap-4 border-b border-border pb-4">
@@ -518,6 +635,100 @@ export default function SettingsBillingPage() {
         </section>
       </div>
 
+      {upiSession && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Direct UPI QR Checkout"
+        >
+          <div className="w-full max-w-md rounded-2xl border border-border bg-surface p-6 shadow-2xl">
+            <div className="flex items-start justify-between gap-3 border-b border-border pb-4">
+              <div>
+                <div className="flex items-center gap-2 text-primary">
+                  <QrCode className="h-4 w-4" />
+                  <span className="font-mono text-[11px] font-semibold uppercase tracking-wider">
+                    Direct Bank UPI QR
+                  </span>
+                </div>
+                <h3 className="mt-1 font-display text-2xl capitalize text-foreground">
+                  Metis {upiSession.tier} · ₹{upiSession.amount_inr}
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setUpiSession(null)}
+                className="rounded-lg p-1.5 text-secondary hover:bg-background hover:text-foreground"
+                aria-label="Close UPI checkout"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="mt-4 flex flex-col items-center gap-3">
+              <div className="rounded-xl border border-border bg-white p-3">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={upiSession.qr_data_url}
+                  alt={`UPI QR for ${upiSession.tier} plan`}
+                  className="h-44 w-44"
+                />
+              </div>
+              <div className="text-center text-xs text-secondary">
+                <p>
+                  Payee: <span className="font-medium text-foreground">{upiSession.merchant_name}</span> (
+                  <code className="font-mono">{upiSession.payee_masked}</code>)
+                </p>
+                <p className="mt-0.5 font-mono text-[11px]">Ref: {upiSession.tx_ref}</p>
+              </div>
+              <a
+                href={upiSession.upi_intent_url}
+                className="text-xs font-semibold text-primary underline"
+              >
+                Open directly in UPI app (mobile)
+              </a>
+            </div>
+
+            <form
+              className="mt-4 space-y-3 border-t border-border pt-4"
+              onSubmit={(e) => {
+                e.preventDefault();
+                submitUtrMutation.mutate({
+                  tier: upiSession.tier,
+                  utr: utrInput.trim(),
+                  tx_ref: upiSession.tx_ref,
+                });
+              }}
+            >
+              <label className="block text-xs font-medium text-foreground">
+                Enter 12-digit UTR / UPI Transaction ID after payment
+              </label>
+              <input
+                type="text"
+                required
+                minLength={10}
+                maxLength={22}
+                placeholder="e.g. 432198765432"
+                value={utrInput}
+                onChange={(e) => setUtrInput(e.target.value)}
+                className="w-full rounded-xl border border-border bg-background px-3 py-2 font-mono text-sm text-foreground outline-none focus:border-primary"
+              />
+              <div className="flex items-center justify-end gap-2">
+                <Button type="button" variant="outline" size="sm" onClick={() => setUpiSession(null)}>
+                  Cancel
+                </Button>
+                <Button type="submit" size="sm" disabled={submitUtrMutation.isPending}>
+                  {submitUtrMutation.isPending ? (
+                    <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
+                  ) : null}
+                  Submit UTR for Verification
+                </Button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
       {sandboxCheckoutTier && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm"
@@ -559,17 +770,17 @@ export default function SettingsBillingPage() {
               <div className="space-y-2 rounded-xl border border-border/70 bg-background/40 p-4 text-secondary">
                 <div className="flex items-center gap-2 font-medium text-foreground">
                   <CreditCard className="h-3.5 w-3.5 text-primary" />
-                  Merchant-of-Record Checkout Flow
+                  Direct UPI QR &amp; Merchant-of-Record Flows
                 </div>
                 <p>
-                  In production, Lemon Squeezy acts as Merchant of Record, automatically handling
-                  regional VAT/GST, UPI, cards, and PayPal in USD, EUR, and INR.
+                  Configure <code className="font-mono text-foreground">UPI_VPA</code> in server-side{" "}
+                  <code className="font-mono text-foreground">apps/api/.env</code> for instant single-QR
+                  bank settlement with UTR verification, or Lemon Squeezy keys for global card billing.
                 </p>
                 <div className="flex items-start gap-2 pt-1 text-[11px]">
                   <ShieldCheck className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-400" />
                   <span>
-                    Tier upgrades activate upon HMAC-SHA256 verified webhook delivery to{" "}
-                    <code className="font-mono text-foreground">/webhooks/lemonsqueezy</code>.
+                    UPI VPAs remain strictly server-side behind authenticated checkout sessions and never ship in client bundles or public git files.
                   </span>
                 </div>
               </div>

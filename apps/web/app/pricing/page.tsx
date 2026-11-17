@@ -260,11 +260,6 @@ export default function PricingPage() {
       return;
     }
 
-    if (!BILLING_ENABLED) {
-      window.location.href = `/settings/billing?sandbox_checkout=${plan.tier}`;
-      return;
-    }
-
     setLoadingTier(plan.tier);
     try {
       const data = await fetchClient(`/pricing/checkout?tier=${plan.tier}`);

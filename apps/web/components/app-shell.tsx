@@ -18,7 +18,7 @@ const Sidebar = dynamic(() => import("@/components/sidebar").then((mod) => mod.S
   ssr: false,
   loading: () => (
     <aside
-      className="relative hidden h-full w-[264px] shrink-0 border-r border-border bg-background lg:block"
+      className="relative hidden h-full w-[280px] shrink-0 border-r border-border bg-background lg:block"
       aria-hidden
     />
   ),
@@ -99,19 +99,19 @@ function TopRail() {
   }[apiState];
 
   return (
-    <div className="hidden h-11 shrink-0 items-center justify-between border-b border-border bg-background/80 px-8 backdrop-blur-xl lg:flex">
-      <div className="flex items-center gap-2 text-[12px] text-secondary">
+    <div className="hidden h-12 shrink-0 items-center justify-between border-b border-border bg-background/80 px-8 backdrop-blur-xl lg:flex">
+      <div className="flex items-center gap-2 text-xs text-secondary">
         <span className="font-medium text-foreground/80">Metis</span>
         <span className="text-border">/</span>
         <span>{section}</span>
       </div>
-      <div className="flex items-center gap-4 text-[11px] text-secondary">
+      <div className="flex items-center gap-4 text-xs text-secondary">
         <span className="inline-flex items-center gap-1.5">
-          <span className={`h-1.5 w-1.5 rounded-full ${status.dot}`} aria-hidden />
+          <span className={`h-2 w-2 rounded-full ${status.dot}`} aria-hidden />
           {status.label}
         </span>
-        <span className="h-3 w-px bg-border" aria-hidden />
-        <span className="font-mono tabular-nums text-foreground/60">{clock}</span>
+        <span className="h-3.5 w-px bg-border" aria-hidden />
+        <span className="font-mono tabular-nums text-foreground/65">{clock}</span>
       </div>
     </div>
   );

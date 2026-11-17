@@ -308,24 +308,24 @@ export function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
                 />
                 <span
                   className={cn(
-                    "min-w-0 flex-1 truncate text-[12.5px] leading-tight transition-colors",
+                    "min-w-0 flex-1 truncate text-sm leading-tight transition-colors",
                     active ? "font-medium text-primary" : "text-foreground/80 group-hover:text-foreground",
                   )}
                 >
                   {project.name}
                 </span>
                 {latestRun?.health_score != null ? (
-                  <span className="font-mono text-[10px] tabular-nums text-secondary/60">
+                  <span className="font-mono text-2xs tabular-nums text-secondary/70">
                     {latestRun.health_score}
                   </span>
                 ) : (
-                  <ChevronRight className="h-3 w-3 shrink-0 text-secondary/30 transition-transform group-hover:translate-x-0.5" />
+                  <ChevronRight className="h-3.5 w-3.5 shrink-0 text-secondary/35 transition-transform group-hover:translate-x-0.5" />
                 )}
               </Link>
             );
           })}
           {projects.length === 0 ? (
-            <p className="px-3 py-2 text-[11px] text-secondary/60">No projects yet</p>
+            <p className="px-3 py-2 text-xs text-secondary/60">No projects yet</p>
           ) : null}
         </div>
 
@@ -333,10 +333,10 @@ export function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
           <Link
             href="/projects"
             onClick={onNavigate}
-            className="mx-3 mt-2 inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-[11px] font-medium text-secondary transition-colors hover:text-foreground"
+            className="mx-3 mt-2 inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium text-secondary transition-colors hover:text-foreground"
           >
             All projects
-            <ArrowUpRight className="h-3 w-3" />
+            <ArrowUpRight className="h-3.5 w-3.5" />
           </Link>
         ) : null}
       </div>
@@ -350,7 +350,7 @@ export function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
 
 export function Sidebar() {
   return (
-    <aside className="relative z-40 hidden h-full w-[264px] shrink-0 flex-col overflow-hidden border-r border-border bg-background lg:flex">
+    <aside className="relative z-40 hidden h-full w-[280px] shrink-0 flex-col overflow-hidden border-r border-border bg-background lg:flex">
       <SidebarContent />
     </aside>
   );

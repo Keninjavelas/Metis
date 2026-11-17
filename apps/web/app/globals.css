@@ -78,8 +78,14 @@
 
 @layer base {
   html {
-    font-size: 16px;
+    font-size: 17px;
     scroll-behavior: smooth;
+  }
+
+  @media (min-width: 1024px) {
+    html {
+      font-size: 18px;
+    }
   }
 
   body {
@@ -170,26 +176,26 @@
   /* ---------- Product primitives ---------- */
 
   .eyebrow {
-    @apply font-body text-[11px] font-medium uppercase tracking-[0.14em] text-secondary;
+    @apply font-body text-xs font-medium uppercase tracking-[0.14em] text-secondary;
   }
 
   .index-label {
-    @apply font-mono text-[10px] uppercase tracking-[0.12em] text-secondary/70;
+    @apply font-mono text-2xs uppercase tracking-[0.12em] text-secondary/75;
   }
 
   .display-hero {
     @apply font-display leading-[0.92] tracking-[-0.035em];
-    font-size: clamp(3rem, 6vw, 6rem);
+    font-size: clamp(3.1rem, 6.2vw, 6.2rem);
   }
 
   .display-section {
     @apply font-display leading-[0.98] tracking-[-0.025em];
-    font-size: clamp(2rem, 3.6vw, 2.9rem);
+    font-size: clamp(2.1rem, 3.8vw, 3.1rem);
   }
 
   .lede {
-    @apply font-body text-[15px] leading-relaxed text-secondary;
-    max-width: 52ch;
+    @apply font-body text-base leading-relaxed text-secondary;
+    max-width: 54ch;
   }
 
   .hairline {
@@ -201,7 +207,7 @@
   }
 
   .tag {
-    @apply inline-flex items-center gap-1.5 rounded-full border border-border bg-surface px-2.5 py-1 font-body text-[11px] font-medium leading-none text-secondary;
+    @apply inline-flex items-center gap-1.5 rounded-full border border-border bg-surface px-3 py-1.5 font-body text-xs font-medium leading-none text-secondary;
   }
 
   .tag-accent {
@@ -241,7 +247,7 @@
   }
 
   .link-arrow {
-    @apply inline-flex items-center gap-2 font-body text-[12px] font-semibold text-foreground;
+    @apply inline-flex items-center gap-2 font-body text-sm font-semibold text-foreground;
   }
 
   .link-arrow svg {
@@ -275,19 +281,19 @@
   }
 
   .field-label {
-    @apply mb-2 block text-[12px] font-medium text-secondary;
+    @apply mb-2 block text-sm font-medium text-secondary;
   }
 
   .input-base {
-    @apply w-full rounded-xl border border-border bg-surface px-4 py-3 font-body text-base text-foreground shadow-xs outline-none transition-all placeholder:text-secondary/45 focus:border-primary/60 focus:ring-4 focus:ring-primary/10;
+    @apply w-full rounded-xl border border-border bg-surface px-4 py-3.5 font-body text-base text-foreground shadow-xs outline-none transition-all placeholder:text-secondary/45 focus:border-primary/60 focus:ring-4 focus:ring-primary/10;
   }
 
   .input-line {
-    @apply w-full rounded-xl border border-border bg-surface px-4 py-3 font-body text-base text-foreground shadow-xs outline-none transition-all placeholder:text-secondary/40 focus:border-primary/60 focus:ring-4 focus:ring-primary/10;
+    @apply w-full rounded-xl border border-border bg-surface px-4 py-3.5 font-body text-base text-foreground shadow-xs outline-none transition-all placeholder:text-secondary/40 focus:border-primary/60 focus:ring-4 focus:ring-primary/10;
   }
 
   .btn {
-    @apply inline-flex select-none items-center justify-center gap-2 rounded-full border px-5 py-3 font-body text-[12px] font-semibold transition-all duration-200 active:scale-[0.98] disabled:pointer-events-none disabled:opacity-40;
+    @apply inline-flex select-none items-center justify-center gap-2 rounded-full border px-6 py-3 font-body text-sm font-semibold transition-all duration-200 active:scale-[0.98] disabled:pointer-events-none disabled:opacity-40;
   }
 
   .btn-primary {
@@ -351,7 +357,7 @@
   }
 
   .nav-pill {
-    @apply relative flex items-center gap-3 rounded-xl px-3 py-2 text-[13px] font-medium text-secondary transition-all duration-200;
+    @apply relative flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium text-secondary transition-all duration-200;
   }
 
   .nav-pill:hover {
@@ -423,6 +429,24 @@
 
   .api-status-track {
     animation: status-sweep 1.4s ease-in-out infinite;
+  }
+
+  .topology-flow {
+    stroke-dasharray: 8 10;
+    animation: topology-flow 16s linear infinite;
+  }
+
+  .topology-flow-reverse {
+    stroke-dasharray: 6 12;
+    animation: topology-flow-reverse 22s linear infinite;
+  }
+
+  .topology-float {
+    animation: topology-float 8s ease-in-out infinite;
+  }
+
+  .topology-float-delayed {
+    animation: topology-float 10s ease-in-out 2.5s infinite;
   }
 
   /* React Flow chrome aligned with the product tokens. */
@@ -525,6 +549,21 @@
   100% { transform: translateX(410%); }
 }
 
+@keyframes topology-flow {
+  from { stroke-dashoffset: 0; }
+  to { stroke-dashoffset: -180; }
+}
+
+@keyframes topology-flow-reverse {
+  from { stroke-dashoffset: 0; }
+  to { stroke-dashoffset: 180; }
+}
+
+@keyframes topology-float {
+  0%, 100% { transform: translateY(0px); }
+  50% { transform: translateY(-7px); }
+}
+
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
@@ -533,7 +572,11 @@
   body::after,
   .marquee-track,
   .seal-spin,
-  .api-status-track {
+  .api-status-track,
+  .topology-flow,
+  .topology-flow-reverse,
+  .topology-float,
+  .topology-float-delayed {
     animation: none !important;
   }
 

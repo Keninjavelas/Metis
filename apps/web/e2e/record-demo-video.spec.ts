@@ -126,9 +126,9 @@ const DIRECTOR_INIT_SCRIPT = () => {
       const hud = document.createElement('div');
       hud.id = 'metis-director-hud';
       hud.innerHTML = `
-        <div id="metis-hud-badge">METIS • AI CLOUD ENGINEERING OS</div>
-        <div id="metis-hud-headline">Initializing Autonomous Architecture Studio</div>
-        <div id="metis-hud-subtext">Multi-agent boardroom, self-healing Terraform, and Monte Carlo FinOps engine</div>
+        <div id="metis-hud-badge">METIS • AUTONOMOUS CLOUD ENGINEERING FIRM</div>
+        <div id="metis-hud-headline">Initializing Autonomous Full-Stack Engineering Studio</div>
+        <div id="metis-hud-subtext">Architecture, Security, FinOps &amp; Platform SRE practices working in concert</div>
       `;
       document.body.appendChild(hud);
     }
@@ -269,14 +269,14 @@ test.describe('Metis 1080p Studio Demo Video Recorder', () => {
     const page = await context.newPage();
 
     // =========================================================================
-    // ACT 1: Dashboard & Tier-0 Prompt Refinery (0:00–0:20)
+    // ACT 1: Dashboard, Enterprise Presets & Tier-0 Prompt Refinery (0:00–0:22)
     // =========================================================================
     await page.goto('/login', { waitUntil: 'networkidle' });
     await setChapter(
       page,
-      'ACT 1 OF 6 • AUTONOMOUS INTAKE',
-      'Tier-0 Prompt Refinery & Multi-Agent Virtual Boardroom',
-      'Extracting implicit scale NFRs and synthesizing Architect, Security & FinOps constraints',
+      'ACT 1 OF 6 • AUTONOMOUS FIRM INTAKE',
+      'One-Click Enterprise Engagements & Tier-0 Prompt Refinery',
+      'Pre-loading cloud target & compliance controls before refining architectural constraints',
       1400,
     );
 
@@ -284,17 +284,16 @@ test.describe('Metis 1080p Studio Demo Video Recorder', () => {
     await page.waitForURL((url) => url.pathname === '/', { timeout: 30_000 });
     await page.waitForLoadState('networkidle');
     await ensureOverlay(page);
-    await page.waitForTimeout(1200);
+    await page.waitForTimeout(1100);
 
     await demoMoveAndClick(page, page.getByRole('button', { name: /New project/i }), 900);
 
-    await demoType(page, page.locator('#project-name'), 'FinTech Zero-Trust Ledger', 18);
-    await demoType(
-      page,
-      page.locator('#project-problem'),
-      'Build a multi-tenant PCI-DSS v4.0 and PSD2 compliant FinTech ledger on AWS with active-active RDS, Redis caching, and zero-trust VPC isolation',
-      11,
-    );
+    // Click the "Regulated FinTech Ledger (AWS)" Quick-Start Firm Engagement preset
+    const fintechPresetBtn = page.getByRole('button', {
+      name: /Regulated FinTech Ledger \(AWS\)/i,
+    });
+    await demoMoveAndClick(page, fintechPresetBtn, 1500);
+    await expect(page.locator('#project-name')).toHaveValue('Regulated FinTech Ledger');
 
     const refineBtn = page.getByRole('button', { name: /Refine Brief \(Tier-0\)/i });
     if (await refineBtn.isVisible()) {
@@ -305,21 +304,55 @@ test.describe('Metis 1080p Studio Demo Video Recorder', () => {
     await page.waitForURL(/\/projects\/[^/]+/, { timeout: 45_000 });
 
     // =========================================================================
-    // ACT 2: Causal Multi-Agent Boardroom & Interactive Canvas (0:20–0:45)
+    // ACT 2: Departmental Sign-Off Ledger, Boardroom & Interactive Canvas (0:22–0:52)
     // =========================================================================
+    await setChapter(
+      page,
+      'ACT 2 OF 6 • AUTONOMOUS FIRM SIGN-OFF LEDGER',
+      'Departmental Approvals Across 4 Cloud Engineering Practices',
+      'Verified sign-offs from Architecture, Security & Compliance, FinOps, and Platform SRE',
+      1500,
+    );
+
+    const archTabBtn = page.getByRole('button', { name: 'Architecture', exact: true });
+    await expect(archTabBtn).toBeVisible({ timeout: 60_000 });
+    // Wait until workflow completes so the Overview sign-off ledger and all tabs are populated
+    await expect(page.getByText('completed').first()).toBeVisible({ timeout: 60_000 });
+    await page.waitForTimeout(900);
+
+    // Highlight the 4-card Autonomous Firm Sign-Off Ledger on the Overview tab
+    const ledgerHeading = page.getByText('Autonomous Firm Sign-Off Ledger').first();
+    await expect(ledgerHeading).toBeVisible({ timeout: 30_000 });
+    await ledgerHeading.scrollIntoViewIfNeeded().catch(() => undefined);
+    await page.waitForTimeout(1000);
+
+    for (const practiceName of [
+      'Systems Architecture Practice',
+      'Security & Compliance Practice',
+      'FinOps & Cloud Economics Practice',
+      'Platform & SRE Delivery Practice',
+    ]) {
+      const cardEl = page.getByText(practiceName, { exact: true }).first();
+      if (await cardEl.isVisible().catch(() => false)) {
+        const box = await cardEl.boundingBox();
+        if (box) {
+          await moveCursorToBox(page, box.x + box.width / 2, box.y + box.height / 2);
+          await page.waitForTimeout(450);
+        }
+      }
+    }
+    await page.waitForTimeout(1200);
+
+    await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'smooth' }));
+    await page.waitForTimeout(500);
+
     await setChapter(
       page,
       'ACT 2 OF 6 • CAUSAL BOARDROOM & TOPOLOGY',
       'Virtual Boardroom Debate, Interactive Canvas & Unified State Graph',
       'Architect, Security Lead & FinOps personas enforce constraints across the live service DAG',
-      1600,
+      1400,
     );
-
-    const archTabBtn = page.getByRole('button', { name: 'Architecture', exact: true });
-    await expect(archTabBtn).toBeVisible({ timeout: 60_000 });
-    // Wait until workflow completes so all tabs and artifacts are populated
-    await expect(page.getByText('completed').first()).toBeVisible({ timeout: 60_000 });
-    await page.waitForTimeout(1000);
 
     await demoMoveAndClick(page, archTabBtn, 1400);
 
@@ -442,10 +475,10 @@ test.describe('Metis 1080p Studio Demo Video Recorder', () => {
     await ensureOverlay(page);
     const presentBtn = page.getByRole('button', { name: /^Present$/i }).first();
     if (await presentBtn.isVisible().catch(() => false)) {
-      await demoMoveAndClick(page, presentBtn, 2000);
+      await demoMoveAndClick(page, presentBtn, 2400);
       const nextStageBtn = page.getByRole('button', { name: /Next stage/i });
       if (await nextStageBtn.isVisible().catch(() => false)) {
-        await demoMoveAndClick(page, nextStageBtn, 1300);
+        await demoMoveAndClick(page, nextStageBtn, 1400);
       }
       const exitPresentBtn = page.getByRole('button', { name: /Exit presentation mode/i });
       if (await exitPresentBtn.isVisible().catch(() => false)) {
@@ -500,8 +533,8 @@ test.describe('Metis 1080p Studio Demo Video Recorder', () => {
     await setChapter(
       page,
       'METIS v1.0 • READY FOR PRODUCTION',
-      'Autonomous Cloud Engineering Operating System',
-      '200 Passing Backend Tests • 33 Next.js Routes • 5 Cloud Deploy Targets • Multi-Agent Governance',
+      'The Autonomous Full-Stack Cloud Engineering Firm',
+      '201 Passing Backend Tests • 4 Practice Sign-Offs • 5 Cloud Deploy Targets • Multi-Agent Governance',
       2200,
     );
 

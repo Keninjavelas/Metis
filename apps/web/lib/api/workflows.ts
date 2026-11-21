@@ -1,5 +1,22 @@
 import { fetchClient, takeBootPrefetch } from "./client";
 
+export interface DepartmentSignOff {
+  department: string;
+  lead_persona: string;
+  status: "APPROVED" | "CONDITIONAL";
+  deliverable_summary: string;
+  key_metric: string;
+  signed_at: string;
+}
+
+export interface FirmSignOffLedger {
+  engagement_name: string;
+  cloud_provider: string;
+  overall_status: "APPROVED" | "CONDITIONAL";
+  departments: DepartmentSignOff[];
+  generated_at: string;
+}
+
 export interface AgentOutput {
   id: string;
   agent_name: string;
@@ -60,6 +77,7 @@ export interface WorkflowRun {
     execution_mode?: "live" | "deterministic" | "deterministic_fallback";
     fallback_reasons?: Record<string, string>;
     stages?: Record<string, number>;
+    firm_signoffs?: FirmSignOffLedger;
   };
   total_tokens?: {
     input: number;

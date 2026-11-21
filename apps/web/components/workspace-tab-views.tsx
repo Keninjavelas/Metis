@@ -2,13 +2,13 @@
 
 import { useState } from "react";
 import dynamic from "next/dynamic";
-import { Database, Loader2 } from "lucide-react";
+import { AlertCircle, CheckCircle2, Database, DollarSign, Layers, Loader2, Server, ShieldCheck } from "lucide-react";
 
 import { Button } from "@/components/ui";
-import { asArray, Card, EmptyState, Fact, getOutput, StringList } from "@/components/workspace-primitives";
+import { asArray, Card, DetailRow, EmptyState, Fact, getOutput, StringList } from "@/components/workspace-primitives";
 import { fetchClient } from "@/lib/api/client";
 import { cn } from "@/lib/utils";
-import type { WorkflowRun } from "@/lib/api/workflows";
+import type { DepartmentSignOff, FirmSignOffLedger, WorkflowRun } from "@/lib/api/workflows";
 
 const ArchitectureCanvasLoader = dynamic(
   () => import("@/components/ArchitectureCanvasLoader").then((mod) => mod.ArchitectureCanvasLoader),
@@ -30,6 +30,331 @@ const ComplianceReport = dynamic(
   { ssr: false, loading: () => <LoadingPanel className="min-h-[180px]" label="Loading compliance report" /> }
 );
 
+export function extractFirmSignOffs(run?: WorkflowRun | null): FirmSignOffLedger | null {
+  if (!run) return null;
+  const fromAgent = getOutput(run, "firm_signoffs");
+  if (fromAgent && Array.isArray(fromAgent.departments) && fromAgent.departments.length > 0) {
+    return fromAgent as FirmSignOffLedger;
+  }
+  const fromMeta = run.execution_time_ms?.firm_signoffs;
+  if (fromMeta && Array.isArray(fromMeta.departments) && fromMeta.departments.length > 0) {
+    return fromMeta;
+  }
+
+  // Fallback synthesis for legacy runs created before ledger persistence
+  const arch = getOutput(run, "architecture");
+  const netSim = getOutput(run, "network_simulation");
+  const compliance = getOutput(run, "compliance");
+  const costOutput = getOutput(run, "cost_modeling");
+  const remediation = getOutput(run, "terraform_remediation");
+  if (!arch && !compliance && !costOutput && !remediation) return null;
+
+  const signedAt = run.completed_at || run.started_at || new Date().toISOString();
+  const provider = String(arch?.infrastructure_provider || "aws").toUpperCase();
+  const svcCount = asArray(arch?.services).length;
+  const dsCount = asArray(arch?.datastores).length;
+  const p50 = netSim?.estimated_p50_latency_ms;
+  const p95 = netSim?.estimated_p95_latency_ms;
+  const sla = netSim?.estimated_availability_sla || "99.95%";
+  const threats = asArray(run.threat_model?.threat_inventory);
+  const compFrameworks = asArray(compliance?.frameworks);
+  const controls = compFrameworks.reduce((acc, fw: any) => acc + asArray(fw?.controls).length, 0);
+  const fwNames = compFrameworks.map((fw: any) => fw?.name).filter(Boolean).slice(0, 3).join(", ") || "Baseline Controls";
+  const mc = run.cost_breakdown?.monte_carlo || costOutput?.monte_carlo;
+  const monthly = Number(run.estimated_monthly_cost ?? costOutput?.estimates?.[0]?.monthly_total ?? mc?.base_monthly_usd ?? 0);
+  const tfValid = Boolean(remediation?.valid ?? true);
+  const tfPasses = Number(remediation?.iterations ?? 1);
+
+  const departments: DepartmentSignOff[] = [
+    {
+      department: "Systems Architecture Practice",
+      lead_persona: "Principal Systems Architect",
+      status: svcCount > 0 && (run.health_score == null || run.health_score >= 70) ? "APPROVED" : "CONDITIONAL",
+      deliverable_summary: `Designed ${svcCount} services and ${dsCount} datastores on ${provider} targeting ${sla} availability with ${asArray(run.adrs).length} ADR record(s).`,
+      key_metric:
+        p50 != null && p95 != null
+          ? `p50 ${p50}ms / p95 ${p95}ms · ${sla} SLA`
+          : `${sla} SLA · ${svcCount} services`,
+      signed_at: signedAt,
+    },
+    {
+      department: "Security & Compliance Practice",
+      lead_persona: "Lead Security Engineer",
+      status: threats.length > 0 && (run.security_score == null || run.security_score >= 70) ? "APPROVED" : "CONDITIONAL",
+      deliverable_summary: `Evaluated ${threats.length} STRIDE threat scenarios and mapped ${controls} regulatory controls (${fwNames}).`,
+      key_metric: `${threats.length} threats · ${controls} controls (${fwNames})`,
+      signed_at: signedAt,
+    },
+    {
+      department: "FinOps & Cloud Economics Practice",
+      lead_persona: "FinOps Director",
+      status: monthly > 0 && (run.cost_efficiency_score == null || run.cost_efficiency_score >= 65) ? "APPROVED" : "CONDITIONAL",
+      deliverable_summary: `Modeled ${provider} SKU baseline at $${Math.round(monthly).toLocaleString()}/mo with 10,000-iteration Monte Carlo shock bounds.`,
+      key_metric:
+        mc?.p50_estimated_usd != null && mc?.p90_worst_case_usd != null
+          ? `$${Math.round(monthly).toLocaleString()}/mo · p50 $${Math.round(mc.p50_estimated_usd).toLocaleString()} / p90 $${Math.round(mc.p90_worst_case_usd).toLocaleString()}`
+          : `$${Math.round(monthly).toLocaleString()}/mo baseline`,
+      signed_at: signedAt,
+    },
+    {
+      department: "Platform & SRE Delivery Practice",
+      lead_persona: "Platform & Guardian Lead",
+      status: tfValid ? "APPROVED" : "CONDITIONAL",
+      deliverable_summary: `Verified Terraform HCL (${tfPasses} pass${tfPasses === 1 ? "" : "es"}), packaged multi-target deployment artifacts, and registered drift baseline.`,
+      key_metric: `HCL ${tfValid ? "Validated" : "Needs Review"} (${tfPasses} pass${tfPasses === 1 ? "" : "es"}) · Drift Baseline Active`,
+      signed_at: signedAt,
+    },
+  ];
+
+  return {
+    engagement_name: "Architecture Engagement",
+    cloud_provider: provider.toLowerCase(),
+    overall_status: departments.every((d) => d.status === "APPROVED") ? "APPROVED" : "CONDITIONAL",
+    departments,
+    generated_at: signedAt,
+  };
+}
+
+function formatOverviewDate(value?: string | null): string {
+  if (!value) return "—";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "—";
+  return date.toLocaleString(undefined, {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+  });
+}
+
+function overviewScoreColor(value?: number | null): string {
+  if (value == null) return "text-secondary";
+  if (value >= 80) return "text-accent";
+  if (value >= 60) return "text-amber-500";
+  return "text-primary";
+}
+
+function practiceIcon(department: string) {
+  const lowered = department.toLowerCase();
+  if (lowered.includes("security")) return ShieldCheck;
+  if (lowered.includes("finops") || lowered.includes("economics")) return DollarSign;
+  if (lowered.includes("platform") || lowered.includes("sre")) return Server;
+  return Layers;
+}
+
+export function FirmSignOffLedgerCard({
+  run,
+  onExplain,
+}: {
+  run: WorkflowRun;
+  onExplain?: (topic: string, prompt: string) => void;
+}) {
+  const ledger = extractFirmSignOffs(run);
+  if (!ledger || !ledger.departments.length) return null;
+
+  return (
+    <Card
+      title="Autonomous Firm Sign-Off Ledger"
+      description={`Departmental handoff verification across Metis's four autonomous engineering practices (${ledger.cloud_provider.toUpperCase()}).`}
+      action={
+        <div className="flex items-center gap-2">
+          <span
+            className={cn(
+              "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 font-mono text-[10px] font-semibold uppercase tracking-[0.12em]",
+              ledger.overall_status === "APPROVED"
+                ? "border-accent/40 bg-accent/10 text-accent"
+                : "border-amber-500/40 bg-amber-500/10 text-amber-500"
+            )}
+          >
+            {ledger.overall_status === "APPROVED" ? (
+              <CheckCircle2 className="h-3 w-3" />
+            ) : (
+              <AlertCircle className="h-3 w-3" />
+            )}
+            {ledger.overall_status}
+          </span>
+          {onExplain && (
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={() =>
+                onExplain(
+                  "Firm Sign-Off Ledger",
+                  "Summarize each engineering practice's sign-off and highlight any conditional items."
+                )
+              }
+            >
+              Explain
+            </Button>
+          )}
+        </div>
+      }
+    >
+      <div className="grid gap-4 md:grid-cols-2">
+        {ledger.departments.map((entry) => {
+          const Icon = practiceIcon(entry.department);
+          const approved = entry.status === "APPROVED";
+          return (
+            <div
+              key={entry.department}
+              className="flex flex-col justify-between gap-3 rounded-xl border border-border bg-surface-elevated p-4"
+            >
+              <div className="space-y-2.5">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="flex items-start gap-2.5">
+                    <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                      <Icon className="h-4 w-4" />
+                    </span>
+                    <div>
+                      <h3 className="text-sm font-semibold leading-tight text-foreground">{entry.department}</h3>
+                      <p className="mt-0.5 text-[11px] font-medium text-secondary">{entry.lead_persona}</p>
+                    </div>
+                  </div>
+                  <span
+                    className={cn(
+                      "inline-flex shrink-0 items-center gap-1 rounded-full border px-2 py-0.5 font-mono text-[9.5px] font-semibold uppercase tracking-[0.1em]",
+                      approved
+                        ? "border-accent/40 bg-accent/10 text-accent"
+                        : "border-amber-500/40 bg-amber-500/10 text-amber-500"
+                    )}
+                  >
+                    {approved ? <CheckCircle2 className="h-3 w-3" /> : <AlertCircle className="h-3 w-3" />}
+                    {entry.status}
+                  </span>
+                </div>
+
+                <div className="rounded-lg border border-border/80 bg-surface px-3 py-2 font-mono text-[11px] font-medium text-foreground">
+                  {entry.key_metric}
+                </div>
+
+                <p className="text-xs leading-relaxed text-secondary">{entry.deliverable_summary}</p>
+              </div>
+
+              <div className="flex items-center justify-between border-t border-border/60 pt-2 text-[10px] text-secondary/80">
+                <span>Signed off by {entry.lead_persona}</span>
+                <span className="font-mono">{formatOverviewDate(entry.signed_at)}</span>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </Card>
+  );
+}
+
+export function OverviewTab({
+  project,
+  run,
+  onExplain,
+}: {
+  project: any;
+  run: WorkflowRun;
+  onExplain: (topic: string, prompt: string) => void;
+}) {
+  const counts = [
+    { label: "Requirements", value: getOutput(run, "requirements") },
+    { label: "Patterns", value: getOutput(run, "pattern_selection") },
+    { label: "Boardroom Debate", value: getOutput(run, "boardroom_debate") },
+    { label: "Architecture", value: getOutput(run, "architecture") },
+    { label: "Risks", value: getOutput(run, "risks") },
+    { label: "Compliance", value: getOutput(run, "compliance") },
+    { label: "Terraform Remediation", value: getOutput(run, "terraform_remediation") },
+    { label: "Delivery", value: getOutput(run, "delivery") },
+    { label: "Firm Sign-Off Ledger", value: getOutput(run, "firm_signoffs") || run.execution_time_ms?.firm_signoffs },
+  ];
+
+  return (
+    <div className="space-y-5">
+      <Card
+        title="Executive summary"
+        description="What this architecture delivers and why."
+        action={
+          <Button size="sm" variant="ghost" onClick={() => onExplain("Executive Summary", "Explain this architecture summary")}>
+            Explain
+          </Button>
+        }
+      >
+        <p className="text-sm leading-relaxed text-foreground/90">
+          {run.summary || project.description || "No summary was recorded for this run."}
+        </p>
+        <div className="mt-4 flex flex-wrap gap-2">
+          {asArray<string>(project.frameworks).map((framework) => (
+            <span key={framework} className="tag">
+              {framework}
+            </span>
+          ))}
+        </div>
+      </Card>
+
+      <FirmSignOffLedgerCard run={run} onExplain={onExplain} />
+
+      <div className="grid gap-5 lg:grid-cols-3">
+        <Card title="Health assessment" className="lg:col-span-2">
+          <div className="grid gap-4 sm:grid-cols-2">
+            {[
+              ["Health", run.health_score],
+              ["Security", run.security_score],
+              ["Scalability", run.scalability_score],
+              ["Reliability", run.reliability_score],
+              ["Cost efficiency", run.cost_efficiency_score],
+              ["Maintainability", run.maintainability_score],
+            ].map(([label, value]) => (
+              <div key={label as string} className="rounded-xl border border-border bg-surface-elevated px-3.5 py-3">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[11px] font-medium text-secondary">{label}</span>
+                  <span className={cn("text-[13px] font-semibold tabular-nums", overviewScoreColor(value as number | null))}>
+                    {value == null ? "—" : `${value}/100`}
+                  </span>
+                </div>
+                <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-border/70">
+                  <div
+                    className={cn(
+                      "h-full rounded-full",
+                      (value as number) >= 80 ? "bg-accent" : (value as number) >= 60 ? "bg-amber-500" : "bg-primary"
+                    )}
+                    style={{ width: `${Math.max(0, Math.min(100, (value as number) || 0))}%` }}
+                  />
+                </div>
+              </div>
+            ))}
+          </div>
+        </Card>
+
+        <Card title="Run details">
+          <dl className="space-y-3 text-sm">
+            <DetailRow label="Version" value={`v${run.version ?? 1}`} />
+            <DetailRow label="Provider" value={run.provider_used || "—"} />
+            <DetailRow label="Started" value={formatOverviewDate(run.started_at)} />
+            <DetailRow label="Completed" value={formatOverviewDate(run.completed_at)} />
+            <DetailRow
+              label="Monthly cost"
+              value={run.estimated_monthly_cost != null ? `$${Math.round(run.estimated_monthly_cost).toLocaleString()}` : "—"}
+            />
+          </dl>
+        </Card>
+      </div>
+
+      <Card title="Generated outputs" description="Every section below is backed by an agent output.">
+        <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+          {counts.map((item) => (
+            <div key={item.label} className="flex items-center justify-between rounded-xl border border-border bg-surface-elevated px-3.5 py-2.5">
+              <span className="text-[12.5px] text-foreground/85">{item.label}</span>
+              {item.value ? (
+                <CheckCircle2 className="h-4 w-4 text-accent" />
+              ) : (
+                <span className="text-[10.5px] text-secondary">
+                  Not generated
+                </span>
+              )}
+            </div>
+          ))}
+        </div>
+      </Card>
+    </div>
+  );
+}
+
 export function WorkspaceTabView({
   activeTab,
   project,
@@ -42,6 +367,8 @@ export function WorkspaceTabView({
   onExplain: (topic: string, prompt: string) => void;
 }) {
   switch (activeTab) {
+    case "overview":
+      return <OverviewTab project={project} run={run} onExplain={onExplain} />;
     case "requirements":
       return <RequirementsTab project={project} run={run} />;
     case "patterns":

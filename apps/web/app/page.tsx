@@ -34,6 +34,7 @@ import type { DemoScenario } from "@/lib/api/demo";
 import type { GuideResponse } from "@/lib/api/guide";
 import type { ProjectRead } from "@/lib/types";
 import { EmbedBadgeModal } from "@/components/EmbedBadgeModal";
+import { ENTERPRISE_ENGAGEMENT_PRESETS } from "@/components/project-intake-form";
 import { useTheme } from "@/lib/theme-context";
 import { cn } from "@/lib/utils";
 
@@ -738,10 +739,22 @@ function IntakeWizard({ onClose }: { onClose: () => void }) {
   const router = useRouter();
   const [name, setName] = useState("");
   const [problem, setProblem] = useState("");
+  const [targetCloud, setTargetCloud] = useState<"AWS" | "GCP" | "Azure">("AWS");
   const [frameworks, setFrameworks] = useState("SOC2");
+  const [selectedPresetId, setSelectedPresetId] = useState<string | null>(null);
   const [refining, setRefining] = useState(false);
   const [refineNote, setRefineNote] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+
+  const applyPreset = (preset: (typeof ENTERPRISE_ENGAGEMENT_PRESETS)[number]) => {
+    setSelectedPresetId(preset.id);
+    setName(preset.projectName);
+    setTargetCloud(preset.targetCloud);
+    setProblem(preset.brief);
+    setFrameworks(preset.frameworks);
+    setRefineNote(null);
+    setError(null);
+  };
 
   const handleRefineBrief = async () => {
     if (!problem.trim()) return;
@@ -770,8 +783,13 @@ function IntakeWizard({ onClose }: { onClose: () => void }) {
   const mutation = useMutation({
     mutationFn: async () => {
       const formData = new FormData();
+      const trimmedBrief = problem.trim();
+      const hasCloudMention = new RegExp(`\\b${targetCloud}\\b`, "i").test(trimmedBrief);
       formData.append("name", name.trim());
-      formData.append("requirements_text", problem.trim());
+      formData.append(
+        "requirements_text",
+        hasCloudMention ? trimmedBrief : `${trimmedBrief}\nTarget Cloud Provider: ${targetCloud}.`,
+      );
       formData.append("frameworks", frameworks);
       const project = await createProject(formData);
       const run = await startWorkflow(project.id);
@@ -829,17 +847,69 @@ function IntakeWizard({ onClose }: { onClose: () => void }) {
             submit();
           }}
         >
-          <div>
-            <label htmlFor="project-name" className="field-label">
-              Project name
-            </label>
-            <Input
-              id="project-name"
-              value={name}
-              onChange={(event) => setName(event.target.value)}
-              placeholder="Global payments platform"
-              className="h-11 text-sm"
-            />
+          <div className="space-y-2">
+            <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-primary">
+              Quick-Start Firm Engagements
+            </p>
+            <div className="grid gap-2 sm:grid-cols-3">
+              {ENTERPRISE_ENGAGEMENT_PRESETS.map((preset) => (
+                <button
+                  key={preset.id}
+                  type="button"
+                  onClick={() => applyPreset(preset)}
+                  className={cn(
+                    "rounded-xl border px-3 py-2.5 text-left transition-colors",
+                    selectedPresetId === preset.id
+                      ? "border-primary bg-primary/[0.07]"
+                      : "border-border bg-surface hover:border-primary/40"
+                  )}
+                >
+                  <p className="text-[11px] font-semibold leading-snug text-foreground">{preset.label}</p>
+                  <p className="mt-1 font-mono text-[9.5px] text-secondary">{preset.frameworks}</p>
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="grid gap-4 sm:grid-cols-3">
+            <div className="sm:col-span-2">
+              <label htmlFor="project-name" className="field-label">
+                Project name
+              </label>
+              <Input
+                id="project-name"
+                value={name}
+                onChange={(event) => {
+                  setSelectedPresetId(null);
+                  setName(event.target.value);
+                }}
+                placeholder="Global payments platform"
+                className="h-11 text-sm"
+              />
+            </div>
+            <div>
+              <label className="field-label">Target cloud</label>
+              <div className="grid grid-cols-3 gap-1.5">
+                {(["AWS", "GCP", "Azure"] as const).map((cloud) => (
+                  <button
+                    key={cloud}
+                    type="button"
+                    onClick={() => {
+                      setSelectedPresetId(null);
+                      setTargetCloud(cloud);
+                    }}
+                    className={cn(
+                      "h-11 rounded-xl border font-mono text-[11px] font-semibold transition-colors",
+                      targetCloud === cloud
+                        ? "border-primary bg-primary/10 text-primary"
+                        : "border-border bg-surface text-secondary hover:border-primary/40"
+                    )}
+                  >
+                    {cloud}
+                  </button>
+                ))}
+              </div>
+            </div>
           </div>
 
           <div>

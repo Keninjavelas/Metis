@@ -1,11 +1,12 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { DollarSign, Loader2, Pause, Play, X, Zap } from "lucide-react";
+import { AlertCircle, CheckCircle2, DollarSign, Loader2, Pause, Play, X, Zap } from "lucide-react";
 
 import { ArchitectureCanvas, type CanvasEdge, type CanvasNode } from "@/components/ArchitectureCanvas";
 import { ArchitectureCanvasLoader } from "@/components/ArchitectureCanvasLoader";
 import { getOutput } from "@/components/workspace-primitives";
+import { extractFirmSignOffs } from "@/components/workspace-tab-views";
 import { listProjects, type Project } from "@/lib/api/projects";
 import { getWorkflowRun, type WorkflowRun } from "@/lib/api/workflows";
 import type { ProjectRead, WorkflowRunRead } from "@/lib/types";
@@ -124,6 +125,7 @@ export function PresentationMode({
   const boardroomOutput = useMemo(() => getOutput(activeRun, "boardroom_debate"), [activeRun]);
   const costOutput = useMemo(() => getOutput(activeRun, "cost_modeling"), [activeRun]);
   const remediationOutput = useMemo(() => getOutput(activeRun, "terraform_remediation"), [activeRun]);
+  const firmSignOffs = useMemo(() => extractFirmSignOffs(activeRun), [activeRun]);
 
   const archArtifact = activeRun?.artifacts?.find((a) => a.file_name === "architecture.json");
   const fallbackCanvas = useMemo(() => deriveCanvasFromOutput(architectureOutput), [architectureOutput]);
@@ -132,16 +134,31 @@ export function PresentationMode({
   const costMonthly = activeRun?.estimated_monthly_cost ?? costOutput?.estimates?.[0]?.monthly_total ?? null;
   const monteCarlo = activeRun?.cost_breakdown?.monte_carlo ?? costOutput?.monte_carlo ?? null;
 
+  const compactDepartmentLabel = (department: string): string => {
+    const lowered = department.toLowerCase();
+    if (lowered.includes("architecture")) return "Architecture";
+    if (lowered.includes("security")) return "Security";
+    if (lowered.includes("finops") || lowered.includes("economics")) return "FinOps";
+    if (lowered.includes("platform") || lowered.includes("sre")) return "Platform SRE";
+    return department;
+  };
+
   const presentationLogs = useMemo(() => {
     const items: string[] = [];
     if (boardroomOutput && typeof boardroomOutput === "object") {
-      const responses = boardroomOutput.responses || {};
+      const responses = boardroomOutput.transcript || boardroomOutput.responses || {};
       if (responses.architect) items.push(`Architect: ${responses.architect}`);
       if (responses.security) items.push(`Security Lead: ${responses.security}`);
       if (responses.finops) items.push(`FinOps Lead: ${responses.finops}`);
       if (boardroomOutput.chairperson_synthesis) {
         items.push(`Chairperson Synthesis: ${boardroomOutput.chairperson_synthesis}`);
       }
+    }
+    if (firmSignOffs && firmSignOffs.departments.length > 0) {
+      const approvedCount = firmSignOffs.departments.filter((d) => d.status === "APPROVED").length;
+      items.push(
+        `Firm Sign-Off Ledger (${firmSignOffs.overall_status}): ${approvedCount}/${firmSignOffs.departments.length} engineering practices approved across Architecture, Security, FinOps, and Platform SRE.`
+      );
     }
     if (remediationOutput && typeof remediationOutput === "object") {
       items.push(
@@ -156,7 +173,7 @@ export function PresentationMode({
     return items.length > 0
       ? items
       : ["Run the architecture workflow on a project to populate live boardroom critiques and topology metrics."];
-  }, [boardroomOutput, remediationOutput, activeRun?.summary]);
+  }, [boardroomOutput, firmSignOffs, remediationOutput, activeRun?.summary]);
 
   useEffect(() => {
     if (!isOpen || !isPlaying) return;
@@ -213,6 +230,46 @@ export function PresentationMode({
           </button>
         </div>
       </header>
+
+      {firmSignOffs && firmSignOffs.departments.length > 0 && (
+        <section
+          aria-label="Departmental Sign-Off Ledger"
+          className="border-b border-white/10 bg-[#12100e]/95 px-6 py-2.5 lg:px-8"
+        >
+          <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
+            {firmSignOffs.departments.map((entry) => {
+              const approved = entry.status === "APPROVED";
+              return (
+                <div
+                  key={entry.department}
+                  title={`${entry.department} (${entry.lead_persona}) — ${entry.deliverable_summary}`}
+                  className="flex items-center justify-between gap-3 rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2"
+                >
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-1.5">
+                      <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-[#ece5da]">
+                        {compactDepartmentLabel(entry.department)}
+                      </span>
+                      <span className="truncate text-[10px] text-[#9b9284]">· {entry.lead_persona}</span>
+                    </div>
+                    <p className="mt-0.5 truncate font-mono text-[10.5px] text-[#c9c0b2]">{entry.key_metric}</p>
+                  </div>
+                  <span
+                    className={
+                      approved
+                        ? "inline-flex shrink-0 items-center gap-1 rounded-full border border-[#8fb8a6]/40 bg-[#8fb8a6]/10 px-2 py-0.5 font-mono text-[9px] font-semibold uppercase tracking-[0.1em] text-[#8fb8a6]"
+                        : "inline-flex shrink-0 items-center gap-1 rounded-full border border-amber-400/40 bg-amber-400/10 px-2 py-0.5 font-mono text-[9px] font-semibold uppercase tracking-[0.1em] text-amber-300"
+                    }
+                  >
+                    {approved ? <CheckCircle2 className="h-2.5 w-2.5" /> : <AlertCircle className="h-2.5 w-2.5" />}
+                    {entry.status}
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+      )}
 
       <main className="flex-1 p-4 lg:p-6">
         <div className="h-full overflow-hidden rounded-2xl border border-white/10 bg-[#12100e]">

@@ -8,7 +8,6 @@ import Link from "next/link";
 import {
   Activity,
   AlertTriangle,
-  CheckCircle2,
   ChevronRight,
   Loader2,
   MessageSquare,
@@ -21,7 +20,8 @@ import { Button } from "@/components/ui";
 import type { GuideQuickAction, GuideRequest } from "@/components/metis-copilot";
 import { OutputEvidence } from "@/components/output-evidence";
 import { WorkflowProgress, WorkspaceSkeleton } from "@/components/workflow-progress";
-import { asArray, Card, DetailRow, EmptyState, getOutput } from "@/components/workspace-primitives";
+import { EmptyState } from "@/components/workspace-primitives";
+import { OverviewTab } from "@/components/workspace-tab-views";
 import { useTheme } from "@/lib/theme-context";
 import { useMetisStore } from "@/lib/store";
 import { cn } from "@/lib/utils";
@@ -633,115 +633,6 @@ function WorkspaceTab({
     <div className="space-y-4">
       <OutputEvidence run={run} agent={requiredAgents?.[0]} />
       {content}
-    </div>
-  );
-}
-
-function OverviewTab({
-  project,
-  run,
-  onExplain,
-}: {
-  project: any;
-  run: WorkflowRun;
-  onExplain: (topic: string, prompt: string) => void;
-}) {
-  const counts = [
-    { label: "Requirements", value: getOutput(run, "requirements") },
-    { label: "Patterns", value: getOutput(run, "pattern_selection") },
-    { label: "Boardroom Debate", value: getOutput(run, "boardroom_debate") },
-    { label: "Architecture", value: getOutput(run, "architecture") },
-    { label: "Risks", value: getOutput(run, "risks") },
-    { label: "Compliance", value: getOutput(run, "compliance") },
-    { label: "Terraform Remediation", value: getOutput(run, "terraform_remediation") },
-    { label: "Delivery", value: getOutput(run, "delivery") },
-  ];
-
-  return (
-    <div className="space-y-5">
-      <Card
-        title="Executive summary"
-        description="What this architecture delivers and why."
-        action={
-          <Button size="sm" variant="ghost" onClick={() => onExplain("Executive Summary", "Explain this architecture summary")}>
-            Explain
-          </Button>
-        }
-      >
-        <p className="text-sm leading-relaxed text-foreground/90">
-          {run.summary || project.description || "No summary was recorded for this run."}
-        </p>
-        <div className="mt-4 flex flex-wrap gap-2">
-          {asArray<string>(project.frameworks).map((framework) => (
-            <span key={framework} className="tag">
-              {framework}
-            </span>
-          ))}
-        </div>
-      </Card>
-
-      <div className="grid gap-5 lg:grid-cols-3">
-        <Card title="Health assessment" className="lg:col-span-2">
-          <div className="grid gap-4 sm:grid-cols-2">
-            {[
-              ["Health", run.health_score],
-              ["Security", run.security_score],
-              ["Scalability", run.scalability_score],
-              ["Reliability", run.reliability_score],
-              ["Cost efficiency", run.cost_efficiency_score],
-              ["Maintainability", run.maintainability_score],
-            ].map(([label, value]) => (
-              <div key={label as string} className="rounded-xl border border-border bg-surface-elevated px-3.5 py-3">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-[11px] font-medium text-secondary">{label}</span>
-                  <span className={cn("text-[13px] font-semibold tabular-nums", scoreColor(value as number | null))}>
-                    {value == null ? "—" : `${value}/100`}
-                  </span>
-                </div>
-                <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-border/70">
-                  <div
-                    className={cn(
-                      "h-full rounded-full",
-                      (value as number) >= 80 ? "bg-accent" : (value as number) >= 60 ? "bg-amber-500" : "bg-primary"
-                    )}
-                    style={{ width: `${Math.max(0, Math.min(100, (value as number) || 0))}%` }}
-                  />
-                </div>
-              </div>
-            ))}
-          </div>
-        </Card>
-
-        <Card title="Run details">
-          <dl className="space-y-3 text-sm">
-            <DetailRow label="Version" value={`v${run.version ?? 1}`} />
-            <DetailRow label="Provider" value={run.provider_used || "—"} />
-            <DetailRow label="Started" value={formatDate(run.started_at)} />
-            <DetailRow label="Completed" value={formatDate(run.completed_at)} />
-            <DetailRow
-              label="Monthly cost"
-              value={run.estimated_monthly_cost != null ? `$${Math.round(run.estimated_monthly_cost).toLocaleString()}` : "—"}
-            />
-          </dl>
-        </Card>
-      </div>
-
-      <Card title="Generated outputs" description="Every section below is backed by an agent output.">
-        <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-          {counts.map((item) => (
-            <div key={item.label} className="flex items-center justify-between rounded-xl border border-border bg-surface-elevated px-3.5 py-2.5">
-              <span className="text-[12.5px] text-foreground/85">{item.label}</span>
-              {item.value ? (
-                <CheckCircle2 className="h-4 w-4 text-accent" />
-              ) : (
-                <span className="text-[10.5px] text-secondary">
-                  Not generated
-                </span>
-              )}
-            </div>
-          ))}
-        </div>
-      </Card>
     </div>
   );
 }

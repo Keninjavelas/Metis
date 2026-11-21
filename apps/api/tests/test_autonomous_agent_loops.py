@@ -81,6 +81,31 @@ async def test_boardroom_is_persisted_and_injected_into_downstream_stages(db, or
     assert baseline is not None
     assert baseline.cloud_provider == "aws"
 
+    # Autonomous firm departmental sign-off ledger must be persisted in AgentOutput and run metadata
+    assert "firm_signoffs" in outputs_by_name
+    ledger = outputs_by_name["firm_signoffs"]
+    assert ledger["engagement_name"] == project.name
+    assert ledger["cloud_provider"] == "aws"
+    assert ledger["overall_status"] in {"APPROVED", "CONDITIONAL"}
+    departments = ledger["departments"]
+    assert len(departments) == 4
+    expected_departments = [
+        ("Systems Architecture Practice", "Principal Systems Architect"),
+        ("Security & Compliance Practice", "Lead Security Engineer"),
+        ("FinOps & Cloud Economics Practice", "FinOps Director"),
+        ("Platform & SRE Delivery Practice", "Platform & Guardian Lead"),
+    ]
+    for entry, (dept_name, persona) in zip(departments, expected_departments, strict=True):
+        assert entry["department"] == dept_name
+        assert entry["lead_persona"] == persona
+        assert entry["status"] in {"APPROVED", "CONDITIONAL"}
+        assert entry["deliverable_summary"]
+        assert entry["key_metric"]
+        assert entry["signed_at"]
+
+    assert isinstance(run.execution_time_ms, dict)
+    assert run.execution_time_ms.get("firm_signoffs") == ledger
+
 
 @pytest.mark.asyncio
 async def test_terraform_remediation_engine_repairs_broken_and_insecure_hcl():

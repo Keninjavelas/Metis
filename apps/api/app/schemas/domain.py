@@ -210,3 +210,20 @@ class DemoScenario(BaseModel):
     requirements_text: str
     tags: list[str] = Field(default_factory=list)
     show_first: bool = False
+
+
+class DepartmentSignOff(BaseModel):
+    department: str
+    lead_persona: str
+    status: Literal["APPROVED", "CONDITIONAL"]
+    deliverable_summary: str
+    key_metric: str
+    signed_at: str
+
+
+class FirmSignOffLedger(BaseModel):
+    engagement_name: str
+    cloud_provider: str
+    overall_status: Literal["APPROVED", "CONDITIONAL"]
+    departments: list[DepartmentSignOff] = Field(default_factory=list)
+    generated_at: str

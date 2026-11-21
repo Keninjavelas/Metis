@@ -1,9 +1,9 @@
 <div align="center">
 
 # 🏗️ Metis
-## The AI Engineering Operating System
+## The Autonomous Full-Stack Cloud Engineering Firm
 
-*From a simple brief to validated, deployable infrastructure—with a live boardroom of AI experts debating every decision.*
+*Engage a complete virtual cloud engineering organization—Architecture, Security, FinOps, and Platform SRE practices—from a single brief to validated, drift-governed infrastructure.*
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 [![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-blue.svg)](https://www.python.org/downloads/)
@@ -25,9 +25,9 @@
 
 Architecting modern cloud infrastructure is notoriously slow, error-prone, and fragmented. Organizations spend weeks coordinating between solution architects, security specialists, FinOps teams, and DevOps engineers. Minor oversights in network topology, security policies, or resource sizing often lead to costly cloud drift, compliance violations, and budget overruns.
 
-**Metis is the AI Engineering Operating System** built to unify and automate this entire workflow. Operating as an AI-native workspace, Metis takes a plain-text product brief and transforms it into fully validated, compliance-ready Terraform code, interactive architecture diagrams, cost simulations, and Architecture Decision Records (ADRs). It features an autonomous multi-agent virtual boardroom where AI personas—Architect, Security Lead, and FinOps Expert—debate every topology choice in real time, backed by strict deterministic constraint engines and continuous cloud drift detection.
+**Metis is the Autonomous Full-Stack Cloud Engineering Firm** built to let a solo founder or engineering team engage a complete virtual cloud organization end to end. From a single plain-text brief—or one-click enterprise engagement presets—Metis dispatches four specialized engineering practices (**Systems Architecture**, **Security & Compliance**, **FinOps & Cloud Economics**, and **Platform & SRE Delivery**) that debate architectural trade-offs in a live virtual boardroom, validate multi-cloud Terraform against real CLI tooling (`terraform validate -json`), simulate 10,000 Monte Carlo traffic-shock cost scenarios, record verifiable departmental sign-offs, and govern live cloud drift continuously.
 
-The result is unprecedented engineering velocity: cloud architectures designed in minutes rather than weeks, up to 40% reduction in cloud infrastructure costs, and zero-day compliance enforcement across AWS, Azure, GCP, and Kubernetes environments.
+The result is unprecedented engineering velocity: full-stack cloud architectures designed and signed off across all four practices in minutes rather than weeks, up to 40% reduction in cloud infrastructure costs, and continuous compliance and drift governance across AWS, Azure, GCP, and Kubernetes environments.
 
 ---
 
@@ -227,7 +227,7 @@ We welcome contributions from solution architects, DevOps engineers, and AI deve
 - 📖 **Documentation**: Explore `docs/architecture/overview.md` and `docs/pattern_library.md`.
 - 🛠️ **Contributing Guide**: Read [`CONTRIBUTING.md`](CONTRIBUTING.md) for environment setup and code guidelines.
 - 🧪 **Gate Suite & Verification**: See [`GATE_REPORT.md`](GATE_REPORT.md) for the current verification matrix (`200 passed` in `apps/api`) and [`packages/schemas/`](packages/schemas) for canonical JSON contracts.
-- 🎭 **End-to-End Suite**: Run `npm run test:e2e` to exercise auth, demo login, hackathon replay, deploy simulation, and every top-level route in a real browser.
+- 🎭 **End-to-End Suite**: Run `npm run test:e2e` to exercise auth, demo login, executive presentation replay, deploy simulation, and every top-level route in a real browser.
 - ⭐ **Support the Project**: Star us on GitHub to support open-source AI engineering infrastructure!
 
 ---

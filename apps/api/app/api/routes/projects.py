@@ -43,6 +43,7 @@ from app.services.terraform_generator import detect_cloud_provider
 from app.services.terraform_generator import generator as terraform_generator
 from app.services.terraform_remediation import remediation_engine
 from app.services.unified_state_graph import UnifiedStateGraph
+from app.workflows.orchestrator import build_firm_signoff_ledger
 
 router = APIRouter(prefix="/projects", tags=["projects"])
 
@@ -380,8 +381,51 @@ async def recalculate_topology(
         adrs=workflow_run.adrs if workflow_run else None,
         terraform_hcl=final_hcl,
     )
+    existing_threat_model = workflow_run.threat_model if workflow_run else None
+    existing_compliance = None
     if workflow_run is not None:
-        for agent_name, data in (("network_simulation", net_sim), ("unified_state_graph", usg_graph)):
+        comp_out = next((o for o in workflow_run.agent_outputs if o.agent_name == "compliance"), None)
+        if comp_out and isinstance(comp_out.json_output, dict):
+            existing_compliance = comp_out.json_output
+        if existing_threat_model is None:
+            tm_out = next((o for o in workflow_run.agent_outputs if o.agent_name == "threat_modeling"), None)
+            if tm_out and isinstance(tm_out.json_output, dict):
+                existing_threat_model = tm_out.json_output
+
+    rem_summary_payload = {
+        "valid": remediation_result.get("valid", False),
+        "clean": remediation_result.get("clean", False),
+        "applied": remediation_result.get("applied", False),
+        "iterations": remediation_result.get("iterations", 0),
+        "remediation_trace": remediation_result.get("remediation_trace", []),
+        "final_validation": remediation_result.get("final_validation", {}),
+    }
+    signoff_ledger = build_firm_signoff_ledger(
+        engagement_name=project.name,
+        cloud_provider=resolved_provider,
+        architecture=architecture,
+        network_simulation=net_sim,
+        adrs=workflow_run.adrs if workflow_run else None,
+        threat_model=existing_threat_model,
+        compliance=existing_compliance,
+        frameworks=list(project.frameworks or []),
+        cost_modeling=cost_model,
+        monte_carlo=mc_sim,
+        remediation_metadata=rem_summary_payload,
+        artifacts=list(workflow_run.artifacts or []) if workflow_run else [],
+        baseline_registered=bool(workflow_run and workflow_run.artifacts),
+        health_score=workflow_run.health_score if workflow_run else None,
+        security_score=workflow_run.security_score if workflow_run else None,
+        cost_efficiency_score=workflow_run.cost_efficiency_score if workflow_run else None,
+    )
+    signoff_payload = signoff_ledger.model_dump()
+
+    if workflow_run is not None:
+        for agent_name, data in (
+            ("network_simulation", net_sim),
+            ("unified_state_graph", usg_graph),
+            ("firm_signoffs", signoff_payload),
+        ):
             existing_row = next((o for o in workflow_run.agent_outputs if o.agent_name == agent_name), None)
             if existing_row is not None:
                 existing_row.json_output = data
@@ -395,6 +439,9 @@ async def recalculate_topology(
                         token_count={"input": 0, "output": 0},
                     )
                 )
+        existing_meta = dict(workflow_run.execution_time_ms) if isinstance(workflow_run.execution_time_ms, dict) else {}
+        existing_meta["firm_signoffs"] = signoff_payload
+        workflow_run.execution_time_ms = existing_meta
 
     audit.record(
         db,
@@ -424,6 +471,7 @@ async def recalculate_topology(
         "monte_carlo": mc_sim,
         "network_simulation": net_sim,
         "state_graph": usg_graph,
+        "firm_signoffs": signoff_payload,
         "terraform_valid": remediation_result.get("valid", False),
         "validation_mode": (remediation_result.get("final_validation") or {}).get("validation_mode", "static"),
         "remediation_iterations": remediation_result.get("iterations", 0),

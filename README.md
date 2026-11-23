@@ -31,6 +31,8 @@ The result is unprecedented engineering velocity: full-stack cloud architectures
 
 ---
 
+> **Watch the 2-Minute 1080p End-to-End Walkthrough:** [https://youtu.be/GOxasWRXdSo](https://youtu.be/GOxasWRXdSo)
+
 ## ⚡ Feature Highlights
 
 Metis combines high-impact visual spectacle with deep, enterprise-grade validation:
